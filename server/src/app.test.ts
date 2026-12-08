@@ -41,6 +41,15 @@ describe('sessão', () => {
     expect((await request(app).get('/api/sessao').set('Cookie', c)).status).toBe(401);
   });
 
+  it('quem já se formou entra, sem turmas e com o vínculo marcado como inativo', async () => {
+    const { app } = montar();
+    const c = await entrar(app, 'formado');
+    const r = await request(app).get('/api/inicio').set('Cookie', c);
+    expect(r.status).toBe(200);
+    expect(r.body.aluno.vinculoAtivo).toBe(false);
+    expect(r.body.turmas).toEqual([]);
+  });
+
   it('senha errada dá 401 com mensagem em português', async () => {
     const { app } = montar();
     const r = await request(app).post('/api/sessao').set(CABECALHO).send({ usuario: 'aluno', senha: 'errada' });

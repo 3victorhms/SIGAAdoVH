@@ -9,6 +9,11 @@ export interface Aluno {
   primeiroNome: string;
   matricula: string;
   curso: string;
+  /**
+   * false quando o vínculo de aluno não está mais ativo (curso concluído, cancelado, trancado…).
+   * Nesse caso não há turmas no ano atual.
+   */
+  vinculoAtivo: boolean;
 }
 
 /** Dia da semana no padrão do SIGAA: 2 = segunda … 7 = sábado. */

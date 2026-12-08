@@ -107,6 +107,16 @@ export function Boletim() {
           </p>
           <Esqueleto linhas={6} altura={28} />
         </div>
+      ) : linhas.length === 0 ? (
+        <div className="cartao">
+          <p className="apagado">
+            Nenhuma disciplina no ano atual. Boletins de anos anteriores ficam no{' '}
+            <a href={SIGAA_ORIGINAL} target="_blank" rel="noreferrer">
+              SIGAA original
+            </a>
+            .
+          </p>
+        </div>
       ) : (
         <>
           <div className="resumo-boletim">

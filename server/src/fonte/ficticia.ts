@@ -16,7 +16,8 @@ import type { ContaSigaa, FonteSigaa } from './tipos.js';
 
 /**
  * Dados de exemplo (turma DSD3, 2026) para desenvolver e testar a interface sem entrar no SIGAA.
- * Qualquer usuário funciona; a senha "errada" simula credenciais inválidas.
+ * Qualquer usuário funciona; a senha "errada" simula credenciais inválidas e o usuário "formado"
+ * simula quem já concluiu o curso (vínculo inativo, sem turmas).
  * Nada aqui é de um aluno real.
  */
 
@@ -268,12 +269,15 @@ export class FonteFicticia implements FonteSigaa {
   async entrar(usuario: string, senha: string): Promise<ContaSigaa> {
     await espera(this.atraso);
     if (senha === 'errada') throw erros.credenciais();
-    return new ContaFicticia(this.atraso);
+    return new ContaFicticia(this.atraso, usuario.trim().toLowerCase() !== 'formado');
   }
 }
 
 class ContaFicticia implements ContaSigaa {
-  constructor(private readonly atraso: number) {}
+  constructor(
+    private readonly atraso: number,
+    private readonly ativo = true
+  ) {}
 
   private async ok<T>(valor: T): Promise<T> {
     await espera(this.atraso);
@@ -289,16 +293,17 @@ class ContaFicticia implements ContaSigaa {
       nome: 'Aluno Exemplo da Silva',
       primeiroNome: 'Aluno',
       matricula: '20230000001',
-      curso: 'Técnico de Nível Médio em Desenvolvimento de Sistemas'
+      curso: 'Técnico de Nível Médio em Desenvolvimento de Sistemas',
+      vinculoAtivo: this.ativo
     });
   }
 
   turmas() {
-    return this.ok(turmas());
+    return this.ok(this.ativo ? turmas() : []);
   }
 
   atividades() {
-    return this.ok(ATIVIDADES);
+    return this.ok(this.ativo ? ATIVIDADES : []);
   }
 
   async noticias(turmaId: string) {

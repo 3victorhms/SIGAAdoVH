@@ -49,13 +49,27 @@ class ContaReal implements ContaSigaa {
     private readonly conta: Account
   ) {}
 
+  private vinculoAtivo = true;
+
   private async vinculo(): Promise<StudentBond> {
     if (this.vinculoAtual) return this.vinculoAtual;
-    const vinculos = await this.conta.getActiveBonds();
-    const aluno = vinculos.find((v): v is StudentBond => v.type === 'student');
-    if (!aluno) throw erros.naoEncontrado('Não há vínculo de aluno ativo nesta conta.');
+    const ehAluno = (v: { type: string }): v is StudentBond => v.type === 'student';
+    let aluno = (await this.conta.getActiveBonds()).find(ehAluno);
+    if (!aluno) {
+      // Quem já se formou (ou trancou, cancelou…) ainda entra, mas sem turmas no ano atual.
+      aluno = [...(await this.conta.getInactiveBonds())].reverse().find(ehAluno);
+      this.vinculoAtivo = false;
+    }
+    if (!aluno) throw erros.naoEncontrado('Esta conta não tem vínculo de aluno no SIGAA.');
     this.vinculoAtual = aluno;
     return aluno;
+  }
+
+  /** Com vínculo inativo, o portal do aluno pode não existir mais: sem turmas em vez de erro. */
+  private async seAtivo<T>(vazio: T, ler: () => Promise<T>): Promise<T> {
+    await this.vinculo();
+    if (this.vinculoAtivo) return ler();
+    return ler().catch(() => vazio);
   }
 
   private async curso(turmaId: string): Promise<CourseStudent> {
@@ -71,12 +85,13 @@ class ContaReal implements ContaSigaa {
       nome: formatarNome(nome),
       primeiroNome: primeiroNome(nome),
       matricula: vinculo.registration,
-      curso: formatarNome(vinculo.program.split(' - ')[0] ?? vinculo.program)
+      curso: formatarNome(vinculo.program.split(' - ')[0] ?? vinculo.program),
+      vinculoAtivo: this.vinculoAtivo
     };
   }
 
   async turmas(): Promise<Turma[]> {
-    const cursos = await (await this.vinculo()).getCourses();
+    const cursos = await this.seAtivo([], async () => (await this.vinculo()).getCourses());
     this.cursos = new Map(cursos.map((c) => [c.id, c]));
     return cursos.map(paraTurma);
   }
@@ -88,7 +103,7 @@ class ContaReal implements ContaSigaa {
   }
 
   async atividades(): Promise<Atividade[]> {
-    const lista = await (await this.vinculo()).getActivities();
+    const lista = await this.seAtivo([], async () => (await this.vinculo()).getActivities());
     if (this.cursos.size === 0) await this.turmas();
     return lista.map((a) => this.paraAtividade(a));
   }

@@ -32,6 +32,20 @@ export function Inicio() {
 
       {erro && !dados && <ErroCarregar erro={erro} tentarDeNovo={recarregar} />}
 
+      {dados && !dados.aluno.vinculoAtivo && (
+        <section className="cartao" style={{ marginBottom: 16 }}>
+          <strong>Seu vínculo de aluno não está mais ativo</strong>
+          <p style={{ marginTop: 6, color: 'var(--texto-suave)' }}>
+            O SIGAA mostra {dados.aluno.curso ? <>o curso {dados.aluno.curso}</> : 'o seu curso'} como encerrado (por exemplo, concluído). Por isso não há
+            turmas, horário nem boletim do ano atual aqui. Histórico, declarações e boletins de anos anteriores continuam no{' '}
+            <a href={SIGAA_ORIGINAL} target="_blank" rel="noreferrer">
+              SIGAA original
+            </a>
+            .
+          </p>
+        </section>
+      )}
+
       {situacao?.agora ? (
         <Link to="/hoje" className="faixa-agora">
           <Icone nome="hoje" />
