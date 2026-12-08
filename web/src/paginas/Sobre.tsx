@@ -1,3 +1,4 @@
+import { SIGAA_ORIGINAL } from '../componentes/Layout';
 import { Link } from 'react-router';
 import { useSessao } from '../sessao';
 
@@ -25,7 +26,7 @@ export function Sobre() {
         <p style={{ marginTop: 6 }}>
           É uma interface alternativa para o SIGAA, feita por um aluno. Os dados vêm do SIGAA de verdade, mas qualquer coisa importante (matrícula, declarações,
           recursos, prazos oficiais) deve ser conferida no{' '}
-          <a href="https://sig.cefetmg.br/sigaa/" target="_blank" rel="noreferrer">
+          <a href={SIGAA_ORIGINAL} target="_blank" rel="noreferrer">
             SIGAA original
           </a>
           .

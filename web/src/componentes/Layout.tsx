@@ -5,7 +5,8 @@ import { useSessao } from '../sessao';
 import { Icone, type NomeIcone } from './Icone';
 
 /** Endereço do SIGAA original, para o que esta interface ainda não faz. */
-export const SIGAA_ORIGINAL = 'https://sig.cefetmg.br/sigaa/portais/discente/discente.jsf';
+// Tela de login do próprio SIGAA (o endereço raiz cai no portal de todos os sistemas do CEFET-MG).
+export const SIGAA_ORIGINAL = 'https://sig.cefetmg.br/sigaa/verTelaLogin.do';
 
 const ABAS: [string, string, NomeIcone][] = [
   ['/', 'Início', 'inicio'],

@@ -1,3 +1,4 @@
+import { SIGAA_ORIGINAL } from '../componentes/Layout';
 import { useState, type FormEvent } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router';
 import { ErroDaApi } from '../api';
@@ -90,7 +91,7 @@ export function Entrar() {
         </p>
         <p className="pequeno apagado" style={{ marginTop: 8 }}>
           Esqueceu a senha? Use a opção na{' '}
-          <a href="https://sig.cefetmg.br/sigaa/verTelaLogin.do" target="_blank" rel="noreferrer">
+          <a href={SIGAA_ORIGINAL} target="_blank" rel="noreferrer">
             tela de login do SIGAA
           </a>
           .
