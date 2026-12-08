@@ -2,9 +2,9 @@
 
 Uma interface nova para o SIGAA do CEFET-MG (campus Timóteo), feita para ser mais fácil de usar no
 computador e no celular. Os dados continuam vindo do SIGAA: o servidor entra no SIGAA com o seu usuário,
-lê as páginas (web scraping) e entrega só o que a interface precisa.
+lê as páginas (técnica chamada web scraping ou raspagem) e entrega só o que a interface precisa.
 
-> Projeto de estudante, sem ligação oficial com o CEFET-MG.
+> Se trata de um projeto de estudante, sem ligação oficial com a instituição CEFET-MG.
 
 ## O que já faz
 
@@ -42,7 +42,7 @@ Depois, para usar as telas com a conta real:
 npm run dev             # abra http://localhost:5173
 ```
 
-Não precisa hospedar para testar: o servidor e a interface rodam no seu computador e só ele
+Não precisa hospedar para testar: o servidor e a interface rodam no seu computador pelo localhost e só ele
 conversa com o SIGAA. Para abrir no celular, conectado no mesmo Wi-Fi:
 
 ```bash
@@ -52,8 +52,6 @@ npm run dev:celular     # o terminal mostra um endereço "Network", ex.: http://
 Os comandos funcionam no Windows (PowerShell ou Prompt), Linux e macOS. Precisa do Node 22.
 
 ## Como rodar
-
-Precisa do Node.js 20 ou mais novo.
 
 ```bash
 npm install
@@ -72,12 +70,6 @@ npm start              # porta 3001 (mude com PORT)
 ```
 
 As opções ficam em [.env.example](.env.example).
-
-### Publicar no Render
-
-O arquivo [render.yaml](render.yaml) já descreve o serviço. No Render: **New +** → **Blueprint** →
-escolha este repositório. O plano gratuito "dorme" depois de um tempo sem acessos (o primeiro acesso
-depois disso demora) e, ao dormir, encerra as sessões abertas: é só entrar de novo.
 
 ```bash
 npm test               # testes da biblioteca, das regras, do servidor e da interface
@@ -109,13 +101,13 @@ npm test               # testes da biblioteca, das regras, do servidor e da inte
 | `POST /api/atualizar` | Esquece o cache e busca de novo no SIGAA |
 | `GET /api/saude` | Se o servidor está no ar |
 
-Pedidos que mudam algo (`POST`, `DELETE`) precisam do cabeçalho `X-Requested-With: sigaadovh`.
+Pedidos que mudam algo (`POST`, `DELETE`) precisam do cabeçalho `X-Requested-With: sigaadovh` por questões de segurança.
 
 ## Decisões de segurança e privacidade
 
 - **A senha não é guardada.** Ela vai para o SIGAA no login e some; o servidor guarda só a sessão aberta
   no SIGAA, na memória. Reiniciar o servidor desloga todo mundo.
-- A sessão expira depois de 30 minutos sem uso (`SESSAO_MINUTOS`) ou quando o SIGAA a encerra; aí é preciso entrar de novo.
+- A sessão expira depois de 30 minutos sem uso (`SESSAO_MINUTOS`) ou quando o SIGAA a encerra, cujo tempo de sessão é 60 minutos; caso ocorra, é preciso realizar o login novamente.
 - O cookie é `HttpOnly`, `SameSite=Strict` e `Secure` em produção.
 - Limite de tentativas de login por IP e por usuário (para não bloquear a conta de ninguém no SIGAA).
 - Uma operação por vez em cada conta (o SIGAA guarda o estado da navegação) e cache curto para não
@@ -125,10 +117,7 @@ Pedidos que mudam algo (`POST`, `DELETE`) precisam do cabeçalho `X-Requested-Wi
 - O SIGAA do CEFET-MG não envia o certificado intermediário; o servidor baixa e **confere** esse certificado
   (como o navegador faz) em vez de desligar a verificação de HTTPS.
 
-## O que ainda falta ou precisa ser conferido
-
-Testado com dados de exemplo e com testes automáticos. A biblioteca foi validada no SIGAA de verdade
-(43/43 no teste de leitura), mas **estas telas ainda não foram usadas com uma conta real**.
+## O que ainda falta ou precisa ser conferido [EM BREVE]
 
 - **Formato da coluna "Horário"**: o código espera o padrão do SIGAA (`2T23` = segunda, T2 e T3).
   Se o CEFET usar outro formato, a turma aparece com o texto original e sem horário.
@@ -139,9 +128,9 @@ Testado com dados de exemplo e com testes automáticos. A biblioteca foi validad
 - **Outros grupos** no horário (G1/G2, T1/T2/T3): o SIGAA de cada aluno só mostra as turmas dele.
 - **Boletim de anos anteriores**, PDF do boletim, declaração de vínculo, calendário e chamados ainda abrem o SIGAA original.
 - Notícias sem data (cada data exige abrir a notícia no SIGAA).
-- Avisar quando sair nota nova (precisaria guardar a senha ou manter a sessão aberta; fica para discutir).
+- Avisar quando sair nota nova (precisaria guardar a senha ou manter a sessão aberta; está em planejamento sobre alternativas).
 
 ## Créditos
 
 Leitura do SIGAA feita com a [sigaa-api](https://github.com/GeovaneSchmitz/sigaa-api), de Geovane Schmitz (licença MIT),
-com adaptações para o CEFET-MG em `packages/sigaa-api-cefet`.
+com adaptações para o CEFET-MG Timóteo em `packages/sigaa-api-cefet`. Feito por Victor Hugo Mendes Soares com auxílio do Claude Code na implementação.
