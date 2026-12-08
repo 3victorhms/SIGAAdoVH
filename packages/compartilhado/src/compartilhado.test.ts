@@ -154,4 +154,24 @@ describe('separarNotas', () => {
     const r = separarNotas([{ nome: 'Unidade 1' }, { nome: 'Unidade 2' }]);
     expect(r.bimestres.map((b) => b?.nome ?? null)).toEqual(['Unidade 1', 'Unidade 2', null, null]);
   });
+
+  describe('horário que muda no meio do ano', () => {
+    const dbf = '4M56 (23/02/2026 - 13/06/2026), 4M56 (14/06/2026 - 19/07/2026), 4M56 (03/08/2026 - 15/08/2026), 2M12 (16/08/2026 - 04/12/2026)';
+    const resumo = (texto: string, data: Date) => lerHorario(texto, data).map((f) => `${f.dia}${f.codigos.join('')}`);
+
+    it('usa o período de hoje', () => {
+      expect(resumo(dbf, new Date(2026, 3, 10))).toEqual(['4M5M6']);
+      expect(resumo(dbf, new Date(2026, 9, 5))).toEqual(['2M1M2']);
+    });
+    it('nas férias usa o próximo período, depois do fim usa o último', () => {
+      expect(resumo(dbf, new Date(2026, 6, 25))).toEqual(['4M5M6']);
+      expect(resumo(dbf, new Date(2026, 11, 8))).toEqual(['2M1M2']);
+      expect(resumo(dbf, new Date(2026, 0, 10))).toEqual(['4M5M6']);
+    });
+    it('vários dias e vários blocos no mesmo período', () => {
+      const t = '2M12 5M56 (23/02/2026 - 07/03/2026), 2M34 5M56 (08/03/2026 - 19/07/2026), 25M56 (16/08/2026 - 04/12/2026)';
+      expect(resumo(t, new Date(2026, 1, 25))).toEqual(['2M1M2', '5M5M6']);
+      expect(resumo(t, new Date(2026, 9, 1))).toEqual(['2M5M6', '5M5M6']);
+    });
+  });
 });

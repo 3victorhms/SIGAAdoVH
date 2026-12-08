@@ -40,8 +40,10 @@ const ORDEM_TURNO: Record<string, number> = { M: 0, T: 1, N: 2 };
  * "2T23" = segunda, aulas T2 e T3; "35M12" = terça e quinta, M1 e M2.
  * Vários blocos podem vir separados por espaço; períodos entre parênteses são ignorados.
  */
-export function lerHorario(texto: string, tabela = HORARIOS_TIMOTEO): Faixa[] {
-  const limpo = texto.replace(/\([^)]*\)/g, ' ').toUpperCase();
+export function lerHorario(texto: string, hoje: Date = new Date(), tabela = HORARIOS_TIMOTEO): Faixa[] {
+  const limpo = trechoValido(texto, hoje)
+    .replace(/\([^)]*\)/g, ' ')
+    .toUpperCase();
   const blocos = limpo.match(/[2-7]+[MTN][1-9]+/g) ?? [];
   const porDia = new Map<DiaSigaa, Set<string>>();
 
@@ -75,6 +77,36 @@ export function lerHorario(texto: string, tabela = HORARIOS_TIMOTEO): Faixa[] {
     fechar();
   }
   return faixas;
+}
+
+interface Trecho {
+  codigos: string;
+  inicio: number;
+  fim: number;
+}
+
+/**
+ * O SIGAA pode listar o horário por períodos do ano, quando ele muda no meio do ano:
+ * "4M56 (23/02/2026 - 15/08/2026), 2M12 (16/08/2026 - 04/12/2026)".
+ * Vale o período de hoje; nas férias entre dois períodos, o próximo; depois do fim, o último;
+ * antes do começo, o primeiro. Sem datas, vale o texto todo.
+ */
+function trechoValido(texto: string, hoje: Date): string {
+  const trechos: Trecho[] = [];
+  const regex = /([^()]*?)\(\s*(\d{2})\/(\d{2})\/(\d{4})\s*-\s*(\d{2})\/(\d{2})\/(\d{4})\s*\)/g;
+  let m: RegExpExecArray | null;
+  while ((m = regex.exec(texto)) !== null) {
+    trechos.push({
+      codigos: m[1]!.replace(/^[\s,;]+/, ''),
+      inicio: Date.UTC(Number(m[4]), Number(m[3]) - 1, Number(m[2])),
+      fim: Date.UTC(Number(m[7]), Number(m[6]) - 1, Number(m[5]))
+    });
+  }
+  if (trechos.length === 0) return texto;
+  const dia = Date.UTC(hoje.getFullYear(), hoje.getMonth(), hoje.getDate());
+  const ordenados = [...trechos].sort((a, b) => a.inicio - b.inicio);
+  const escolhido = ordenados.find((t) => t.inicio <= dia && dia <= t.fim) ?? ordenados.find((t) => t.inicio > dia) ?? ordenados[ordenados.length - 1]!;
+  return escolhido.codigos;
 }
 
 function compararCodigos(a: string, b: string): number {

@@ -28,4 +28,9 @@ export interface ContaSigaa {
   /** Estrutura curricular do curso do aluno. */
   estrutura(): Promise<EstruturaCurricular>;
   sair(): Promise<void>;
+  /**
+   * Só para o diagnóstico: formato (sem dados pessoais) das páginas lidas por último,
+   * por exemplo os títulos da tabela de notas. A fonte fictícia não tem.
+   */
+  formatos?(turmaId?: string): Promise<Record<string, string[]>>;
 }

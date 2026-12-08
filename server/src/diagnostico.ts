@@ -129,9 +129,10 @@ async function diagnosticar(conta: ContaSigaa) {
     (l) =>
       `${l.length} (${['tarefa', 'avaliacao', 'questionario'].map((t) => `${l.filter((a) => a.tipo === t).length} ${t}`).join(', ')}), ${l.filter((a) => a.concluida).length} concluídas`
   );
+  await mostrarFormato(conta, undefined, 'atividades', 'linhas que não deram para ler');
 
   console.log('\n3. Cada turma');
-  for (const t of turmas) {
+  for (const [k, t] of turmas.entries()) {
     console.log(`\n  ${t.codigo}`);
     await etapa(
       'Notas',
@@ -144,6 +145,7 @@ async function diagnosticar(conta: ContaSigaa) {
         )
       ]
     );
+    await mostrarFormato(conta, t.id, 'notas', 'tabela de notas');
     await etapa(
       'Frequência',
       () => conta.frequencia(t.id),
@@ -171,13 +173,30 @@ async function diagnosticar(conta: ContaSigaa) {
     await etapa(
       'Participantes',
       () => conta.participantes(t.id),
-      (p) => `${p.docentes.length} docentes (com nome: ${p.docentes.filter((d) => d.nome).length}), ${p.discentes.length} discentes`
+      (p) =>
+        `${p.docentes.length} docentes (com nome: ${p.docentes.filter((d) => d.nome).length}), ${p.discentes.length} discentes (com nome: ${p.discentes.filter((d) => d.nome).length})`
     );
+    // O formato dessas páginas é igual em todas as turmas: basta mostrar uma vez.
+    if (k === 0) await mostrarFormato(conta, t.id, 'participantes', 'página de participantes');
     await etapa(
       'Plano de curso',
       () => conta.plano(t.id),
       (p) => `metodologia ${sim(p.metodologia)}, avaliação ${sim(p.avaliacao)}, cronograma ${p.cronograma.length}, referências ${p.referencias.length}`
     );
+    if (k === 0) await mostrarFormato(conta, t.id, 'plano', 'página do plano de curso');
+  }
+}
+
+/** Mostra o formato (sem dados pessoais) da última página lida, quando a fonte informa. */
+async function mostrarFormato(conta: ContaSigaa, turmaId: string | undefined, chave: string, titulo: string) {
+  if (!conta.formatos) return;
+  try {
+    const linhas = (await conta.formatos(turmaId))[chave] ?? [];
+    if (linhas.length === 0) return;
+    console.log(`  FORMATO ${titulo}:`);
+    for (const linha of linhas) console.log(`          ${linha}`);
+  } catch {
+    // Só informativo: se não der, segue.
   }
 }
 

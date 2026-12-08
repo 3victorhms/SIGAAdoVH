@@ -168,6 +168,12 @@ export interface CourseStudent {
    * Get grades array.
    */
   getGrades(): Promise<GradeGroup[]>;
+  /** Formato da tabela de notas da última leitura (sem valores), para diagnóstico. */
+  gradesTableShape: string[];
+  /** Formato da tabela de docentes da última leitura (texto mascarado), para diagnóstico. */
+  membersShape: string[];
+  /** Formato da página do plano de curso da última leitura (só títulos), para diagnóstico. */
+  syllabusShape: string[];
 
   /**
    * Get Syllabus (Plano de ensino).
@@ -974,6 +980,9 @@ export class SigaaCourseStudent implements CourseStudent {
   /**
    * @inheritdoc
    */
+  /** Formato da tabela de docentes da última leitura (texto mascarado), para diagnóstico. */
+  membersShape: string[] = [];
+
   async getMembers(): Promise<MemberList> {
     const page = await this.getCourseSubMenu('Participantes');
 
@@ -1027,6 +1036,12 @@ export class SigaaCourseStudent implements CourseStudent {
             : page.$(cell).find('img').first();
           if (!name)
             name = photoElement.attr('title') || photoElement.attr('alt') || '';
+          if (!name) {
+            // Nome solto antes do primeiro campo (ex.: "NOME<br/>Departamento: <em>…</em>").
+            const firstPart = html.split(/<br\s*\/?>|<em\b/i)[0];
+            const text = this.parser.removeTagsHtml(firstPart).replace(/[^:]*:\s*$/, '').trim();
+            if (text && !text.includes(':')) name = text;
+          }
 
           let photoURL: URL | undefined;
           const photoHREF = photoElement.attr('src');
@@ -1041,6 +1056,20 @@ export class SigaaCourseStudent implements CourseStudent {
       for (const label of labels) if (fields[label]) return fields[label];
       return undefined;
     };
+
+    const maskHtml = (html: string) =>
+      html
+        .replace(/\s+/g, ' ')
+        .replace(/(src|href|title|alt|onclick)="[^"]*"/g, '$1="…"')
+        .replace(/>([^<]+)</g, (_m, text: string) => '>' + text.replace(/\p{L}/gu, 'a').replace(/\d/g, '9') + '<')
+        .slice(0, 400);
+    const firstTeacherCell = tableTeacher ? page.$(tableTeacher).find('td').toArray() : [];
+    this.membersShape = [
+      `tabelas .participantes: ${tables.length}; fieldsets: ${fieldsets.length}`,
+      `docente (1ª linha, texto trocado por a/9): ${maskHtml(
+        firstTeacherCell.length ? page.$(firstTeacherCell[0]).parent().html() || '' : '(nenhuma tabela de docentes)'
+      )}`
+    ];
 
     const teachers: Teacher[] = tableTeacher
       ? parseMemberCells(tableTeacher).map(({ name, fields, photoURL }) => {
@@ -1086,6 +1115,9 @@ export class SigaaCourseStudent implements CourseStudent {
   /**
    * @inheritdoc
    */
+  /** Formato da tabela de notas da última leitura (sem valores), para diagnóstico. */
+  gradesTableShape: string[] = [];
+
   async getGrades(retry = true): Promise<GradeGroup[]> {
     try {
       const page = await this.getCourseSubMenu('Ver Notas', retry);
@@ -1121,11 +1153,44 @@ export class SigaaCourseStudent implements CourseStudent {
         theadElements.push(page.$(theadTr).find('th'));
       }
 
+      // Formato da tabela, sem valores de nota, para o diagnóstico.
+      const inputIds = page
+        .$('input[id]')
+        .toArray()
+        .map((el) => page.$(el).attr('id') || '')
+        .filter((id) => /^(tipoUnid|denAval|abrevAval|notaAval|pesoAval)/.test(id));
+      this.gradesTableShape = [
+        'cabeçalho: ' +
+          theadElements
+            .map((ths) =>
+              ths
+                .toArray()
+                .map(
+                  (th) =>
+                    `${this.parser.removeTagsHtml(page.$(th).html()) || '·'}` +
+                    `${page.$(th).attr('colspan') ? '[' + page.$(th).attr('colspan') + ']' : ''}` +
+                    `${page.$(th).attr('id') ? '#' + page.$(th).attr('id') : ''}`
+                )
+                .join(' | ')
+            )
+            .join(' // '),
+        `células na linha de notas: ${valueCells.length}`,
+        'campos: ' +
+          inputIds
+            .map((id) =>
+              id.startsWith('tipoUnid') ? `${id}=${page.$('#' + id).val()}` : id.replace(/_.*/, '_*')
+            )
+            .filter((v, k, a) => a.indexOf(v) === k)
+            .join(', ')
+      ];
+
+      let unitIndex = -1;
       for (let i = 0; i < theadElements[0].length; i++) {
         const gradeGroupName = this.parser.removeTagsHtml(
           theadElements[0].eq(i).html()
         );
         if (removeCellsWithName.indexOf(gradeGroupName) !== -1) continue;
+        unitIndex++;
         const index = getPositionByCellColSpan(
           theadElements[0],
           theadElements[0][i]
@@ -1139,7 +1204,12 @@ export class SigaaCourseStudent implements CourseStudent {
           | 'arithmetic-average'
           | 'sum-of-grades'
           | 'only-average';
-        const gradeType = page.$(`#tipoUnid${i}`).val();
+        // O número do tipoUnid pode seguir a coluna (i) ou a unidade (sem Matrícula/Nome).
+        // Sem nenhum dos dois e com várias colunas, é soma de notas (padrão do CEFET-MG).
+        const gradeType =
+          page.$(`#tipoUnid${i}`).val() ??
+          page.$(`#tipoUnid${unitIndex}`).val() ??
+          (theadElementColspan > 1 ? 'S' : undefined);
         switch (gradeType) {
           case 'P':
             type = 'weighted-average';
@@ -1161,6 +1231,8 @@ export class SigaaCourseStudent implements CourseStudent {
           let value;
           if (valueString.length > 0) {
             value = parseFloat(valueString);
+            // "--", "-" ou texto (ex.: APR) não são nota.
+            if (isNaN(value)) value = undefined;
           }
           grades.push({
             name: gradeGroupName,
@@ -1186,7 +1258,7 @@ export class SigaaCourseStudent implements CourseStudent {
                   .removeTagsHtml(valueCells.eq(j).html())
                   .replace(/,/g, '.')
               );
-              if (!value && value !== 0) value = undefined;
+              if (value === undefined || isNaN(value)) value = undefined;
 
               if (type === 'sum-of-grades') {
                 const maxValue = parseFloat(
@@ -1195,7 +1267,7 @@ export class SigaaCourseStudent implements CourseStudent {
                 gradesSumOfGrades.push({
                   name: gradeName,
                   code: gradeCode,
-                  maxValue: maxValue,
+                  maxValue: isNaN(maxValue) ? (undefined as unknown as number) : maxValue,
                   value
                 });
               } else if (type === 'weighted-average') {
@@ -1269,6 +1341,9 @@ export class SigaaCourseStudent implements CourseStudent {
   /**
    * @inheritdoc
    */
+  /** Formato da página do plano de curso da última leitura (só títulos), para diagnóstico. */
+  syllabusShape: string[] = [];
+
   async getSyllabus(): Promise<Syllabus> {
     const page = await this.getCourseSubMenu('Plano de Ensino').catch((err) =>
       this.getCourseSubMenu('Plano de Curso').catch(() => {
@@ -1276,6 +1351,37 @@ export class SigaaCourseStudent implements CourseStudent {
       })
     );
     const tables = page.$('table.listagem').toArray();
+    this.syllabusShape = [
+      `tabelas .listagem: ${tables.length}; todas as tabelas: ${page.$('table').length}`,
+      ...page
+        .$('table')
+        .toArray()
+        .map((table) => {
+          const caption = this.parser.removeTagsHtml(page.$(table).find('caption').first().html());
+          const ths = page
+            .$(table)
+            .find('th')
+            .toArray()
+            .map((th) => this.parser.removeTagsHtml(page.$(th).html()).slice(0, 50))
+            .filter((t) => t)
+            .slice(0, 8);
+          return `tabela${page.$(table).attr('class') ? '.' + page.$(table).attr('class') : ''} "${caption}" → ${
+            page.$(table).find('tr').length
+          } linhas; títulos: ${ths.join(' | ')}`;
+        })
+        .slice(0, 12),
+      'outros títulos: ' +
+        page
+          .$('h2, h3, h4, legend, .titulo, caption')
+          .toArray()
+          .map((el) => this.parser.removeTagsHtml(page.$(el).html()).slice(0, 50))
+          .filter((t, k, a) => t && a.indexOf(t) === k)
+          .slice(0, 15)
+          .join(' | '),
+      `aviso na página: "${this.parser
+        .removeTagsHtml(page.$('#painel-erros, .info, .alert, .mensagem').first().html())
+        .slice(0, 120)}"`
+    ];
 
     const response: Syllabus = {
       schedule: [],

@@ -10,6 +10,10 @@ export interface Parser {
    */
   parseDates(string: string, numberOfDates: number, year?: number): Date[];
   /**
+   * Return all dates in string, without checking how many were found
+   */
+  parseAllDates(string: string, year?: number): Date[];
+  /**
    * Remove *ALL* html tags
    * Clears text by removing all HTML tags and fix encoding characters
    */
@@ -76,6 +80,16 @@ export class SigaaParser implements Parser {
    * @return {Date[]} Dates found in string
    */
   parseDates(dateString: string, numberOfDates: number, year?: number): Date[] {
+    const dates = this.parseAllDates(dateString, year);
+    if (numberOfDates != dates.length)
+      throw new Error('SIGAA: Number of dates is different than expected.');
+    return dates;
+  }
+
+  /**
+   * @inheritdoc
+   */
+  parseAllDates(dateString: string, year?: number): Date[] {
     const dateStrings =
       dateString.match(
         /[\d]{2}\/[\d]{2}(\/[\d]{2}([\d]{2})?)?|[\d][\d]?[\s]*?([:h]|horas)[\s]*?[\d]{2}([\s]*?(:|min|mim)([\s]*?)[\d]{2})?/g
@@ -110,9 +124,6 @@ export class SigaaParser implements Parser {
         );
       }
     }
-    if (numberOfDates != dates.length)
-      throw new Error('SIGAA: Number of dates is different than expected.');
-
     return dates;
   }
 

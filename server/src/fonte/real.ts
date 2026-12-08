@@ -81,6 +81,12 @@ class ContaReal implements ContaSigaa {
     return cursos.map(paraTurma);
   }
 
+  async formatos(turmaId?: string): Promise<Record<string, string[]>> {
+    if (!turmaId) return { atividades: (await this.vinculo()).activitiesSkipped ?? [] };
+    const curso = await this.curso(turmaId);
+    return { notas: curso.gradesTableShape ?? [], participantes: curso.membersShape ?? [], plano: curso.syllabusShape ?? [] };
+  }
+
   async atividades(): Promise<Atividade[]> {
     const lista = await (await this.vinculo()).getActivities();
     if (this.cursos.size === 0) await this.turmas();
@@ -242,7 +248,7 @@ function paraGrupoNotas(g: GradeGroup): GrupoNotas {
       : g.grades.map((n) => ({
           nome: n.name,
           valor: n.value ?? null,
-          maximo: 'maxValue' in n ? n.maxValue : null
+          maximo: 'maxValue' in n ? (n.maxValue ?? null) : null
         }));
   return { nome: g.name, valor: g.value ?? null, notas };
 }

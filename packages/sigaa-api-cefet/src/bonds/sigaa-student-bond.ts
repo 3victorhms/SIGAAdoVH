@@ -2,6 +2,7 @@ import { CourseFactory } from '@courses/sigaa-course-student-factory';
 import { Parser } from '@helpers/sigaa-parser';
 import { getCourseIdFromPostValues } from '@helpers/sigaa-course-id';
 import { HTTP } from '@session/sigaa-http';
+import { Page } from '@session/sigaa-page';
 import { URL } from 'url';
 import {
   CourseStudent,
@@ -15,6 +16,16 @@ import { Activity, ActivityFactory } from '@activity/sigaa-activity-factory';
  * Abstraction to represent a student bond.
  * @category Public
  */
+/** Troca letras por "a" e números por "9", mantendo pontuação e espaços (para diagnóstico sem dados pessoais). */
+function maskText(text: string): string {
+  return text
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/\p{L}/gu, 'a')
+    .replace(/\d/g, '9')
+    .slice(0, 80);
+}
+
 export interface StudentBond {
   readonly type: 'student';
   /**
@@ -33,6 +44,8 @@ export interface StudentBond {
   getCourses(allPeriods?: boolean): Promise<CourseStudent[]>;
 
   getActivities(): Promise<Activity[]>;
+  /** Linhas de atividade que não puderam ser lidas (só o formato do texto). */
+  activitiesSkipped: string[];
 
   getCurrentPeriod(): Promise<string>;
 }
@@ -255,13 +268,45 @@ export class SigaaStudentBond implements StudentBond {
     const table = frontPage.$('#avaliacao-portal > table');
     const rows = table.find('tbody > tr').toArray();
     const listActivities: Activity[] = [];
+    this.activitiesSkipped = [];
     for (const row of rows) {
       const cellElements = frontPage.$(row).find('td');
+      // Linhas sem as 3 colunas (ex.: "nenhuma atividade", separadores) não são atividades.
+      if (cellElements.length < 3) continue;
       const dateCellContent = this.parser.removeTagsHtml(
         cellElements.eq(1).html()
       );
+      try {
+        this.parseActivityRow(frontPage, cellElements, dateCellContent, listActivities);
+      } catch (err) {
+        // Uma linha diferente não derruba a lista inteira. Guarda só o formato (sem dados pessoais).
+        this.activitiesSkipped.push(
+          `${err instanceof Error ? err.message : err} | data: "${maskText(dateCellContent)}" | info: "${maskText(
+            this.parser.removeTagsHtml(cellElements.eq(2).html())
+          )}"`
+        );
+      }
+    }
+    return listActivities;
+  }
 
-      const date = this.parser.parseDates(dateCellContent, 1)[0];
+  /**
+   * Linhas de atividade que não puderam ser lidas na última chamada de getActivities
+   * (só o formato do texto, com letras e números trocados por a/9).
+   */
+  activitiesSkipped: string[] = [];
+
+  private parseActivityRow(
+    frontPage: Page,
+    cellElements: cheerio.Cheerio,
+    dateCellContent: string,
+    listActivities: Activity[]
+  ): void {
+    {
+      // Prazo: se houver mais de uma data (ex.: período de envio), vale a última.
+      const allDates = this.parser.parseAllDates(dateCellContent);
+      if (allDates.length === 0) throw new Error('SIGAA: Activity without date.');
+      const date = allDates[allDates.length - 1];
 
       const done =
         cellElements.eq(0).find('img').attr('src') === '/sigaa/img/check.png' ||
@@ -329,8 +374,8 @@ export class SigaaStudentBond implements StudentBond {
         );
       }
     }
-    return listActivities;
   }
+
   async getCurrentPeriod(): Promise<string> {
     if (this._currentPeriod) return this._currentPeriod;
     const frontPage = await this.http.get(
