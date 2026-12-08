@@ -42,6 +42,15 @@ Depois, para usar as telas com a conta real:
 npm run dev             # abra http://localhost:5173
 ```
 
+Não precisa hospedar para testar: o servidor e a interface rodam no seu computador e só ele
+conversa com o SIGAA. Para abrir no celular, conectado no mesmo Wi-Fi:
+
+```bash
+npm run dev:celular     # o terminal mostra um endereço "Network", ex.: http://192.168.0.10:5173
+```
+
+Os comandos funcionam no Windows (PowerShell ou Prompt), Linux e macOS. Precisa do Node 22.
+
 ## Como rodar
 
 Precisa do Node.js 20 ou mais novo.

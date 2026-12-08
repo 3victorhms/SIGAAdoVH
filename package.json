@@ -17,7 +17,8 @@
     "test": "npm run test:cefet -w sigaa-api-cefet && npm run test -w compartilhado && npm run test -w server && npm run test -w web",
     "typecheck": "npm run typecheck -w server && npm run typecheck -w web",
     "formatar": "prettier --write \"server/src/**/*.ts\" \"web/src/**/*.{ts,tsx,css}\" \"packages/compartilhado/src/**/*.ts\"",
-    "diagnostico": "npm run build:pacotes && npm run diagnostico -w server"
+    "diagnostico": "npm run build:pacotes && npm run diagnostico -w server",
+    "dev:celular": "npm run build:pacotes && concurrently -n api,web -c blue,green \"npm run dev -w server\" \"npm run dev -w web -- --host\""
   },
   "engines": {
     "node": ">=20"

@@ -28,7 +28,7 @@
     "scripts": {
         "build": "tsc --emitDeclarationOnly && babel src --extensions .ts --out-dir dist && node fix-declaration-paths.js",
         "test": "jest --config jestconfig.json",
-        "test:cefet": "for t in testes-cefet/*.test.js; do node \"$t\" \"$PWD/dist\" || exit 1; done"
+        "test:cefet": "node testes-cefet/rodar.js"
     },
     "engines": {
         "node": ">=15.0.0"

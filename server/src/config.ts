@@ -26,6 +26,7 @@ export function lerConfig(env: NodeJS.ProcessEnv = process.env): Config {
     minutosInatividade: Number(env.SESSAO_MINUTOS ?? 30),
     proxiesConfiaveis: Number(env.PROXIES_CONFIAVEIS ?? 0),
     cargaHorariaEm: carga === 'aulas' || carga === 'horas' ? carga : null, // vazio = desligado
-    pastaWeb: env.PASTA_WEB ?? null
+    // Em produção, por padrão serve a interface compilada (o "npm start" roda dentro de server/).
+    pastaWeb: env.PASTA_WEB ?? (env.NODE_ENV === 'production' ? '../web/dist' : null)
   };
 }
