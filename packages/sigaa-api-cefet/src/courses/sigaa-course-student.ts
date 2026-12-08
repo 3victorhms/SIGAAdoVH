@@ -641,6 +641,7 @@ export class SigaaCourseStudent implements CourseStudent {
     const page = await this.getCourseSubMenu('Frequência');
     const table = page.$('.listing');
     const absences: AbsenceDay[] = [];
+    const notRegistered: Date[] = [];
     const rows = table.find('tr[class]').toArray();
     for (const row of rows) {
       const cells = page.$(row).children();
@@ -648,10 +649,13 @@ export class SigaaCourseStudent implements CourseStudent {
       const absenceString = this.parser.removeTagsHtml(cells.eq(1).html());
       let numOfAbsences;
       if (
-        absenceString === '' ||
         absenceString === 'Não Informada' ||
         absenceString === 'Não Registrada'
       ) {
+        const d = this.parser.parseDates(date, 1)[0];
+        if (d) notRegistered.push(d);
+        continue;
+      } else if (absenceString === '') {
         continue;
       } else if (absenceString === 'Presente') {
         numOfAbsences = 0;
@@ -670,8 +674,13 @@ export class SigaaCourseStudent implements CourseStudent {
 
     let totalAbsences: number | undefined;
     let maxAbsences: number | null = null;
+    const statistics: { label: string; value: string }[] = [];
 
     for (const detail of details) {
+      const [label, ...value] = detail.split(':');
+      if (value.length && label.trim() && value.join(':').trim()) {
+        statistics.push({ label: label.trim(), value: value.join(':').trim() });
+      }
       if (detail.includes('Total de Faltas')) {
         totalAbsences = parseInt(detail.replace(/\D/gm, ''), 10);
       } else if (detail.includes('Máximo de Faltas Permitido')) {
@@ -686,7 +695,9 @@ export class SigaaCourseStudent implements CourseStudent {
     return {
       list: absences,
       totalAbsences,
-      maxAbsences
+      maxAbsences,
+      notRegistered,
+      statistics
     };
   }
 
@@ -881,6 +892,8 @@ export class SigaaCourseStudent implements CourseStudent {
         const dates = this.parser.parseDates(date, 2);
         const haveGrade =
           this.parser.removeTagsHtml(cells.eq(3).html()) !== 'Não';
+        // CEFET-MG: a primeira coluna tem um ícone quando a tarefa foi corrigida
+        const corrected = cells.eq(0).find('img').length > 0;
 
         const buttonSendHomeworkElement = page.$(
           cells.eq(5).find('a[onclick]')
@@ -944,7 +957,9 @@ export class SigaaCourseStudent implements CourseStudent {
             instanceIndentifier,
             formSendHomework,
             formViewHomeworkSubmitted,
-            haveGrade
+            haveGrade,
+            sent: formViewHomeworkSubmitted !== undefined,
+            corrected
           };
           this.resources.homework.upsert(homeworkOptions);
           usedHomeworksIds.push(instanceIndentifier);

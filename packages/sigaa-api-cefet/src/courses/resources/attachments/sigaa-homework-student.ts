@@ -25,6 +25,10 @@ export interface HomeworkData extends UpdatableResourceData {
   isGroupHomework?: boolean;
   formSendHomework?: SigaaForm;
   formViewHomeworkSubmitted?: SigaaForm;
+  /** Lido na lista de tarefas: o aluno já enviou (há o botão de ver o envio). */
+  sent?: boolean;
+  /** Lido na lista de tarefas: o professor marcou como corrigida. */
+  corrected?: boolean;
 }
 
 /**
@@ -39,6 +43,14 @@ export interface Homework extends UpdatableResource<HomeworkData> {
 
   readonly startDate: Date;
   readonly endDate: Date;
+  /** Descrição já lida na lista (sem nova requisição), ou null. */
+  readonly descriptionText: string | null;
+  /** "Possui nota" da lista, ou null se a tarefa veio de outra página. */
+  readonly hasGradeFlag: boolean | null;
+  /** Se o aluno já enviou, ou null se a tarefa não veio da lista de tarefas. */
+  readonly sent: boolean | null;
+  /** Se está marcada como corrigida, ou null se desconhecido. */
+  readonly corrected: boolean | null;
   /**
    * Get attachment file.
    */
@@ -63,6 +75,8 @@ export class SigaaHomework
   private _description?: string;
   private _haveGrade?: boolean;
   private _isGroupHomework?: boolean;
+  private _sent?: boolean;
+  private _corrected?: boolean;
   private _file?: File;
 
   constructor(
@@ -86,6 +100,8 @@ export class SigaaHomework
     this._description = options.description;
     this._haveGrade = options.haveGrade;
     this._isGroupHomework = options.isGroupHomework;
+    if (options.sent !== undefined) this._sent = options.sent;
+    if (options.corrected !== undefined) this._corrected = options.corrected;
 
     this.isClosed = false;
   }
@@ -93,6 +109,22 @@ export class SigaaHomework
   get title(): string {
     this.checkIfItWasClosed();
     return this._title;
+  }
+
+  get descriptionText(): string | null {
+    return this._description || null;
+  }
+
+  get hasGradeFlag(): boolean | null {
+    return this._haveGrade ?? null;
+  }
+
+  get sent(): boolean | null {
+    return this._sent ?? null;
+  }
+
+  get corrected(): boolean | null {
+    return this._corrected ?? null;
   }
 
   get id(): string | null {

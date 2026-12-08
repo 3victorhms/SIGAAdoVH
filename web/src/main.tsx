@@ -6,6 +6,7 @@ import { Layout } from './componentes/Layout';
 import { Esqueleto } from './componentes/Partes';
 import { Boletim } from './paginas/Boletim';
 import { Entrar } from './paginas/Entrar';
+import { Estrutura } from './paginas/Estrutura';
 import { Hoje } from './paginas/Hoje';
 import { Horario } from './paginas/Horario';
 import { Inicio } from './paginas/Inicio';
@@ -44,6 +45,7 @@ createRoot(document.getElementById('raiz')!).render(
             <Route path="horario" element={<Horario />} />
             <Route path="boletim" element={<Boletim />} />
             <Route path="turmas/:id" element={<TurmaPagina />} />
+            <Route path="estrutura" element={<Estrutura />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Route>
         </Routes>

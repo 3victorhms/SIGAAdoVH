@@ -8,13 +8,16 @@ import {
   type Anexo,
   type Area,
   type Atividade,
+  type EstruturaCurricular,
+  type Frequencia,
   type GrupoNotas,
   type Noticia,
+  type Participantes,
   type Tarefa,
   type Topico,
   type Turma
 } from 'compartilhado';
-import { erros, traduzirErro } from '../erros.js';
+import { ErroApi, erros, traduzirErro } from '../erros.js';
 import type { ContaSigaa, FonteSigaa } from './tipos.js';
 
 /** Disciplinas da formação técnica do curso de Desenvolvimento de Sistemas (código 7DSIS.*). */
@@ -117,8 +120,12 @@ class ContaReal implements ContaSigaa {
     return lista.map((t) => ({
       id: t.id,
       titulo: t.title,
+      descricao: t.descriptionText,
       inicio: t.startDate.toISOString(),
-      fim: t.endDate.toISOString()
+      fim: t.endDate.toISOString(),
+      valeNota: t.hasGradeFlag,
+      enviada: t.sent,
+      corrigida: t.corrected
     }));
   }
 
@@ -130,6 +137,38 @@ class ContaReal implements ContaSigaa {
   async faltas(turmaId: string): Promise<number> {
     const f = await (await this.curso(turmaId)).getAbsence();
     return f.totalAbsences;
+  }
+
+  async frequencia(turmaId: string): Promise<Frequencia> {
+    const f = await (await this.curso(turmaId)).getAbsence();
+    const dias = [
+      ...f.list.map((d) => ({ data: d.date.toISOString(), faltas: d.numOfAbsences as number | null })),
+      ...(f.notRegistered ?? []).map((d) => ({ data: d.toISOString(), faltas: null }))
+    ].sort((a, b) => a.data.localeCompare(b.data));
+    return {
+      totalFaltas: f.totalAbsences,
+      dias,
+      estatisticas: (f.statistics ?? []).map((e) => ({ rotulo: e.label, valor: e.value }))
+    };
+  }
+
+  async participantes(turmaId: string): Promise<Participantes> {
+    const m = await (await this.curso(turmaId)).getMembers();
+    return {
+      docentes: m.teachers.map((t) => ({
+        // No CEFET-MG o nome do docente vem escondido no HTML; sem ele, mostramos o e-mail.
+        nome: t.name ? formatarNome(t.name) : '',
+        email: t.email ?? null,
+        formacao: t.formation ? formatarNome(t.formation) : null,
+        departamento: t.department ? formatarNome(t.department) : null
+      })),
+      discentes: m.students.map((a) => ({ nome: formatarNome(a.name), matricula: a.registration ?? null }))
+    };
+  }
+
+  async estrutura(): Promise<EstruturaCurricular> {
+    // A página "Estrutura Curricular" ainda não é lida pela biblioteca (falta o HTML real para testar).
+    throw new ErroApi(501, 'interno', 'A estrutura curricular ainda não é lida do SIGAA.');
   }
 
   async sair(): Promise<void> {

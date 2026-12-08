@@ -744,6 +744,78 @@ p {
   font: inherit;
 }
 
+/* ---------- turma */
+.abas-turma {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.abas-turma .chip {
+  flex: none;
+}
+.bimestre {
+  padding: 10px;
+  border-radius: 14px;
+  background: var(--superficie-2);
+  text-align: center;
+}
+.avaliacoes {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 8px 0 0;
+  border-top: 1px solid var(--borda);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 12px;
+}
+.avaliacoes li {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  color: var(--texto-apagado);
+}
+.avaliacoes strong {
+  color: var(--texto-suave);
+}
+.recuperacoes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 16px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: var(--superficie-2);
+}
+.estatisticas {
+  margin: 12px 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 14px;
+}
+.estatisticas div {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.estatisticas dt {
+  color: var(--texto-apagado);
+}
+.estatisticas dd {
+  margin: 0;
+  font-weight: 600;
+}
+.grade-pessoas {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 10px;
+}
+.tabela tfoot td {
+  border-top: 1px solid var(--borda-forte, #33405a);
+}
+
 /* ---------- formulários */
 .campo {
   display: flex;
@@ -943,18 +1015,132 @@ p {
   }
 }
 
+.so-impressao {
+  display: none;
+}
+
+/* ---------- impressão: mesma identidade (fonte, cantos arredondados, azul e laranja), em fundo claro */
+@page {
+  size: A4 portrait;
+  margin: 12mm;
+}
+
 @media print {
-  .topo,
-  .abas,
-  .nao-imprimir {
-    display: none !important;
+  :root {
+    --fundo: #ffffff;
+    --superficie: #ffffff;
+    --superficie-2: #f3f6fb;
+    --borda: #d8e0ec;
+    --texto: #0f1117;
+    --texto-suave: #2b3550;
+    --texto-apagado: #5b6582;
+    --texto-mais-apagado: #6f7894;
+    --azul-fundo: #e9f1fb;
+    --azul-borda: #9fbfe2;
+    --azul-claro: #2e5f91;
+    --azul-link: #2e5f91;
+    --laranja-fundo: #fff3df;
+    --laranja-texto: #a4650a;
+    --verde: #1f8a5a;
+    --verde-fundo: #e3f5ec;
+    --vermelho-texto: #c0283a;
+    color-scheme: light;
   }
+  * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  html,
   body {
     background: #fff;
-    color: #000;
+    color: var(--texto);
+    font-size: 12px;
+  }
+  .so-largo {
+    display: revert !important;
+  }
+  .so-celular {
+    display: none !important;
+  }
+  .topo,
+  .abas,
+  .nao-imprimir,
+  .migalhas,
+  .gaveta,
+  .veu {
+    display: none !important;
+  }
+  .so-impressao {
+    display: flex !important;
+  }
+  .pagina {
+    max-width: none;
+    padding: 0;
+    gap: 12px;
   }
   .cartao {
-    border-color: #ccc;
-    background: #fff;
+    box-shadow: none;
+  }
+  .cartao:not(.compacto),
+  .tabela tr {
+    break-inside: avoid;
+  }
+  .rolagem-x {
+    overflow: visible;
+  }
+  a {
+    color: inherit;
+  }
+
+  .cabecalho-impressao {
+    align-items: center;
+    gap: 12px;
+    padding-bottom: 10px;
+    border-bottom: 2px solid var(--azul-borda);
+  }
+  .cabecalho-impressao .logo-marca {
+    width: 34px;
+    height: 34px;
+    border-radius: 17px;
+    background: #0b1f3a;
+    color: #eaf1fb;
+    font-weight: 700;
+  }
+  .cabecalho-impressao .quem {
+    display: flex;
+    flex-direction: column;
+  }
+  .cabecalho-impressao .quando {
+    margin-left: auto;
+    text-align: right;
+    color: var(--texto-apagado);
+    font-size: 11px;
+  }
+
+  .pagina-horario .titulo {
+    font-size: 22px;
+  }
+  .pagina-horario .cartao {
+    padding: 10px;
+  }
+  .pagina-horario .grade-semana {
+    min-width: 0;
+  }
+  .pagina-horario .grade-linha {
+    grid-template-columns: 84px repeat(5, minmax(0, 1fr));
+    gap: 6px;
+    margin-bottom: 6px;
+  }
+  .pagina-horario .grade-celula {
+    min-height: 64px;
+    border-color: var(--borda);
+  }
+  .pagina-horario .grade-aula strong {
+    font-size: 12px;
+  }
+  .pagina-horario .grade-dia.hoje {
+    background: var(--superficie-2);
+    color: var(--texto-suave);
+    font-weight: 600;
   }
 }

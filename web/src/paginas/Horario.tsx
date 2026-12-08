@@ -35,7 +35,9 @@ export function Horario() {
   const linhas = linhasDaGrade(turmas);
 
   return (
-    <main className="pagina">
+    <main className="pagina pagina-horario">
+      {/* A grade cabe melhor na folha deitada; vale só enquanto esta tela está aberta. */}
+      <style>{'@page { size: A4 landscape; margin: 10mm; }'}</style>
       <div className="nao-imprimir">
         <Migalhas
           itens={[
@@ -70,7 +72,7 @@ export function Horario() {
                   {DIAS.map((d) => (
                     <span key={d} role="columnheader" className={`grade-dia ${d === hoje ? 'hoje' : ''}`}>
                       {SIGLA_DIA[d]}
-                      {d === hoje ? ' · hoje' : ''}
+                      {d === hoje && <span className="nao-imprimir"> · hoje</span>}
                     </span>
                   ))}
                 </div>

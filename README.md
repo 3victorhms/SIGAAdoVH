@@ -15,7 +15,10 @@ lê as páginas (web scraping) e entrega só o que a interface precisa.
 - **Horário**: grade da semana (laptop, com botão de imprimir) ou dias empilhados (celular).
 - **Boletim** do ano atual com **"quanto falta para passar"** (bimestres 20/30/20/30, média 60) e simulação
   das notas que ainda não saíram.
-- **Turma**: aulas (tópicos), notas, faltas, notícias e tarefas.
+- **Turma** com abas: Aulas (tópicos e notícias), Notas (cada avaliação do bimestre, R1 e R2), Frequência
+  (cada aula e resumo), Tarefas (enviada, corrigida, vale nota) e Participantes.
+- **Estrutura curricular** por ano, com as disciplinas que você está cursando marcadas.
+- **Impressão** do horário (folha deitada) e do boletim no mesmo estilo do app, em fundo claro.
 - Laptop e celular com layouts próprios (barra de abas no celular).
 
 ## Como rodar
@@ -62,6 +65,9 @@ npm test               # testes da biblioteca, das regras, do servidor e da inte
 | `DELETE /api/sessao` | Sai |
 | `GET /api/inicio` | Aluno, turmas (com horário lido) e atividades |
 | `GET /api/turmas/:id` | Turma: notícias, aulas e tarefas, cada parte separada |
+| `GET /api/turmas/:id/frequencia` | Frequência de cada aula e estatísticas |
+| `GET /api/turmas/:id/participantes` | Docentes e discentes |
+| `GET /api/estrutura` | Estrutura curricular (por enquanto só no modo fictício) |
 | `GET /api/notas` | Notas e faltas de todas as turmas do ano |
 | `POST /api/atualizar` | Esquece o cache e busca de novo no SIGAA |
 | `GET /api/saude` | Se o servidor está no ar |

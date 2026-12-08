@@ -1,6 +1,6 @@
 import { Fragment, useState } from 'react';
 import { Link } from 'react-router';
-import { formatarNota, simular, type RespostaInicio, type RespostaNotas, type Turma } from 'compartilhado';
+import { formatarNota, separarNotas, simular, type RespostaInicio, type RespostaNotas, type Turma } from 'compartilhado';
 import { useDados } from '../dados';
 import { Icone } from '../componentes/Icone';
 import { ErroCarregar, Esqueleto, EtiquetaArea, Migalhas } from '../componentes/Partes';
@@ -31,7 +31,7 @@ export function Boletim() {
       <div className="pagina-cabecalho">
         <div>
           <h1 className="titulo">Boletim {notas.dados?.periodo ?? ''}</h1>
-          <p className="subtitulo">Toque numa disciplina para ver quanto falta para passar.</p>
+          <p className="subtitulo nao-imprimir">Toque numa disciplina para ver quanto falta para passar.</p>
         </div>
         <button type="button" className="botao secundario nao-imprimir" onClick={notas.recarregar} disabled={notas.carregando}>
           <Icone nome="atualizar" tamanho={18} />
@@ -87,7 +87,7 @@ export function Boletim() {
                     {lista.map((t) => {
                       const item = porId.get(t.id);
                       const notasDaTurma = item?.notas.ok ? item.notas.dados : null;
-                      const valores = [0, 1, 2, 3].map((i) => notasDaTurma?.[i]?.valor ?? null);
+                      const valores = notasDaTurma ? separarNotas(notasDaTurma).bimestres.map((b) => b?.valor ?? null) : [null, null, null, null];
                       const s = simular(valores);
                       const temNota = valores.some((v) => v !== null);
                       return (
@@ -172,7 +172,7 @@ function LinhaTurma(p: {
               </span>
               <Link to={`/turmas/${p.turma.id}`}>Abrir turma</Link>
             </div>
-            {p.erro ? <p className="aviso">{p.erro}</p> : p.grupos && <Simulacao grupos={p.grupos} />}
+            {p.erro ? <p className="aviso">{p.erro}</p> : p.grupos && <Simulacao grupos={p.grupos} detalhes />}
           </td>
         </tr>
       )}

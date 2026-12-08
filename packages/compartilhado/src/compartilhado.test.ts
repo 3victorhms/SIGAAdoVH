@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { lerHorario, rotuloHorario, situacaoAgora, aulasDoDia, estadoDaAula } from './horario.js';
-import { simular, resumirFaltas } from './notas.js';
+import { simular, resumirFaltas, separarNotas } from './notas.js';
 import { formatarNome, iniciais, rotuloGrupo, primeiroNome } from './nomes.js';
 import type { Turma } from './tipos.js';
 
@@ -119,5 +119,18 @@ describe('nomes', () => {
     expect(rotuloGrupo('02')).toBe('G2');
     expect(rotuloGrupo('03', 'T')).toBe('T3');
     expect(rotuloGrupo(null)).toBeNull();
+  });
+});
+
+describe('separarNotas', () => {
+  it('separa bimestres (pelo número) e recuperações', () => {
+    const g = (nome: string) => ({ nome });
+    const r = separarNotas([g('1o. Bimestre'), g('2o. Bimestre'), g('3o. Bimestre'), g('4o. Bimestre'), g('R1'), g('R2'), g('Resultado')]);
+    expect(r.bimestres.map((b) => b?.nome)).toEqual(['1o. Bimestre', '2o. Bimestre', '3o. Bimestre', '4o. Bimestre']);
+    expect(r.recuperacoes.map((x) => x.nome)).toEqual(['R1', 'R2']);
+  });
+  it('sem "bimestre" no nome, usa a ordem', () => {
+    const r = separarNotas([{ nome: 'Unidade 1' }, { nome: 'Unidade 2' }]);
+    expect(r.bimestres.map((b) => b?.nome ?? null)).toEqual(['Unidade 1', 'Unidade 2', null, null]);
   });
 });

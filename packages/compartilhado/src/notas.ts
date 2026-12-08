@@ -88,3 +88,31 @@ export function formatarNota(n: number | null | undefined): string {
   if (n === null || n === undefined) return '—';
   return n.toLocaleString('pt-BR', { maximumFractionDigits: 1 });
 }
+
+export interface NotasSeparadas<T> {
+  /** Os quatro bimestres, na ordem (null onde o SIGAA não trouxe o grupo). */
+  bimestres: (T | null)[];
+  /** Recuperações (R1, R2…). */
+  recuperacoes: T[];
+}
+
+/**
+ * O SIGAA do CEFET-MG mostra "1o. Bimestre" … "4o. Bimestre", depois R1 e R2.
+ * Separa as duas coisas para o "quanto falta" usar só os bimestres.
+ */
+export function separarNotas<T extends { nome: string }>(grupos: T[]): NotasSeparadas<T> {
+  const ehRecuperacao = (n: string) => /^\s*R\s*\d/i.test(n) || /recupera/i.test(n);
+  const recuperacoes = grupos.filter((g) => ehRecuperacao(g.nome));
+  const outros = grupos.filter((g) => !ehRecuperacao(g.nome) && !/resultado|situa|faltas/i.test(g.nome));
+  const bimestres: (T | null)[] = [null, null, null, null];
+  const porNumero = outros.filter((g) => /bim/i.test(g.nome));
+  if (porNumero.length) {
+    for (const g of porNumero) {
+      const n = Number(g.nome.match(/(\d)/)?.[1]);
+      if (n >= 1 && n <= 4 && !bimestres[n - 1]) bimestres[n - 1] = g;
+    }
+  } else {
+    outros.slice(0, 4).forEach((g, i) => (bimestres[i] = g));
+  }
+  return { bimestres, recuperacoes };
+}

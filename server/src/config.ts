@@ -16,7 +16,8 @@ export interface Config {
 }
 
 export function lerConfig(env: NodeJS.ProcessEnv = process.env): Config {
-  const carga = env.CARGA_HORARIA_EM;
+  // No CEFET-MG a "CH" é contada em aulas de 50 min (ex.: DBF, 80 h = 2 aulas por semana no ano).
+  const carga = env.CARGA_HORARIA_EM || 'aulas';
   return {
     porta: Number(env.PORT ?? 3001),
     urlSigaa: (env.SIGAA_URL ?? 'https://sig.cefetmg.br').replace(/\/+$/, ''),
@@ -24,7 +25,7 @@ export function lerConfig(env: NodeJS.ProcessEnv = process.env): Config {
     producao: env.NODE_ENV === 'production',
     minutosInatividade: Number(env.SESSAO_MINUTOS ?? 30),
     proxiesConfiaveis: Number(env.PROXIES_CONFIAVEIS ?? 0),
-    cargaHorariaEm: carga === 'aulas' || carga === 'horas' ? carga : null,
+    cargaHorariaEm: carga === 'aulas' || carga === 'horas' ? carga : null, // vazio = desligado
     pastaWeb: env.PASTA_WEB ?? null
   };
 }

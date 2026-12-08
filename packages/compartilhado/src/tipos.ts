@@ -76,8 +76,58 @@ export interface Topico {
 export interface Tarefa {
   id: string | null;
   titulo: string;
+  descricao: string | null;
   inicio: string;
   fim: string;
+  /** "Possui nota" no SIGAA (null se não informado). */
+  valeNota: boolean | null;
+  /** Se você já enviou (null se o SIGAA não mostrou). */
+  enviada: boolean | null;
+  /** Se o professor marcou como corrigida (null se não informado). */
+  corrigida: boolean | null;
+}
+
+export interface DiaFrequencia {
+  data: string;
+  /** Faltas no dia (0 = presente) ou null quando a frequência não foi registrada. */
+  faltas: number | null;
+}
+
+export interface Frequencia {
+  totalFaltas: number;
+  dias: DiaFrequencia[];
+  /** Estatísticas mostradas pelo SIGAA abaixo do quadro ("Total de Faltas: 14"…). */
+  estatisticas: { rotulo: string; valor: string }[];
+}
+
+export interface Docente {
+  nome: string;
+  email: string | null;
+  formacao: string | null;
+  departamento: string | null;
+}
+
+export interface Discente {
+  nome: string;
+  matricula: string | null;
+}
+
+export interface Participantes {
+  docentes: Docente[];
+  discentes: Discente[];
+}
+
+export interface DisciplinaCurricular {
+  codigo: string;
+  nome: string;
+  cargaHoraria: number | null;
+}
+
+export interface EstruturaCurricular {
+  codigo: string;
+  curso: string;
+  turno: string | null;
+  anos: { ano: number; disciplinas: DisciplinaCurricular[] }[];
 }
 
 export interface NotaParcial {

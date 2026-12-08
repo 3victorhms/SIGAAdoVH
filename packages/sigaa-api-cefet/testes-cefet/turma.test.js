@@ -23,7 +23,9 @@ const fake = (paginas) => ({ parser, getCourseSubMenu: async (r) => { if (!pagin
   assert.strictEqual(f.totalAbsences, 14);
   assert.strictEqual(f.maxAbsences, null);
   assert.deepStrictEqual(f.list.map((d) => d.numOfAbsences), [0, 2, 2]);
-  console.log('ok  frequência: total 14, máximo null, 3 dias registrados (Não Registrada ignorada)');
+  assert.strictEqual(f.notRegistered.length, 1);
+  assert.deepStrictEqual(f.statistics, [{ label: 'Total de Faltas', value: '14' }]);
+  console.log('ok  frequência: total 14, máximo null, 3 dias registrados, 1 não registrada, estatísticas lidas');
 
   // ---- Participantes (formato CEFET) ----
   const prof = (nome, email) => `<tr class="odd"><td width="47"><img src="/sigaa/img/no_picture.png"></td>

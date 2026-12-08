@@ -1,4 +1,15 @@
-import { formatarNome, lerHorario, type Aluno, type Atividade, type GrupoNotas, type Turma } from 'compartilhado';
+import {
+  formatarNome,
+  lerHorario,
+  type Aluno,
+  type Atividade,
+  type EstruturaCurricular,
+  type Frequencia,
+  type GrupoNotas,
+  type Participantes,
+  type Tarefa,
+  type Turma
+} from 'compartilhado';
 import { erros } from '../erros.js';
 import type { ContaSigaa, FonteSigaa } from './tipos.js';
 
@@ -57,21 +68,135 @@ function turmas(): Turma[] {
 }
 
 function notas(id: string): GrupoNotas[] {
+  const sub = (nome: string, valor: number | null, maximo: number | null = null) => ({ nome, valor, maximo });
+  const recuperacoes: GrupoNotas[] = [
+    { nome: 'R1', valor: null, notas: [] },
+    { nome: 'R2', valor: null, notas: [] }
+  ];
+  if (id === '304') {
+    // Mesma estrutura do "Ver Notas" de DBF: trabalhos B11–B15 no 1º bimestre, PP e TP nos outros.
+    return [
+      { nome: '1o. Bimestre', valor: 17, notas: [sub('B11', 1.3), sub('B12', 1.3), sub('B13', 2.7), sub('B14', 2.7), sub('B15', 2.7), sub('B16', 6.4)] },
+      { nome: '2o. Bimestre', valor: 25, notas: [sub('PP01', 10), sub('TP01', 15)] },
+      { nome: '3o. Bimestre', valor: 19, notas: [sub('PP02', 9), sub('TP02', 10)] },
+      { nome: '4o. Bimestre', valor: null, notas: [sub('TP03', null), sub('PP03', 0)] },
+      ...recuperacoes
+    ];
+  }
   // Notas diferentes por turma, mas sempre as mesmas para a mesma turma.
   const n = Number(id) % 7;
-  const bimestre = (nome: string, valor: number | null, maximo: number): GrupoNotas => ({
-    nome,
-    valor,
-    notas: [{ nome: 'Nota', valor, maximo }]
-  });
+  const bimestre = (i: number, valor: number | null): GrupoNotas => ({ nome: `${i}o. Bimestre`, valor, notas: [sub('Nota', valor)] });
   return [
-    bimestre('1º Bimestre', 12 + n, 20),
-    bimestre('2º Bimestre', 18 + n, 30),
-    bimestre('3º Bimestre', 11 + (n % 5), 20),
+    bimestre(1, 12 + n),
+    bimestre(2, 18 + n),
+    bimestre(3, 11 + (n % 5)),
     // Em metade das turmas o 4º bimestre ainda não saiu, para testar o "quanto falta".
-    bimestre('4º Bimestre', n % 2 === 0 ? 17 + n : null, 30)
+    bimestre(4, n % 2 === 0 ? 17 + n : null),
+    ...recuperacoes
   ];
 }
+
+const TAREFAS_DBF: Tarefa[] = [
+  ['Trabalho B11 (08/04)', 'Trabalho teórico (escrito) sobre o uso do Spring Initializr.', '2026-04-08', '2026-05-18', true, true],
+  ['Trabalho B12 (08/04)', 'Trabalho teórico (escrito) sobre as anotações do Spring Web.', '2026-04-08', '2026-05-18', true, true],
+  ['Trabalho B13', 'Trabalho prático, construção e teste de um controller com o método GET.', '2026-04-08', '2026-04-15', false, false],
+  ['Trabalho B14', 'Trabalho prático, construção e teste de um controller com os métodos POST, PUT e DELETE.', '2026-04-08', '2026-04-15', false, false],
+  [
+    'Prova Prática III — Envio do projeto',
+    'Enviar até o final da aula um arquivo compactado com todos os arquivos do projeto.',
+    '2026-11-16',
+    '2026-11-23',
+    true,
+    false
+  ]
+].map(([titulo, descricao, inicio, fim, enviada, corrigida], i) => ({
+  id: `304-${i}`,
+  titulo: titulo as string,
+  descricao: descricao as string,
+  inicio: new Date(`${inicio}T00:00:00-03:00`).toISOString(),
+  fim: new Date(`${fim}T23:59:00-03:00`).toISOString(),
+  valeNota: true,
+  enviada: enviada as boolean,
+  corrigida: corrigida as boolean
+}));
+
+function frequencia(id: string): Frequencia {
+  // Uma aula por semana (2 aulas de 50 min), de fevereiro a dezembro.
+  const total = FALTAS[id] ?? 0;
+  const dias: Frequencia['dias'] = [];
+  const inicio = new Date('2026-02-25T12:00:00-03:00');
+  let restantes = total;
+  for (let i = 0; i < 40; i++) {
+    const d = new Date(inicio.getTime() + i * 7 * 86_400_000);
+    if (d > new Date('2026-12-04T12:00:00-03:00')) break;
+    const naoRegistrada = i % 9 === 8;
+    const falta = !naoRegistrada && restantes > 0 && i % 5 === 3 ? 2 : 0;
+    restantes -= falta;
+    dias.push({ data: d.toISOString(), faltas: naoRegistrada ? null : falta });
+  }
+  return { totalFaltas: total, dias, estatisticas: [{ rotulo: 'Total de Faltas', valor: String(total) }] };
+}
+
+const NOMES = [
+  'Ana Beatriz Costa',
+  'Bruno Henrique Lima',
+  'Carla Mendes Rocha',
+  'Davi Souza Martins',
+  'Eduarda Pires Nogueira',
+  'Felipe Andrade Silva',
+  'Gabriela Teixeira',
+  'Heitor Campos Duarte',
+  'Isabela Freitas Moura',
+  'João Pedro Ribeiro',
+  'Larissa Gomes Pacheco',
+  'Mateus Oliveira Prado',
+  'Natália Barros Cunha',
+  'Otávio Reis Fonseca'
+];
+
+function participantes(id: string): Participantes {
+  const tecnica = TURMAS.find((t) => t[0] === id)?.[1].includes('DSIS');
+  return {
+    docentes: [
+      {
+        nome: '',
+        email: 'professor.exemplo@cefetmg.br',
+        formacao: 'Mestrado',
+        departamento: tecnica ? 'Departamento de Computação - TM' : 'Departamento de Formação Geral - TM'
+      }
+    ],
+    discentes: NOMES.map((nome, i) => ({ nome, matricula: `2024200${String(1000 + i * 37)}` }))
+  };
+}
+
+const ESTRUTURA: EstruturaCurricular = {
+  codigo: '11309',
+  curso: 'Técnico de Nível Médio em Desenvolvimento de Sistemas',
+  turno: 'Matutino',
+  anos: [
+    {
+      ano: 1,
+      disciplinas: [
+        ['7FG.143', 'Artes', 80],
+        ['7FG.150', 'Química — 1ª série', 80],
+        ['7FG.149', 'Física — 1ª série', 160],
+        ['7DSIS.013', 'Fundamentos da Programação', 160],
+        ['7DSIS.014', 'Infraestrutura de Hardware e Software I', 80],
+        ['7FG.144', 'Educação Física — 1ª série', 80],
+        ['7FG.147', 'Matemática — 1ª série', 160],
+        ['7FG.153', 'Filosofia — 1ª série', 80],
+        ['7DSIS.015', 'Programação para Web I', 80],
+        ['7FG.154', 'Língua Estrangeira: Inglês — 1ª série', 80],
+        ['7FG.146', 'Redação — 1ª série', 80],
+        ['7FG.151', 'Geografia — 1ª série', 80],
+        ['7FG.145', 'Língua Portuguesa — 1ª série', 80],
+        ['7FG.152', 'História — 1ª série', 80],
+        ['7FG.148', 'Biologia — 1ª série', 120]
+      ].map(([codigo, nome, ch]) => ({ codigo: codigo as string, nome: nome as string, cargaHoraria: ch as number }))
+    },
+    { ano: 3, disciplinas: TURMAS.map(([, codigo, nome, , , ch]) => ({ codigo, nome: formatarNome(nome), cargaHoraria: ch })) }
+  ]
+};
 
 function data(dia: number, mes: number, hora = 23, min = 59): string {
   return new Date(2026, mes - 1, dia, hora, min).toISOString();
@@ -188,16 +313,35 @@ class ContaFicticia implements ContaSigaa {
     ]);
   }
 
-  async tarefas(turmaId: string) {
+  async tarefas(turmaId: string): Promise<Tarefa[]> {
     this.existe(turmaId);
+    if (turmaId === '304') return this.ok(TAREFAS_DBF);
     return this.ok(
       ATIVIDADES.filter((a) => a.turmaId === turmaId && a.tipo === 'tarefa').map((a, i) => ({
         id: `${turmaId}-${i}`,
         titulo: a.titulo,
+        descricao: null,
         inicio: data(1, 11, 0, 0),
-        fim: a.data
+        fim: a.data,
+        valeNota: true,
+        enviada: a.concluida,
+        corrigida: false
       }))
     );
+  }
+
+  async frequencia(turmaId: string) {
+    this.existe(turmaId);
+    return this.ok(frequencia(turmaId));
+  }
+
+  async participantes(turmaId: string) {
+    this.existe(turmaId);
+    return this.ok(participantes(turmaId));
+  }
+
+  estrutura() {
+    return this.ok(ESTRUTURA);
   }
 
   async notas(turmaId: string) {

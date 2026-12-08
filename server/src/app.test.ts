@@ -126,8 +126,19 @@ describe('dados', () => {
     const c = await entrar(app);
     const corpo = (await request(app).get('/api/notas').set('Cookie', c)).body as RespostaNotas;
     expect(corpo.turmas).toHaveLength(13);
-    expect(corpo.turmas[0]!.notas.ok && corpo.turmas[0]!.notas.dados).toHaveLength(4);
-    expect(corpo.cargaHorariaEm).toBeNull();
+    expect(corpo.turmas[0]!.notas.ok && corpo.turmas[0]!.notas.dados).toHaveLength(6);
+    expect(corpo.cargaHorariaEm).toBe('aulas');
+  });
+
+  it('frequência, participantes e estrutura curricular', async () => {
+    const { app } = montar();
+    const c = await entrar(app);
+    const f = (await request(app).get('/api/turmas/304/frequencia').set('Cookie', c)).body;
+    expect(f.totalFaltas).toBe(14);
+    expect(f.dias.some((d: { faltas: number | null }) => d.faltas === null)).toBe(true);
+    const p = (await request(app).get('/api/turmas/304/participantes').set('Cookie', c)).body;
+    expect(p.discentes.length).toBeGreaterThan(0);
+    expect((await request(app).get('/api/estrutura').set('Cookie', c)).body.anos.length).toBe(2);
   });
 
   it('uma seção com erro não derruba a tela', async () => {
@@ -229,6 +240,19 @@ describe('Sessao', () => {
 
 /** Copia os métodos de uma conta para um objeto comum (para trocar só um deles no teste). */
 function bind(conta: ContaSigaa): ContaSigaa {
-  const nomes = ['aluno', 'turmas', 'atividades', 'noticias', 'topicos', 'tarefas', 'notas', 'faltas', 'sair'] as const;
+  const nomes = [
+    'aluno',
+    'turmas',
+    'atividades',
+    'noticias',
+    'topicos',
+    'tarefas',
+    'notas',
+    'faltas',
+    'frequencia',
+    'participantes',
+    'estrutura',
+    'sair'
+  ] as const;
   return Object.fromEntries(nomes.map((n) => [n, (conta[n] as (...a: unknown[]) => unknown).bind(conta)])) as unknown as ContaSigaa;
 }
