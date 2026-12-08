@@ -1,0 +1,21 @@
+# Blueprint do Render: em render.com, "New +" → "Blueprint" e escolha este repositório.
+services:
+  - type: web
+    name: sigaadovh
+    runtime: node
+    plan: free
+    # Não há região no Brasil; Virgínia (leste dos EUA) é a mais próxima.
+    region: virginia
+    buildCommand: npm ci && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/saude
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      # O Render fica atrás de um proxy: assim o limite de tentativas de login vê o IP certo.
+      - key: PROXIES_CONFIAVEIS
+        value: "1"
+      - key: SIGAA_URL
+        value: https://sig.cefetmg.br
+      - key: CARGA_HORARIA_EM
+        value: aulas

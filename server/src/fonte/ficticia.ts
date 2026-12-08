@@ -7,6 +7,7 @@ import {
   type Frequencia,
   type GrupoNotas,
   type Participantes,
+  type PlanoDeCurso,
   type Tarefa,
   type Turma
 } from 'compartilhado';
@@ -68,7 +69,11 @@ function turmas(): Turma[] {
 }
 
 function notas(id: string): GrupoNotas[] {
-  const sub = (nome: string, valor: number | null, maximo: number | null = null) => ({ nome, valor, maximo });
+  const sub = (nome: string, valor: number | null, maximo: number | null = null) => ({
+    nome,
+    valor: valor === null ? null : Math.round(valor * 10) / 10,
+    maximo
+  });
   const recuperacoes: GrupoNotas[] = [
     { nome: 'R1', valor: null, notas: [] },
     { nome: 'R2', valor: null, notas: [] }
@@ -76,22 +81,47 @@ function notas(id: string): GrupoNotas[] {
   if (id === '304') {
     // Mesma estrutura do "Ver Notas" de DBF: trabalhos B11–B15 no 1º bimestre, PP e TP nos outros.
     return [
-      { nome: '1o. Bimestre', valor: 17, notas: [sub('B11', 1.3), sub('B12', 1.3), sub('B13', 2.7), sub('B14', 2.7), sub('B15', 2.7), sub('B16', 6.4)] },
-      { nome: '2o. Bimestre', valor: 25, notas: [sub('PP01', 10), sub('TP01', 15)] },
-      { nome: '3o. Bimestre', valor: 19, notas: [sub('PP02', 9), sub('TP02', 10)] },
-      { nome: '4o. Bimestre', valor: null, notas: [sub('TP03', null), sub('PP03', 0)] },
+      {
+        nome: '1o. Bimestre',
+        valor: 17,
+        notas: [sub('B11', 1.3, 1.5), sub('B12', 1.3, 1.5), sub('B13', 2.7, 3), sub('B14', 2.7, 3), sub('B15', 2.7, 3), sub('B16', 6.4, 8)]
+      },
+      { nome: '2o. Bimestre', valor: 25, notas: [sub('PP01', 10, 15), sub('TP01', 15, 15)] },
+      { nome: '3o. Bimestre', valor: 19, notas: [sub('PP02', 9, 10), sub('TP02', 10, 10)] },
+      { nome: '4o. Bimestre', valor: null, notas: [sub('TP03', null, 15), sub('PP03', 0, 15)] },
       ...recuperacoes
     ];
   }
-  // Notas diferentes por turma, mas sempre as mesmas para a mesma turma.
-  const n = Number(id) % 7;
-  const bimestre = (i: number, valor: number | null): GrupoNotas => ({ nome: `${i}o. Bimestre`, valor, notas: [sub('Nota', valor)] });
+  // [1º, 2º, 3º, 4º] e, no 4º em andamento, [tirou, valia] da avaliação já lançada.
+  const tabela: Record<string, [number, number, number, [number, number] | null]> = {
+    '301': [17, 25, 20, null],
+    '302': [13, 19, 16, [0, 10]],
+    '303': [16, 26, 18, null],
+    '305': [18, 27, 19, null],
+    '306': [14, 22, 15, [5, 10]],
+    '307': [15, 21, 15, [0, 10]],
+    '308': [18, 29, 19, null],
+    '309': [18, 24, 15, [2, 5]],
+    '310': [15, 28, 19, null],
+    '311': [13, 22, 12, null],
+    '312': [17, 20, 14, [3, 10]],
+    '313': [16, 24, 17, null]
+  };
+  const [b1, b2, b3, parcial] = tabela[id] ?? [12, 18, 11, null];
+  const fechado = (i: number, valor: number, max: number): GrupoNotas => ({
+    nome: `${i}o. Bimestre`,
+    valor,
+    notas: [sub('Prova', valor * 0.6, max * 0.6), sub('Trabalho', valor * 0.4, max * 0.4)]
+  });
   return [
-    bimestre(1, 12 + n),
-    bimestre(2, 18 + n),
-    bimestre(3, 11 + (n % 5)),
-    // Em metade das turmas o 4º bimestre ainda não saiu, para testar o "quanto falta".
-    bimestre(4, n % 2 === 0 ? 17 + n : null),
+    fechado(1, b1, 20),
+    fechado(2, b2, 30),
+    fechado(3, b3, 20),
+    {
+      nome: '4o. Bimestre',
+      valor: null,
+      notas: parcial ? [sub('Prova', parcial[0], parcial[1]), sub('Trabalho', null, 30 - parcial[1])] : [sub('Prova', null, 18), sub('Trabalho', null, 12)]
+    },
     ...recuperacoes
   ];
 }
@@ -338,6 +368,23 @@ class ContaFicticia implements ContaSigaa {
   async participantes(turmaId: string) {
     this.existe(turmaId);
     return this.ok(participantes(turmaId));
+  }
+
+  async plano(turmaId: string): Promise<PlanoDeCurso> {
+    this.existe(turmaId);
+    return this.ok({
+      metodologia: 'Aulas expositivas e práticas em laboratório, com desenvolvimento de projetos.',
+      avaliacao: 'Trabalhos práticos e teóricos em cada bimestre (20, 30, 20 e 30 pontos) e provas práticas.',
+      horarioAtendimento: 'Quarta-feira, 13h30 às 15h00, sala dos professores.',
+      cronograma: [
+        { descricao: 'Arquitetura de aplicações web e Spring Initializr', inicio: data(25, 2, 0, 0), fim: data(11, 3, 0, 0) },
+        { descricao: 'Spring Web: controladores REST', inicio: data(18, 3, 0, 0), fim: data(15, 4, 0, 0) },
+        { descricao: 'Persistência com Spring Data JPA', inicio: data(22, 4, 0, 0), fim: data(30, 6, 0, 0) }
+      ],
+      avaliacoes: [],
+      referencias: ['WALLS, Craig. Spring in Action. 6. ed. Manning, 2022.'],
+      complementares: []
+    });
   }
 
   estrutura() {

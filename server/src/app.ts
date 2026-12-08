@@ -170,6 +170,12 @@ export function criarApp({ config, fonte, sessoes }: Dependencias) {
     res.json(await sessao.emCache(`participantes:${id}`, VALIDADE.turmas, (c) => c.participantes(id)));
   });
 
+  api.get('/turmas/:id/plano', exigirSessao, async (req, res) => {
+    const sessao = req.sessao!;
+    const id = String(req.params.id);
+    res.json(await sessao.emCache(`plano:${id}`, VALIDADE.turmas, (c) => c.plano(id)));
+  });
+
   api.get('/estrutura', exigirSessao, async (req, res) => {
     res.json(await req.sessao!.emCache('estrutura', VALIDADE.turmas, (c) => c.estrutura()));
   });

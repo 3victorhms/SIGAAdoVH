@@ -696,6 +696,14 @@ p {
   display: inline-block;
 }
 
+.aviso-oficial {
+  border-color: rgba(245, 166, 35, 0.45);
+  background: var(--laranja-fundo);
+}
+.aviso-oficial strong {
+  color: var(--laranja-texto);
+}
+
 /* ---------- boletim */
 .tabela {
   width: 100%;
@@ -742,6 +750,47 @@ p {
   color: var(--texto);
   text-align: center;
   font: inherit;
+}
+
+.aviso-oficial {
+  border-color: rgba(245, 166, 35, 0.45);
+  background: var(--laranja-fundo);
+}
+.aviso-oficial strong {
+  color: var(--laranja-texto);
+}
+
+/* ---------- boletim */
+.resumo-boletim {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px;
+}
+.resumo-boletim .cartao {
+  padding: 16px 18px;
+}
+.numero-grande {
+  margin-top: 6px;
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+.etiqueta.laranja {
+  background: var(--laranja-fundo);
+  color: var(--laranja-texto);
+}
+.barra-falta {
+  display: block;
+  height: 5px;
+  margin-top: 6px;
+  border-radius: 3px;
+  background: var(--borda);
+  overflow: hidden;
+}
+.barra-falta span {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
 }
 
 /* ---------- turma */
@@ -811,6 +860,109 @@ p {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
   gap: 10px;
+}
+.contador {
+  margin-left: 8px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 10px;
+  background: var(--borda);
+  color: var(--texto-suave);
+  font-size: 11px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.chip[aria-pressed='true'] .contador {
+  background: rgba(255, 255, 255, 0.22);
+  color: #fff;
+}
+.mini-bimestres {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 12px;
+  text-align: center;
+}
+.mini-bimestres > div {
+  padding: 8px 4px;
+  border-radius: 10px;
+  background: var(--superficie-2);
+}
+.mapa-frequencia {
+  display: grid;
+  grid-template-columns: repeat(10, 1fr);
+  gap: 5px;
+}
+.mapa-frequencia span {
+  aspect-ratio: 1;
+  border-radius: 5px;
+}
+.mapa-frequencia .p,
+.mapa-p {
+  background: #2f6b52;
+}
+.mapa-frequencia .f,
+.mapa-f {
+  background: var(--vermelho-texto);
+}
+.mapa-frequencia .nr,
+.mapa-nr {
+  background: #33405a;
+}
+.segmentos {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px;
+  margin-bottom: 14px;
+  border-radius: 13px;
+  background: var(--superficie-2);
+}
+.segmentos button {
+  height: 36px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--texto-suave);
+  font-weight: 600;
+  font-size: 13px;
+  cursor: pointer;
+}
+.segmentos button[aria-pressed='true'] {
+  background: var(--azul-botao);
+  color: #fff;
+}
+.campo-busca {
+  flex: 1 1 260px;
+  display: flex;
+  align-items: center;
+  height: 42px;
+  padding: 0 14px;
+  border-radius: 13px;
+  background: var(--superficie-2);
+  border: 1px solid var(--borda);
+}
+.campo-busca input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  outline: none;
+  color: var(--texto);
+  font: inherit;
+  font-size: 14px;
+}
+.rotulo-secao {
+  margin: 0 0 4px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--texto-apagado);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
 }
 .tabela tfoot td {
   border-top: 1px solid var(--borda-forte, #33405a);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { lerHorario, rotuloHorario, situacaoAgora, aulasDoDia, estadoDaAula } from './horario.js';
-import { simular, resumirFaltas, separarNotas } from './notas.js';
+import { simular, resumirFaltas, separarNotas, entradaDoBimestre } from './notas.js';
 import { formatarNome, iniciais, rotuloGrupo, primeiroNome } from './nomes.js';
 import type { Turma } from './tipos.js';
 
@@ -87,6 +87,27 @@ describe('simular', () => {
   });
   it('reprovado quando não há mais bimestres e não chegou a 60', () => {
     expect(simular([10, 15, 10, 15]).situacao).toBe('reprovado');
+  });
+  it('conta o que já foi lançado no bimestre em andamento', () => {
+    // precisa de 12, mas 10 dos 30 pontos do 4º já foram lançados (tirou 0): restam 20
+    const a = simular([13, 19, 16, { obtido: 0, lancado: 10 }]);
+    expect(a).toMatchObject({ garantidos: 48, falta: 12, emAberto: 20 });
+    // precisa de 13 sem nada lançado: restam 30
+    const b = simular([13, 22, 12, null]);
+    expect(b).toMatchObject({ falta: 13, emAberto: 30 });
+    expect(a.aproveitamentoNecessario!).toBeGreaterThan(b.aproveitamentoNecessario!);
+  });
+  it('lê o bimestre em andamento a partir das avaliações', () => {
+    const g = {
+      valor: null,
+      notas: [
+        { valor: 4, maximo: 10 },
+        { valor: null, maximo: 20 }
+      ]
+    };
+    expect(entradaDoBimestre(g)).toEqual({ obtido: 4, lancado: 10 });
+    expect(entradaDoBimestre({ valor: 17, notas: [] })).toBe(17);
+    expect(entradaDoBimestre({ valor: null, notas: [{ valor: null, maximo: 10 }] })).toBeNull();
   });
   it('não deixa nota passar do valor do bimestre', () => {
     expect(simular([25, null, null, null]).garantidos).toBe(20);

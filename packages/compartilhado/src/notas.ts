@@ -9,42 +9,72 @@ export const MEDIA_APROVACAO = 60;
 export const LIMITE_FALTAS = 0.25;
 
 export interface Simulacao {
-  /** Pontos já garantidos nos bimestres com nota. */
+  /** Pontos já garantidos (bimestres fechados + avaliações já lançadas dos abertos). */
   garantidos: number;
-  /** Pontos que ainda dá para ganhar nos bimestres sem nota. */
+  /** Pontos que ainda dá para ganhar (o que não foi lançado em nenhum bimestre). */
   emAberto: number;
   /** Quanto falta para chegar à média (0 se já chegou). */
   falta: number;
-  /** Fração dos pontos em aberto que precisa tirar (0 a 1), ou null se não há bimestre em aberto. */
+  /** Fração dos pontos em aberto que precisa tirar (0 a 1), ou null se não há pontos em aberto. */
   aproveitamentoNecessario: number | null;
   situacao: 'aprovado' | 'possivel' | 'impossivel' | 'reprovado';
 }
 
 /**
- * @param notas nota de cada bimestre (já em pontos, ex.: 17,5 de 20), ou null se ainda não saiu.
- *              Uma nota simulada pelo aluno entra aqui do mesmo jeito.
+ * Um bimestre na simulação:
+ * - número: nota final do bimestre;
+ * - null: nada lançado ainda;
+ * - { obtido, lancado }: bimestre em andamento, com avaliações já lançadas
+ *   (ex.: tirou 4 numa prova de 10 → obtido 4, lancado 10; restam 20 dos 30).
  */
-export function simular(notas: (number | null)[], valores: readonly number[] = VALOR_BIMESTRES): Simulacao {
+export type EntradaBimestre = number | null | { obtido: number; lancado: number };
+
+/**
+ * "Quanto falta": compara o que falta para 60 com os pontos que ainda podem ser ganhos.
+ * Assim, precisar de 12 com 10 pontos já lançados no 4º bimestre (restam 20) é pior
+ * do que precisar de 13 sem nada lançado (restam 30).
+ */
+export function simular(notas: EntradaBimestre[], valores: readonly number[] = VALOR_BIMESTRES): Simulacao {
   let garantidos = 0;
   let emAberto = 0;
   valores.forEach((valor, i) => {
     const nota = notas[i];
-    if (nota === null || nota === undefined || Number.isNaN(nota)) emAberto += valor;
-    else garantidos += Math.min(Math.max(nota, 0), valor);
+    if (nota === null || nota === undefined || (typeof nota === 'number' && Number.isNaN(nota))) emAberto += valor;
+    else if (typeof nota === 'number') garantidos += limitar(nota, valor);
+    else {
+      const lancado = limitar(nota.lancado, valor);
+      garantidos += limitar(nota.obtido, lancado);
+      emAberto += valor - lancado;
+    }
   });
   garantidos = arredondar(garantidos);
+  emAberto = arredondar(emAberto);
   const falta = arredondar(Math.max(0, MEDIA_APROVACAO - garantidos));
 
   if (falta === 0) return { garantidos, emAberto, falta, aproveitamentoNecessario: emAberto ? 0 : null, situacao: 'aprovado' };
   if (emAberto === 0) return { garantidos, emAberto, falta, aproveitamentoNecessario: null, situacao: 'reprovado' };
   const fracao = falta / emAberto;
-  return {
-    garantidos,
-    emAberto,
-    falta,
-    aproveitamentoNecessario: fracao,
-    situacao: fracao > 1 ? 'impossivel' : 'possivel'
-  };
+  return { garantidos, emAberto, falta, aproveitamentoNecessario: fracao, situacao: fracao > 1 ? 'impossivel' : 'possivel' };
+}
+
+function limitar(n: number, max: number): number {
+  return Math.min(Math.max(n, 0), max);
+}
+
+/**
+ * Transforma o grupo de notas de um bimestre (como vem do SIGAA) na entrada da simulação.
+ * Se o bimestre ainda não fechou mas tem avaliações lançadas com valor máximo conhecido,
+ * conta como bimestre em andamento.
+ */
+export function entradaDoBimestre(grupo: { valor: number | null; notas: { valor: number | null; maximo: number | null }[] } | null): EntradaBimestre {
+  if (!grupo) return null;
+  if (grupo.valor !== null) return grupo.valor;
+  const lancadas = grupo.notas.filter((n) => n.valor !== null);
+  if (lancadas.length === 0) return null;
+  const obtido = lancadas.reduce((s, n) => s + (n.valor ?? 0), 0);
+  // Sem o valor máximo, considera que a avaliação valia o que o aluno tirou (estimativa otimista).
+  const lancado = lancadas.reduce((s, n) => s + (n.maximo ?? n.valor ?? 0), 0);
+  return { obtido, lancado };
 }
 
 export interface ResumoFaltas {

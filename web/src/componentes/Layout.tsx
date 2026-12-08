@@ -127,6 +127,7 @@ export function Layout() {
             <ItemMenu href="/horario" icone="horario" rotulo="Horário da semana" />
             <ItemMenu href="/boletim" icone="boletim" rotulo="Boletim" />
             <ItemMenu href="/estrutura" icone="arquivo" rotulo="Estrutura curricular" />
+            <ItemMenu href="/sobre" icone="aviso" rotulo="Sobre este app" />
             <h3>No SIGAA original</h3>
             <p className="pequeno apagado" style={{ margin: '0 8px 4px' }}>
               Declaração de vínculo, calendário acadêmico, alterar senha e chamados ainda abrem o SIGAA (é preciso entrar lá também).

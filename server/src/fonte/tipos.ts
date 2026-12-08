@@ -1,4 +1,4 @@
-import type { Aluno, Atividade, EstruturaCurricular, Frequencia, GrupoNotas, Noticia, Participantes, Tarefa, Topico, Turma } from 'compartilhado';
+import type { Aluno, Atividade, EstruturaCurricular, Frequencia, GrupoNotas, Noticia, Participantes, PlanoDeCurso, Tarefa, Topico, Turma } from 'compartilhado';
 
 /**
  * De onde vêm os dados: o SIGAA de verdade (fonte real) ou dados de exemplo (fonte fictícia).
@@ -24,6 +24,7 @@ export interface ContaSigaa {
   faltas(turmaId: string): Promise<number>;
   frequencia(turmaId: string): Promise<Frequencia>;
   participantes(turmaId: string): Promise<Participantes>;
+  plano(turmaId: string): Promise<PlanoDeCurso>;
   /** Estrutura curricular do curso do aluno. */
   estrutura(): Promise<EstruturaCurricular>;
   sair(): Promise<void>;

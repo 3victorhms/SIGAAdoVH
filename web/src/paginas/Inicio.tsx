@@ -19,10 +19,15 @@ export function Inicio() {
           <p className="apagado">{data}</p>
           <h1 className="titulo">Olá{dados ? `, ${dados.aluno.primeiroNome}` : ''}</h1>
         </div>
-        <button type="button" className="botao secundario nao-imprimir" onClick={recarregar} disabled={carregando}>
-          <Icone nome="atualizar" tamanho={18} />
-          {carregando ? 'Atualizando…' : 'Atualizar'}
-        </button>
+        <div className="nao-imprimir" style={{ display: 'flex', gap: 10 }}>
+          <Link to="/sobre" className="botao secundario">
+            Sobre
+          </Link>
+          <button type="button" className="botao secundario" onClick={recarregar} disabled={carregando}>
+            <Icone nome="atualizar" tamanho={18} />
+            {carregando ? 'Atualizando…' : 'Atualizar'}
+          </button>
+        </div>
       </div>
 
       {erro && !dados && <ErroCarregar erro={erro} tentarDeNovo={recarregar} />}

@@ -10,6 +10,7 @@ import { Estrutura } from './paginas/Estrutura';
 import { Hoje } from './paginas/Hoje';
 import { Horario } from './paginas/Horario';
 import { Inicio } from './paginas/Inicio';
+import { Sobre } from './paginas/Sobre';
 import { TurmaPagina } from './paginas/TurmaPagina';
 import { ProvedorSessao, useSessao } from './sessao';
 
@@ -33,6 +34,7 @@ createRoot(document.getElementById('raiz')!).render(
       <ProvedorSessao>
         <Routes>
           <Route path="/entrar" element={<Entrar />} />
+          <Route path="/sobre" element={<Sobre />} />
           <Route
             element={
               <Protegida>

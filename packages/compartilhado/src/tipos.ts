@@ -117,6 +117,16 @@ export interface Participantes {
   discentes: Discente[];
 }
 
+export interface PlanoDeCurso {
+  metodologia: string | null;
+  avaliacao: string | null;
+  horarioAtendimento: string | null;
+  cronograma: { descricao: string; inicio: string | null; fim: string | null }[];
+  avaliacoes: { descricao: string; data: string | null }[];
+  referencias: string[];
+  complementares: string[];
+}
+
 export interface DisciplinaCurricular {
   codigo: string;
   nome: string;

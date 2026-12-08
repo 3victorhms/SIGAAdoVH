@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { MEDIA_APROVACAO, VALOR_BIMESTRES, formatarNota, separarNotas, simular, type GrupoNotas } from 'compartilhado';
+import { MEDIA_APROVACAO, VALOR_BIMESTRES, entradaDoBimestre, formatarNota, separarNotas, simular, type EntradaBimestre, type GrupoNotas } from 'compartilhado';
 
 /**
  * Notas da turma como o SIGAA organiza (bimestres com as avaliações de cada um, R1 e R2)
@@ -8,14 +8,15 @@ import { MEDIA_APROVACAO, VALOR_BIMESTRES, formatarNota, separarNotas, simular, 
  */
 export function Simulacao({ grupos, colunas = 4, detalhes = false }: { grupos: GrupoNotas[]; colunas?: 2 | 4; detalhes?: boolean }) {
   const { bimestres, recuperacoes } = separarNotas(grupos);
-  const reais = VALOR_BIMESTRES.map((_, i) => bimestres[i]?.valor ?? null);
+  const reais: EntradaBimestre[] = VALOR_BIMESTRES.map((_, i) => entradaDoBimestre(bimestres[i] ?? null));
   const [simuladas, setSimuladas] = useState<(string | null)[]>(VALOR_BIMESTRES.map(() => null));
-  const notas = reais.map((r, i) => {
-    if (r !== null) return r;
+  // A nota simulada é a nota final do bimestre e substitui o que já foi lançado nele.
+  const notas: EntradaBimestre[] = reais.map((r, i) => {
+    if (typeof r === 'number') return r;
     const s = simuladas[i];
-    if (!s) return null;
+    if (!s) return r;
     const n = Number(s.replace(',', '.'));
-    return Number.isFinite(n) ? n : null;
+    return Number.isFinite(n) ? n : r;
   });
   const real = simular(reais);
   const com = simular(notas);
@@ -33,9 +34,9 @@ export function Simulacao({ grupos, colunas = 4, detalhes = false }: { grupos: G
                 <br />
                 até {valor}
               </div>
-              {reais[i] !== null ? (
+              {typeof reais[i] === 'number' ? (
                 <div className="numeros" style={{ fontSize: 22, fontWeight: 700, marginTop: 4 }}>
-                  {formatarNota(reais[i])}
+                  {formatarNota(reais[i] as number)}
                 </div>
               ) : (
                 <input
@@ -47,6 +48,11 @@ export function Simulacao({ grupos, colunas = 4, detalhes = false }: { grupos: G
                   onChange={(e) => setSimuladas((a) => a.map((x, j) => (j === i ? e.target.value.replace(/[^\d.,]/g, '').slice(0, 5) || null : x)))}
                   style={{ marginTop: 4 }}
                 />
+              )}
+              {reais[i] !== null && typeof reais[i] === 'object' && (
+                <div className="apagado" style={{ fontSize: 11, marginTop: 4 }}>
+                  {formatarNota((reais[i] as { obtido: number }).obtido)} de {formatarNota((reais[i] as { lancado: number }).lancado)} lançados
+                </div>
               )}
               {detalhes && avaliacoes.length > 0 && (
                 <ul className="avaliacoes">
@@ -77,7 +83,7 @@ export function Simulacao({ grupos, colunas = 4, detalhes = false }: { grupos: G
       <Resultado titulo="Com as notas que já saíram" s={real} />
       {simulando && <Resultado titulo="Com a sua simulação" s={com} />}
       <p className="apagado pequeno">
-        Total do ano: 100 pontos. Para passar direto: {MEDIA_APROVACAO}. Os campos com “?” são bimestres sem nota: digite um valor para simular.
+        Total do ano: 100 pontos. Para passar direto: {MEDIA_APROVACAO}. Nos campos com “?”, digite a nota final que você espera no bimestre para simular.
       </p>
     </div>
   );

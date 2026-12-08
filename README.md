@@ -13,13 +13,34 @@ lê as páginas (web scraping) e entrega só o que a interface precisa.
 - **Hoje**: aula de agora (com intervalo), próxima aula, aulas do dia com as concluídas recolhidas,
   **novidades desde o último acesso** (notas novas e atividades novas), faltas somadas do ano e prazos da semana.
 - **Horário**: grade da semana (laptop, com botão de imprimir) ou dias empilhados (celular).
-- **Boletim** do ano atual com **"quanto falta para passar"** (bimestres 20/30/20/30, média 60) e simulação
-  das notas que ainda não saíram.
-- **Turma** com abas: Aulas (tópicos e notícias), Notas (cada avaliação do bimestre, R1 e R2), Frequência
-  (cada aula e resumo), Tarefas (enviada, corrigida, vale nota) e Participantes.
+- **Boletim** do ano atual: Aprovado / Ainda não passou, quanto falta dos pontos que ainda restam
+  (contando o que já foi lançado no 4º bimestre), disciplinas mais difíceis primeiro e simulação das notas
+  que ainda não saíram (bimestres 20/30/20/30, média 60).
+- **Turma** com abas: Visão geral, Aulas e materiais (com busca), Desempenho (notas de cada avaliação,
+  R1/R2 e mapa de frequência), Atividades (pendentes, enviadas, encerradas), Turma e Sobre a disciplina
+  (plano de curso). Abas sem conteúdo não aparecem.
 - **Estrutura curricular** por ano, com as disciplinas que você está cursando marcadas.
 - **Impressão** do horário (folha deitada) e do boletim no mesmo estilo do app, em fundo claro.
+- **App instalável** (PWA): dá para adicionar à tela inicial do celular ou instalar no computador.
+- **Sobre**: aviso de que o app não é oficial, créditos e como os dados são tratados.
 - Laptop e celular com layouts próprios (barra de abas no celular).
+
+## Testar com a sua conta do SIGAA
+
+Antes de usar as telas, rode o diagnóstico. Ele entra no SIGAA, passa por todas as suas turmas
+e mostra **só a estrutura** do que conseguiu ler (quantidades, nomes das colunas, se cada campo veio).
+Notas, faltas, nomes e matrículas não aparecem, então dá para copiar o resultado e mandar.
+
+```bash
+npm install
+npm run diagnostico     # pede usuário e senha; leva alguns minutos
+```
+
+Depois, para usar as telas com a conta real:
+
+```bash
+npm run dev             # abra http://localhost:5173
+```
 
 ## Como rodar
 
@@ -42,6 +63,12 @@ npm start              # porta 3001 (mude com PORT)
 ```
 
 As opções ficam em [.env.example](.env.example).
+
+### Publicar no Render
+
+O arquivo [render.yaml](render.yaml) já descreve o serviço. No Render: **New +** → **Blueprint** →
+escolha este repositório. O plano gratuito "dorme" depois de um tempo sem acessos (o primeiro acesso
+depois disso demora) e, ao dormir, encerra as sessões abertas: é só entrar de novo.
 
 ```bash
 npm test               # testes da biblioteca, das regras, do servidor e da interface
@@ -67,6 +94,7 @@ npm test               # testes da biblioteca, das regras, do servidor e da inte
 | `GET /api/turmas/:id` | Turma: notícias, aulas e tarefas, cada parte separada |
 | `GET /api/turmas/:id/frequencia` | Frequência de cada aula e estatísticas |
 | `GET /api/turmas/:id/participantes` | Docentes e discentes |
+| `GET /api/turmas/:id/plano` | Plano de curso |
 | `GET /api/estrutura` | Estrutura curricular (por enquanto só no modo fictício) |
 | `GET /api/notas` | Notas e faltas de todas as turmas do ano |
 | `POST /api/atualizar` | Esquece o cache e busca de novo no SIGAA |

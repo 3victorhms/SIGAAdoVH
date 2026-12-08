@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Navigate, useLocation, useNavigate } from 'react-router';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router';
 import { ErroDaApi } from '../api';
 import { useSessao } from '../sessao';
 
@@ -94,6 +94,9 @@ export function Entrar() {
             tela de login do SIGAA
           </a>
           .
+        </p>
+        <p className="pequeno apagado" style={{ marginTop: 16, paddingTop: 14, borderTop: '1px solid var(--borda)' }}>
+          Projeto não oficial, feito por um aluno do CEFET-MG. <Link to="/sobre">Sobre</Link>
         </p>
       </div>
     </main>

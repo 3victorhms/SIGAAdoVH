@@ -13,6 +13,7 @@ import {
   type GrupoNotas,
   type Noticia,
   type Participantes,
+  type PlanoDeCurso,
   type Tarefa,
   type Topico,
   type Turma
@@ -163,6 +164,20 @@ class ContaReal implements ContaSigaa {
         departamento: t.department ? formatarNome(t.department) : null
       })),
       discentes: m.students.map((a) => ({ nome: formatarNome(a.name), matricula: a.registration ?? null }))
+    };
+  }
+
+  async plano(turmaId: string): Promise<PlanoDeCurso> {
+    const p = await (await this.curso(turmaId)).getSyllabus();
+    const texto = (t?: string) => (t && t.trim() ? t.trim() : null);
+    return {
+      metodologia: texto(p.methods),
+      avaliacao: texto(p.assessmentProcedures),
+      horarioAtendimento: texto(p.attendanceSchedule),
+      cronograma: p.schedule.map((d) => ({ descricao: d.description, inicio: d.startDate?.toISOString() ?? null, fim: d.endDate?.toISOString() ?? null })),
+      avaliacoes: p.evaluations.map((e) => ({ descricao: e.description, data: e.date?.toISOString() ?? null })),
+      referencias: p.basicReferences.map((r) => r.description),
+      complementares: p.supplementaryReferences.map((r) => r.description)
     };
   }
 

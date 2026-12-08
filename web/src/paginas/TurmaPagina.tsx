@@ -1,23 +1,31 @@
+import { useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
-import { NOME_DIA, rotuloHorario, type Frequencia, type Participantes, type RespostaNotas, type RespostaTurma, type Tarefa } from 'compartilhado';
-import { useDados } from '../dados';
+import {
+  NOME_DIA,
+  entradaDoBimestre,
+  formatarNota,
+  rotuloHorario,
+  separarNotas,
+  simular,
+  situacaoAgora,
+  tirarZero,
+  type Frequencia,
+  type Participantes,
+  type PlanoDeCurso,
+  type RespostaNotas,
+  type RespostaTurma,
+  type Tarefa
+} from 'compartilhado';
+import { useAgora, useDados } from '../dados';
 import { Icone } from '../componentes/Icone';
 import { ErroCarregar, Esqueleto, EtiquetaArea, Migalhas, MostrarSecao, dataCurta, dataHora } from '../componentes/Partes';
 import { Simulacao } from '../componentes/Simulacao';
 
-const ABAS = [
-  ['aulas', 'Aulas'],
-  ['notas', 'Notas'],
-  ['frequencia', 'Frequência'],
-  ['tarefas', 'Tarefas'],
-  ['participantes', 'Participantes']
-] as const;
-type Aba = (typeof ABAS)[number][0];
+type Aba = 'geral' | 'aulas' | 'desempenho' | 'atividades' | 'turma' | 'sobre';
 
 export function TurmaPagina() {
   const { id = '' } = useParams();
   const [busca, setBusca] = useSearchParams();
-  const aba: Aba = ABAS.find(([a]) => a === busca.get('aba'))?.[0] ?? 'aulas';
   const { dados, erro, recarregar } = useDados<RespostaTurma>(`/turmas/${encodeURIComponent(id)}`);
 
   if (erro && !dados) {
@@ -30,6 +38,23 @@ export function TurmaPagina() {
   }
 
   const turma = dados?.turma;
+  const topicos = dados?.topicos.ok ? dados.topicos.dados : null;
+  const tarefas = dados?.tarefas.ok ? dados.tarefas.dados : null;
+
+  // Abas sem conteúdo não aparecem (o SIGAA mostra páginas vazias como "Nenhuma enquete encontrada").
+  const abas: [Aba, string, number | null][] = [
+    ['geral', 'Visão geral', null],
+    ...(topicos && topicos.length === 0 ? [] : ([['aulas', 'Aulas e materiais', topicos?.length ?? null]] as [Aba, string, number | null][])),
+    ['desempenho', 'Desempenho', null],
+    ...(tarefas && tarefas.length === 0
+      ? []
+      : ([['atividades', 'Atividades', tarefas ? pendentes(tarefas).length || null : null]] as [Aba, string, number | null][])),
+    ['turma', 'Turma', null],
+    ['sobre', 'Sobre a disciplina', null]
+  ];
+  const pedida = busca.get('aba') as Aba | null;
+  const aba: Aba = abas.some(([a]) => a === pedida) ? pedida! : 'geral';
+  const abrir = (a: Aba) => setBusca(a === 'geral' ? {} : { aba: a }, { replace: true });
 
   return (
     <main className="pagina">
@@ -68,56 +93,247 @@ export function TurmaPagina() {
       </section>
 
       <nav className="abas-turma" aria-label="Seções da turma">
-        {ABAS.map(([chave, rotulo]) => (
-          <button
-            key={chave}
-            type="button"
-            className="chip"
-            aria-pressed={aba === chave}
-            onClick={() => setBusca(chave === 'aulas' ? {} : { aba: chave }, { replace: true })}
-          >
+        {abas.map(([chave, rotulo, numero]) => (
+          <button key={chave} type="button" className="chip" aria-pressed={aba === chave} onClick={() => abrir(chave)}>
             {rotulo}
+            {numero ? <span className="contador">{numero}</span> : null}
           </button>
         ))}
       </nav>
 
+      {aba === 'geral' && <AbaGeral id={id} dados={dados} abrir={abrir} />}
       {aba === 'aulas' && <AbaAulas dados={dados} />}
-      {aba === 'notas' && <AbaNotas id={id} />}
-      {aba === 'frequencia' && <AbaFrequencia id={id} />}
-      {aba === 'tarefas' && <MostrarSecao secao={dados?.tarefas}>{(lista) => <ListaTarefas lista={lista} />}</MostrarSecao>}
-      {aba === 'participantes' && <AbaParticipantes id={id} />}
+      {aba === 'desempenho' && <AbaDesempenho id={id} />}
+      {aba === 'atividades' && <MostrarSecao secao={dados?.tarefas}>{(lista) => <AbaAtividades lista={lista} />}</MostrarSecao>}
+      {aba === 'turma' && <AbaParticipantes id={id} />}
+      {aba === 'sobre' && <AbaSobre id={id} cargaHoraria={turma?.cargaHoraria ?? null} codigo={turma?.codigo ?? ''} />}
     </main>
   );
 }
 
-function AbaAulas({ dados }: { dados?: RespostaTurma }) {
+function pendentes(lista: Tarefa[], agora = Date.now()): Tarefa[] {
+  return lista.filter((t) => t.enviada !== true && !t.corrigida && new Date(t.fim).getTime() > agora && new Date(t.inicio).getTime() <= agora);
+}
+
+function Titulo({ texto, acao }: { texto: string; acao?: React.ReactNode }) {
+  return (
+    <div className="cartao-titulo">
+      <h2>{texto}</h2>
+      {acao}
+    </div>
+  );
+}
+
+function LinkAba({ texto, onClick }: { texto: string; onClick: () => void }) {
+  return (
+    <button type="button" className="link-botao" onClick={onClick}>
+      {texto} <Icone nome="direita" tamanho={15} espessura={2} />
+    </button>
+  );
+}
+
+// ---------------------------------------------------------------- Visão geral
+
+function AbaGeral({ id, dados, abrir }: { id: string; dados?: RespostaTurma; abrir: (a: Aba) => void }) {
+  const agora = useAgora();
+  const notas = useDados<RespostaNotas>('/notas');
+  const turma = dados?.turma;
+  const proxima = turma ? situacaoAgora([turma], agora) : null;
+  const tarefas = dados?.tarefas.ok ? dados.tarefas.dados : [];
+  const abertas = pendentes(tarefas, agora.getTime());
+  const ultimaEnviada = [...tarefas].filter((t) => t.enviada || t.corrigida).sort((a, b) => b.fim.localeCompare(a.fim))[0];
+  const topicos = dados?.topicos.ok ? [...dados.topicos.dados].sort((a, b) => b.inicio.localeCompare(a.inicio)) : [];
+  const ultimaAula = topicos.find((t) => new Date(t.inicio) <= agora) ?? topicos[0];
+
+  const daTurma = notas.dados?.turmas.find((t) => t.turmaId === id);
+  const grupos = daTurma?.notas.ok ? daTurma.notas.dados : null;
+  const entradas = grupos ? separarNotas(grupos).bimestres.map(entradaDoBimestre) : null;
+  const s = entradas ? simular(entradas) : null;
+
   return (
     <div className="colunas">
-      <section className="principal" aria-label="Aulas">
-        <div className="cartao compacto">
-          <MostrarSecao secao={dados?.topicos}>
+      <div className="principal">
+        {proxima && (proxima.agora || proxima.proxima) && (
+          <section className="agora" aria-label="Próxima aula">
+            <div className="bloco">
+              <p className="rotulo">{proxima.agora ? 'Agora' : 'Próxima aula'}</p>
+              <p style={{ marginTop: 6, fontSize: 24, fontWeight: 700 }}>
+                {proxima.agora
+                  ? `Até ${tirarZero(proxima.agora.aula.faixa.fim ?? '')}`
+                  : `${proxima.proxima!.emDias === 0 ? 'Hoje' : proxima.proxima!.emDias === 1 ? 'Amanhã' : NOME_DIA[proxima.proxima!.aula.faixa.dia]}, ${tirarZero(proxima.proxima!.aula.faixa.inicio ?? '')}`}
+              </p>
+              {ultimaAula && <p style={{ marginTop: 4, color: '#a9bfd8' }}>Último tópico publicado: {ultimaAula.titulo}</p>}
+            </div>
+          </section>
+        )}
+
+        <section className="cartao">
+          <Titulo texto="Prazos desta turma" acao={tarefas.length > 0 && <LinkAba texto="Ver atividades" onClick={() => abrir('atividades')} />} />
+          {!dados ? (
+            <Esqueleto linhas={2} />
+          ) : abertas.length === 0 ? (
+            <div className="item" style={{ background: 'var(--superficie-2)' }}>
+              <span className="item-icone" style={{ background: 'var(--verde-fundo)', color: 'var(--verde)' }}>
+                <Icone nome="tarefa" tamanho={18} />
+              </span>
+              <span className="item-corpo">
+                <span className="item-titulo" style={{ display: 'block' }}>
+                  Nada pendente
+                </span>
+                {ultimaEnviada && <span className="item-sub">Última entrega: {ultimaEnviada.titulo}</span>}
+              </span>
+            </div>
+          ) : (
+            <ul className="lista">
+              {abertas.map((t) => (
+                <li key={t.id ?? t.titulo} className="item" style={{ background: 'var(--superficie-2)', marginBottom: 6 }}>
+                  <span className="item-icone" style={{ background: 'var(--laranja-fundo)', color: 'var(--laranja-texto)' }}>
+                    <Icone nome="tarefa" tamanho={18} />
+                  </span>
+                  <span className="item-corpo">
+                    <span className="item-titulo" style={{ display: 'block' }}>
+                      {t.titulo}
+                    </span>
+                    <span className="item-sub">Até {dataHora(t.fim)}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        <section className="cartao">
+          <Titulo texto="Notícias" />
+          <MostrarSecao secao={dados?.noticias}>
             {(lista) =>
               lista.length === 0 ? (
-                <p className="vazio">Nenhuma aula cadastrada.</p>
+                <p className="apagado">Nenhuma notícia.</p>
+              ) : (
+                <ul className="lista">
+                  {lista.map((n, i) => (
+                    <li key={n.id} className="item" style={i === 0 ? { background: 'var(--superficie-2)' } : undefined}>
+                      <Icone nome="aviso" tamanho={18} />
+                      <span className="item-corpo">
+                        {i === 0 && (
+                          <span className="pequeno" style={{ display: 'block', fontWeight: 700, color: 'var(--azul-claro)' }}>
+                            Mais recente
+                          </span>
+                        )}
+                        <span className="item-titulo">{n.titulo}</span>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )
+            }
+          </MostrarSecao>
+        </section>
+      </div>
+
+      <aside className="lateral">
+        <section className="cartao">
+          <Titulo texto="Desempenho" acao={<LinkAba texto="Detalhes" onClick={() => abrir('desempenho')} />} />
+          {!s || !entradas ? (
+            daTurma && !daTurma.notas.ok ? (
+              <p className="aviso">{daTurma.notas.erro}</p>
+            ) : (
+              <Esqueleto linhas={2} />
+            )
+          ) : (
+            <>
+              <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
+                <span style={{ fontSize: 34, fontWeight: 700 }}>{formatarNota(s.garantidos)}</span>
+                <span className="apagado">de 100 pontos</span>
+                <span className={`etiqueta ${s.situacao === 'aprovado' ? 'verde' : 'laranja'}`} style={{ marginLeft: 'auto' }}>
+                  {s.situacao === 'aprovado' ? 'Aprovado' : 'Ainda não passou'}
+                </span>
+              </div>
+              <div className="mini-bimestres">
+                {entradas.map((e, i) => (
+                  <div key={i}>
+                    <div className="apagado" style={{ fontSize: 11 }}>
+                      {i + 1}º
+                    </div>
+                    <strong>{typeof e === 'number' ? formatarNota(e) : e ? formatarNota(e.obtido) : '—'}</strong>
+                  </div>
+                ))}
+              </div>
+              {daTurma?.faltas.ok && (
+                <p className="apagado pequeno" style={{ marginTop: 10 }}>
+                  {daTurma.faltas.dados} faltas nesta disciplina
+                </p>
+              )}
+            </>
+          )}
+        </section>
+        {ultimaAula && (
+          <section className="cartao">
+            <Titulo texto="Última aula" acao={<LinkAba texto="Todas as aulas" onClick={() => abrir('aulas')} />} />
+            <p className="apagado pequeno">{dataCurta(ultimaAula.inicio)}</p>
+            <p style={{ marginTop: 4, fontWeight: 600 }}>{ultimaAula.titulo}</p>
+            {ultimaAula.anexos.length > 0 && (
+              <span style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 10 }}>
+                {ultimaAula.anexos.map((a, i) => (
+                  <span key={i} className="etiqueta" style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                    <Icone nome={a.tipo === 'tarefa' ? 'tarefa' : 'arquivo'} tamanho={12} />
+                    {a.titulo || a.tipo}
+                  </span>
+                ))}
+              </span>
+            )}
+          </section>
+        )}
+      </aside>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- Aulas e materiais
+
+function AbaAulas({ dados }: { dados?: RespostaTurma }) {
+  const [termo, setTermo] = useState('');
+  return (
+    <section className="cartao">
+      <MostrarSecao secao={dados?.topicos}>
+        {(lista) => {
+          const t = termo.trim().toLocaleLowerCase('pt-BR');
+          const filtrados = [...lista]
+            .sort((a, b) => b.inicio.localeCompare(a.inicio))
+            .filter((x) => !t || [x.titulo, x.texto, ...x.anexos.map((a) => a.titulo)].join(' ').toLocaleLowerCase('pt-BR').includes(t));
+          const arquivos = lista.reduce((n, x) => n + x.anexos.filter((a) => a.tipo === 'arquivo').length, 0);
+          return (
+            <>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', marginBottom: 12 }}>
+                <label className="campo-busca">
+                  <span className="so-leitor">Buscar nas aulas</span>
+                  <input type="search" placeholder="Buscar nas aulas e arquivos" value={termo} onChange={(e) => setTermo(e.target.value)} />
+                </label>
+                <span className="apagado pequeno">
+                  {lista.length} aulas · {arquivos} arquivos
+                </span>
+              </div>
+              {filtrados.length === 0 ? (
+                <p className="vazio">Nada encontrado.</p>
               ) : (
                 <ol className="lista">
-                  {lista.map((t) => (
-                    <li key={t.id} className="item" style={{ borderBottom: '1px solid var(--borda)', borderRadius: 0 }}>
-                      <span className="apagado pequeno numeros" style={{ width: 48, flex: 'none', fontWeight: 600 }}>
-                        {dataCurta(t.inicio)}
+                  {filtrados.map((x) => (
+                    <li key={x.id} className="item" style={{ borderTop: '1px solid var(--borda)', borderRadius: 0 }}>
+                      <span style={{ width: 44, flex: 'none', textAlign: 'center' }}>
+                        <span style={{ display: 'block', fontSize: 20, fontWeight: 700, lineHeight: 1 }}>{new Date(x.inicio).getDate()}</span>
+                        <span className="apagado pequeno">{new Date(x.inicio).toLocaleDateString('pt-BR', { month: 'short' }).replace('.', '')}</span>
                       </span>
                       <span className="item-corpo">
                         <span className="item-titulo" style={{ display: 'block' }}>
-                          {t.titulo}
+                          {x.titulo}
                         </span>
-                        {t.texto && (
+                        {x.texto && (
                           <span className="item-sub" style={{ display: 'block', whiteSpace: 'pre-line' }}>
-                            {t.texto.length > 280 ? t.texto.slice(0, 280) + '…' : t.texto}
+                            {x.texto.length > 280 ? x.texto.slice(0, 280) + '…' : x.texto}
                           </span>
                         )}
-                        {t.anexos.length > 0 && (
+                        {x.anexos.length > 0 && (
                           <span style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
-                            {t.anexos.map((a, i) => (
+                            {x.anexos.map((a, i) => (
                               <span key={i} className="etiqueta" style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
                                 <Icone nome={a.tipo === 'tarefa' ? 'tarefa' : 'arquivo'} tamanho={12} />
                                 {a.titulo || a.tipo}
@@ -129,222 +345,286 @@ function AbaAulas({ dados }: { dados?: RespostaTurma }) {
                     </li>
                   ))}
                 </ol>
-              )
-            }
-          </MostrarSecao>
-        </div>
+              )}
+            </>
+          );
+        }}
+      </MostrarSecao>
+    </section>
+  );
+}
+
+// ---------------------------------------------------------------- Desempenho
+
+function AbaDesempenho({ id }: { id: string }) {
+  const notas = useDados<RespostaNotas>('/notas');
+  const freq = useDados<Frequencia>(`/turmas/${encodeURIComponent(id)}/frequencia`);
+  const daTurma = notas.dados?.turmas.find((t) => t.turmaId === id);
+  return (
+    <div className="colunas">
+      <section className="principal cartao" aria-label="Notas">
+        <Titulo texto="Notas" />
+        {notas.erro && !notas.dados ? (
+          <ErroCarregar erro={notas.erro} tentarDeNovo={notas.recarregar} />
+        ) : !daTurma ? (
+          <Esqueleto linhas={3} altura={28} />
+        ) : !daTurma.notas.ok ? (
+          <p className="aviso">{daTurma.notas.erro}</p>
+        ) : (
+          <Simulacao grupos={daTurma.notas.dados} detalhes />
+        )}
       </section>
       <aside className="lateral">
-        <section className="cartao compacto" aria-labelledby="titulo-noticias">
-          <h2 id="titulo-noticias" style={{ fontSize: 15, padding: '10px 12px 4px' }}>
-            Notícias
-          </h2>
-          <MostrarSecao secao={dados?.noticias}>
-            {(lista) =>
-              lista.length === 0 ? (
-                <p className="vazio">Nenhuma notícia.</p>
-              ) : (
-                <ul className="lista">
-                  {lista.map((n) => (
-                    <li key={n.id} className="item">
-                      <Icone nome="aviso" tamanho={18} />
-                      <span className="item-corpo item-titulo">{n.titulo}</span>
-                    </li>
-                  ))}
-                </ul>
-              )
-            }
-          </MostrarSecao>
+        <section className="cartao" aria-label="Frequência">
+          <Titulo texto="Frequência" acao={freq.dados && <span className="apagado pequeno">{freq.dados.totalFaltas} faltas</span>} />
+          {freq.erro && !freq.dados ? (
+            <ErroCarregar erro={freq.erro} tentarDeNovo={freq.recarregar} />
+          ) : !freq.dados ? (
+            <Esqueleto linhas={3} />
+          ) : (
+            <MapaFrequencia f={freq.dados} />
+          )}
         </section>
       </aside>
     </div>
   );
 }
 
-function AbaNotas({ id }: { id: string }) {
-  const notas = useDados<RespostaNotas>('/notas');
-  const daTurma = notas.dados?.turmas.find((t) => t.turmaId === id);
+function MapaFrequencia({ f }: { f: Frequencia }) {
+  const registradas = f.dias.filter((d) => d.faltas !== null);
+  const comFalta = registradas.filter((d) => (d.faltas ?? 0) > 0).length;
+  const extras = f.estatisticas.filter((e) => !/total de faltas/i.test(e.rotulo));
   return (
-    <section className="cartao" aria-label="Notas">
-      {notas.erro && !notas.dados ? (
-        <ErroCarregar erro={notas.erro} tentarDeNovo={notas.recarregar} />
-      ) : !daTurma ? (
-        <Esqueleto linhas={3} altura={28} />
-      ) : !daTurma.notas.ok ? (
-        <p className="aviso">{daTurma.notas.erro}</p>
+    <>
+      <div className="mapa-frequencia" role="list" aria-label="Cada quadrado é uma aula">
+        {f.dias.map((d) => {
+          const rotulo = `${new Date(d.data).toLocaleDateString('pt-BR')}: ${d.faltas === null ? 'não registrada' : d.faltas === 0 ? 'presente' : `${d.faltas} falta(s)`}`;
+          return <span key={d.data} role="listitem" title={rotulo} aria-label={rotulo} className={d.faltas === null ? 'nr' : d.faltas === 0 ? 'p' : 'f'} />;
+        })}
+      </div>
+      <div className="legenda" style={{ marginTop: 10 }}>
+        <span>
+          <span className="ponto mapa-p" />
+          Presente ({registradas.length - comFalta})
+        </span>
+        <span>
+          <span className="ponto mapa-f" />
+          Falta ({comFalta})
+        </span>
+        <span>
+          <span className="ponto mapa-nr" />
+          Não registrada ({f.dias.length - registradas.length})
+        </span>
+      </div>
+      {extras.length > 0 && (
+        <dl className="estatisticas">
+          {extras.map((e) => (
+            <div key={e.rotulo}>
+              <dt>{e.rotulo}</dt>
+              <dd>{e.valor}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      <p className="apagado pequeno" style={{ marginTop: 12 }}>
+        O limite de 25% vale para o total de aulas do ano, somando todas as disciplinas. Veja em <Link to="/hoje">Hoje</Link>.
+      </p>
+    </>
+  );
+}
+
+// ---------------------------------------------------------------- Atividades
+
+type Filtro = 'todas' | 'pendentes' | 'enviadas' | 'encerradas';
+
+function AbaAtividades({ lista }: { lista: Tarefa[] }) {
+  const [filtro, setFiltro] = useState<Filtro>('todas');
+  const agora = Date.now();
+  const grupo = (t: Tarefa): Exclude<Filtro, 'todas'> =>
+    t.enviada || t.corrigida ? 'enviadas' : new Date(t.fim).getTime() > agora ? 'pendentes' : 'encerradas';
+  const filtros: [Filtro, string][] = [
+    ['todas', 'Todas'],
+    ['pendentes', 'Pendentes'],
+    ['enviadas', 'Enviadas'],
+    ['encerradas', 'Encerradas']
+  ];
+  const visiveis = [...lista].filter((t) => filtro === 'todas' || grupo(t) === filtro).sort((a, b) => b.fim.localeCompare(a.fim));
+  return (
+    <section className="cartao">
+      <div className="segmentos" role="group" aria-label="Filtrar atividades">
+        {filtros.map(([k, nome]) => (
+          <button key={k} type="button" aria-pressed={filtro === k} onClick={() => setFiltro(k)}>
+            {nome} · {k === 'todas' ? lista.length : lista.filter((t) => grupo(t) === k).length}
+          </button>
+        ))}
+      </div>
+      {visiveis.length === 0 ? (
+        <p className="vazio">Nenhuma atividade aqui.</p>
       ) : (
-        <Simulacao grupos={daTurma.notas.dados} detalhes />
+        <ul className="lista" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          {visiveis.map((t) => {
+            const g = grupo(t);
+            const [sit, classe] = t.corrigida
+              ? ['Corrigida', 'verde']
+              : g === 'enviadas'
+                ? ['Enviada', 'azul']
+                : g === 'pendentes'
+                  ? ['Pendente', 'laranja']
+                  : t.enviada === false
+                    ? ['Não enviada', 'vermelho']
+                    : ['Encerrada', ''];
+            return (
+              <li key={t.id ?? t.titulo} className="item" style={{ background: 'var(--superficie-2)' }}>
+                <span className="item-icone" style={{ background: 'var(--azul-fundo)', color: 'var(--azul-claro)' }}>
+                  <Icone nome="tarefa" tamanho={18} />
+                </span>
+                <span className="item-corpo">
+                  <span style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8 }}>
+                    <strong>{t.titulo}</strong>
+                    <span style={{ display: 'flex', gap: 6 }}>
+                      <span className={`etiqueta ${classe}`}>{sit}</span>
+                      {t.valeNota && <span className="etiqueta">Vale nota</span>}
+                    </span>
+                  </span>
+                  {t.descricao && <span style={{ display: 'block', marginTop: 4, color: 'var(--texto-suave)', fontSize: 14 }}>{t.descricao}</span>}
+                  <span className="item-sub" style={{ display: 'block', marginTop: 4 }}>
+                    {g === 'pendentes' ? `Até ${dataHora(t.fim)}` : `De ${dataHora(t.inicio)} até ${dataHora(t.fim)}`}
+                  </span>
+                </span>
+              </li>
+            );
+          })}
+        </ul>
       )}
     </section>
   );
 }
 
-function AbaFrequencia({ id }: { id: string }) {
-  const { dados, erro, recarregar } = useDados<Frequencia>(`/turmas/${encodeURIComponent(id)}/frequencia`);
-  if (erro && !dados) return <ErroCarregar erro={erro} tentarDeNovo={recarregar} />;
-  if (!dados) return <Esqueleto linhas={6} altura={28} />;
-
-  const registradas = dados.dias.filter((d) => d.faltas !== null);
-  const presencas = registradas.filter((d) => d.faltas === 0).length;
-  const resumo: [string, number][] = [
-    ['Faltas', dados.totalFaltas],
-    ['Dias com presença', presencas],
-    ['Dias com falta', registradas.length - presencas],
-    ['Não registrados', dados.dias.length - registradas.length]
-  ];
-  const extras = dados.estatisticas.filter((e) => !/total de faltas/i.test(e.rotulo));
-
-  return (
-    <div className="colunas">
-      <section className="principal cartao compacto" aria-label="Mapa de frequências">
-        <table className="tabela">
-          <thead>
-            <tr>
-              <th scope="col">Data</th>
-              <th scope="col" style={{ textAlign: 'left' }}>
-                Situação
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {[...dados.dias].reverse().map((d) => (
-              <tr key={d.data}>
-                <td className="numeros">{new Date(d.data).toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit' })}</td>
-                <td style={{ textAlign: 'left' }}>
-                  {d.faltas === null ? (
-                    <span className="etiqueta">Não registrada</span>
-                  ) : d.faltas === 0 ? (
-                    <span className="etiqueta verde">Presente</span>
-                  ) : (
-                    <span className="etiqueta vermelho">
-                      {d.faltas} {d.faltas === 1 ? 'falta' : 'faltas'}
-                    </span>
-                  )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </section>
-      <aside className="lateral">
-        <section className="cartao" aria-label="Resumo da frequência">
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 10 }}>
-            {resumo.map(([rotulo, valor]) => (
-              <div key={rotulo} className="bimestre" style={{ textAlign: 'left' }}>
-                <div className="apagado pequeno">{rotulo}</div>
-                <div className="numeros" style={{ fontSize: 22, fontWeight: 700 }}>
-                  {valor}
-                </div>
-              </div>
-            ))}
-          </div>
-          {extras.length > 0 && (
-            <dl className="estatisticas">
-              {extras.map((e) => (
-                <div key={e.rotulo}>
-                  <dt>{e.rotulo}</dt>
-                  <dd>{e.valor}</dd>
-                </div>
-              ))}
-            </dl>
-          )}
-          <p className="apagado pequeno" style={{ marginTop: 12 }}>
-            O limite de 25% vale para o total de aulas do ano, somando todas as disciplinas. Veja em <Link to="/hoje">Hoje</Link>.
-          </p>
-        </section>
-      </aside>
-    </div>
-  );
-}
-
-function ListaTarefas({ lista }: { lista: Tarefa[] }) {
-  if (lista.length === 0) return <p className="cartao vazio">Nenhuma tarefa.</p>;
-  const agora = Date.now();
-  const ordenadas = [...lista].sort((a, b) => b.fim.localeCompare(a.fim));
-  return (
-    <ul className="lista" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-      {ordenadas.map((t) => {
-        const aberta = new Date(t.fim).getTime() > agora && new Date(t.inicio).getTime() <= agora;
-        return (
-          <li key={t.id ?? t.titulo} className="cartao" style={{ padding: 16 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
-              <strong style={{ fontSize: 16 }}>{t.titulo}</strong>
-              <span style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                {t.corrigida && <span className="etiqueta verde">Corrigida</span>}
-                {t.enviada === true && !t.corrigida && <span className="etiqueta azul">Enviada</span>}
-                {t.enviada === false && (
-                  <span className={`etiqueta ${aberta ? '' : 'vermelho'}`}>{aberta ? 'Não enviada' : 'Não enviada · prazo encerrado'}</span>
-                )}
-                {t.valeNota && <span className="etiqueta">Vale nota</span>}
-              </span>
-            </div>
-            {t.descricao && <p style={{ marginTop: 6, color: 'var(--texto-suave)' }}>{t.descricao}</p>}
-            <p className="apagado pequeno" style={{ marginTop: 6 }}>
-              {aberta ? `Aberta até ${dataHora(t.fim)}` : `De ${dataHora(t.inicio)} até ${dataHora(t.fim)}`}
-            </p>
-          </li>
-        );
-      })}
-    </ul>
-  );
-}
+// ---------------------------------------------------------------- Turma (participantes)
 
 function AbaParticipantes({ id }: { id: string }) {
   const { dados, erro, recarregar } = useDados<Participantes>(`/turmas/${encodeURIComponent(id)}/participantes`);
   if (erro && !dados) return <ErroCarregar erro={erro} tentarDeNovo={recarregar} />;
   if (!dados) return <Esqueleto linhas={6} altura={28} />;
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-      <section aria-labelledby="titulo-docentes">
-        <div className="secao-titulo">
-          <h2 id="titulo-docentes">Docentes</h2>
-          <span className="apagado pequeno">{dados.docentes.length}</span>
-        </div>
-        <div className="grade-pessoas">
-          {dados.docentes.map((d, i) => (
-            <div key={d.email ?? i} className="cartao" style={{ padding: 16 }}>
-              <strong style={{ display: 'block' }}>{d.nome || 'Docente'}</strong>
-              {d.email && (
-                <a href={`mailto:${d.email}`} style={{ display: 'inline-block', marginTop: 4, overflowWrap: 'anywhere' }}>
-                  {d.email}
-                </a>
-              )}
-              <p className="apagado pequeno" style={{ marginTop: 6 }}>
-                {[d.formacao, d.departamento].filter(Boolean).join(' · ')}
-              </p>
-            </div>
-          ))}
-        </div>
+    <div className="colunas">
+      <section className="lateral cartao" aria-labelledby="titulo-docentes" style={{ order: -1 }}>
+        <Titulo texto={`Docentes · ${dados.docentes.length}`} />
+        {dados.docentes.map((d, i) => (
+          <div key={d.email ?? i} className="item" style={{ background: 'var(--superficie-2)', marginBottom: 8, flexDirection: 'column', gap: 2 }}>
+            <strong>{d.nome || 'Docente'}</strong>
+            {d.email && (
+              <a href={`mailto:${d.email}`} style={{ overflowWrap: 'anywhere' }}>
+                {d.email}
+              </a>
+            )}
+            <span className="apagado pequeno">{[d.formacao, d.departamento].filter(Boolean).join(' · ')}</span>
+          </div>
+        ))}
       </section>
-      <section aria-labelledby="titulo-discentes">
-        <div className="secao-titulo">
-          <h2 id="titulo-discentes">Discentes</h2>
-          <span className="apagado pequeno">{dados.discentes.length}</span>
-        </div>
-        <div className="cartao compacto">
-          <ul className="lista grade-pessoas" style={{ gap: 0 }}>
-            {[...dados.discentes]
-              .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
-              .map((a) => (
-                <li key={a.matricula ?? a.nome} className="item">
-                  <span className="avatar" style={{ width: 36, height: 36, fontSize: 13 }}>
-                    {a.nome
-                      .split(' ')
-                      .slice(0, 2)
-                      .map((p) => p[0])
-                      .join('')}
+      <section className="principal cartao" aria-labelledby="titulo-discentes">
+        <Titulo texto={`Discentes · ${dados.discentes.length}`} />
+        <ul className="lista grade-pessoas" style={{ gap: 0 }}>
+          {[...dados.discentes]
+            .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
+            .map((a) => (
+              <li key={a.matricula ?? a.nome} className="item">
+                <span className="avatar" style={{ width: 36, height: 36, fontSize: 13 }}>
+                  {a.nome
+                    .split(' ')
+                    .slice(0, 2)
+                    .map((p) => p[0])
+                    .join('')}
+                </span>
+                <span className="item-corpo">
+                  <span className="item-titulo" style={{ display: 'block' }}>
+                    {a.nome}
                   </span>
-                  <span className="item-corpo">
-                    <span className="item-titulo" style={{ display: 'block' }}>
-                      {a.nome}
-                    </span>
-                    {a.matricula && <span className="item-sub">Matrícula {a.matricula}</span>}
-                  </span>
-                </li>
+                  {a.matricula && <span className="item-sub">Matrícula {a.matricula}</span>}
+                </span>
+              </li>
+            ))}
+        </ul>
+      </section>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- Sobre a disciplina
+
+function AbaSobre({ id, cargaHoraria, codigo }: { id: string; cargaHoraria: number | null; codigo: string }) {
+  const { dados, erro, recarregar } = useDados<PlanoDeCurso>(`/turmas/${encodeURIComponent(id)}/plano`);
+  const blocos: [string, string | null][] = dados
+    ? [
+        ['Metodologia', dados.metodologia],
+        ['Avaliação', dados.avaliacao],
+        ['Horário de atendimento', dados.horarioAtendimento]
+      ]
+    : [];
+  return (
+    <div className="colunas">
+      <section className="principal cartao" aria-label="Plano de curso">
+        <Titulo texto="Plano de curso" />
+        {erro && !dados ? (
+          <ErroCarregar erro={erro} tentarDeNovo={recarregar} />
+        ) : !dados ? (
+          <Esqueleto linhas={5} />
+        ) : (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+            {blocos
+              .filter(([, t]) => t)
+              .map(([titulo, texto]) => (
+                <div key={titulo}>
+                  <h3 className="rotulo-secao">{titulo}</h3>
+                  <p style={{ color: 'var(--texto-suave)', whiteSpace: 'pre-line' }}>{texto}</p>
+                </div>
               ))}
-          </ul>
-        </div>
+            {dados.cronograma.length > 0 && (
+              <div>
+                <h3 className="rotulo-secao">Cronograma</h3>
+                <ol className="lista">
+                  {dados.cronograma.map((c, i) => (
+                    <li key={i} style={{ display: 'flex', gap: 12, padding: '6px 0', borderTop: i ? '1px solid var(--borda)' : undefined }}>
+                      <span className="apagado pequeno numeros" style={{ width: 92, flex: 'none' }}>
+                        {c.inicio ? dataCurta(c.inicio) : ''}
+                        {c.fim ? ` – ${dataCurta(c.fim)}` : ''}
+                      </span>
+                      <span>{c.descricao}</span>
+                    </li>
+                  ))}
+                </ol>
+              </div>
+            )}
+            {dados.referencias.length + dados.complementares.length > 0 && (
+              <div>
+                <h3 className="rotulo-secao">Referências</h3>
+                <ul style={{ margin: 0, paddingLeft: 18, color: 'var(--texto-suave)' }}>
+                  {[...dados.referencias, ...dados.complementares].map((r, i) => (
+                    <li key={i}>{r}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            {blocos.every(([, t]) => !t) && dados.cronograma.length === 0 && dados.referencias.length === 0 && (
+              <p className="apagado">O professor ainda não publicou o plano de curso.</p>
+            )}
+          </div>
+        )}
       </section>
+      <aside className="lateral cartao">
+        <dl className="estatisticas" style={{ marginTop: 0 }}>
+          <div>
+            <dt>Código</dt>
+            <dd>{codigo}</dd>
+          </div>
+          {cargaHoraria !== null && (
+            <div>
+              <dt>Carga horária</dt>
+              <dd>{cargaHoraria} aulas</dd>
+            </div>
+          )}
+        </dl>
+      </aside>
     </div>
   );
 }
