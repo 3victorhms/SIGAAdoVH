@@ -1031,6 +1031,17 @@ export class SigaaCourseStudent implements CourseStudent {
           if (!name)
             name = this.parser.removeTagsHtml(page.$(cell).find('b').first().html() || '');
 
+          if (!name) {
+            // No CEFET-MG o nome do docente fica dentro de um comentário HTML:
+            // <!-- <strong><a href="…">NOME</a></strong> -->
+            const comment = html.match(/<!--[\s\S]*?<strong>[\s\S]*?<a\b[^>]*>([\s\S]*?)<\/a>[\s\S]*?-->/i);
+            if (comment) name = this.parser.removeTagsHtml(comment[1]);
+            if (!name) {
+              const title = page.$(cell).find('img[title]').first().attr('title');
+              if (title && !/^(enviar|mensagem|e-?mail)/i.test(title)) name = title.trim();
+            }
+          }
+
           const photoElement = page.$(cell).prev('td').find('img').first().length
             ? page.$(cell).prev('td').find('img').first()
             : page.$(cell).find('img').first();
