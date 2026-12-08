@@ -88,7 +88,14 @@ export function Layout() {
           <div className="gaveta" role="dialog" aria-modal="true" aria-label="Menu">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0 4px' }}>
               <strong style={{ fontSize: 20 }}>Menu</strong>
-              <button type="button" className="botao secundario" onClick={() => setMenuAberto(false)} aria-label="Fechar menu" style={{ padding: '0 12px' }} autoFocus>
+              <button
+                type="button"
+                className="botao secundario"
+                onClick={() => setMenuAberto(false)}
+                aria-label="Fechar menu"
+                style={{ padding: '0 12px' }}
+                autoFocus
+              >
                 <Icone nome="fechar" tamanho={18} />
               </button>
             </div>

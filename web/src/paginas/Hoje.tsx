@@ -40,12 +40,16 @@ export function Hoje() {
 
   return (
     <main className="pagina">
-      <Migalhas itens={[['Início', '/'], ['Hoje', null]]} />
+      <Migalhas
+        itens={[
+          ['Início', '/'],
+          ['Hoje', null]
+        ]}
+      />
       <div>
         <h1 className="titulo">Hoje</h1>
         <p className="subtitulo">
-          {dataPorExtenso(agora)} ·{' '}
-          {agora.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
+          {dataPorExtenso(agora)} · {agora.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
         </p>
       </div>
 
@@ -130,12 +134,20 @@ export function Hoje() {
                         <span className="apagado pequeno">{rotuloCodigos(faixa)}</span>
                       </span>
                       <span style={{ flex: 1, minWidth: 0 }}>
-                        <Link to={`/turmas/${turma.id}`} className="nome" style={{ display: 'block', fontWeight: 700, color: estado === 'concluida' ? 'var(--texto-apagado)' : 'var(--texto)' }}>
+                        <Link
+                          to={`/turmas/${turma.id}`}
+                          className="nome"
+                          style={{ display: 'block', fontWeight: 700, color: estado === 'concluida' ? 'var(--texto-apagado)' : 'var(--texto)' }}
+                        >
                           {turma.nome}
                         </Link>
                         <span className="apagado pequeno">{turma.codigo}</span>
                       </span>
-                      {estado === 'agora' && <span className="etiqueta azul" style={{ alignSelf: 'center' }}>Agora</span>}
+                      {estado === 'agora' && (
+                        <span className="etiqueta azul" style={{ alignSelf: 'center' }}>
+                          Agora
+                        </span>
+                      )}
                     </li>
                   ))}
                 </ol>
@@ -205,7 +217,14 @@ function Novidades({ inicio, notas }: { inicio?: RespostaInicio; notas?: Respost
             {lista.map((n) => (
               <li key={n.chave}>
                 <Link to={n.tipo === 'nota' ? '/boletim' : n.turmaId ? `/turmas/${n.turmaId}` : '/'} className="item clicavel">
-                  <span className="item-icone" style={n.tipo === 'nota' ? { background: 'var(--verde-fundo)', color: 'var(--verde)' } : { background: 'var(--azul-fundo)', color: 'var(--azul-claro)' }}>
+                  <span
+                    className="item-icone"
+                    style={
+                      n.tipo === 'nota'
+                        ? { background: 'var(--verde-fundo)', color: 'var(--verde)' }
+                        : { background: 'var(--azul-fundo)', color: 'var(--azul-claro)' }
+                    }
+                  >
                     <Icone nome={n.tipo === 'nota' ? 'nota' : 'tarefa'} tamanho={18} />
                   </span>
                   <span className="item-corpo">
@@ -256,7 +275,10 @@ function Frequencia({ turmas, notas, carregando, erro }: { turmas: Turma[]; nota
         Frequência no ano
       </h2>
       <p style={{ marginTop: 10, fontSize: 28, fontWeight: 700 }}>
-        {resumo.total} <span className="apagado" style={{ fontSize: 15, fontWeight: 500 }}>faltas em {notas.periodo}</span>
+        {resumo.total}{' '}
+        <span className="apagado" style={{ fontSize: 15, fontWeight: 500 }}>
+          faltas em {notas.periodo}
+        </span>
       </p>
       {resumo.limite !== null && resumo.percentual !== null ? (
         <>
@@ -264,7 +286,13 @@ function Frequencia({ turmas, notas, carregando, erro }: { turmas: Turma[]; nota
             {(resumo.percentual * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}% das aulas do ano · ainda pode faltar {resumo.restantes} aulas
           </p>
           <div className="medidor" aria-hidden="true">
-            <span className="cheio" style={{ width: `${Math.min(100, (resumo.total / resumo.limite) * 100)}%`, background: resumo.total / resumo.limite > 0.8 ? 'var(--vermelho)' : undefined }} />
+            <span
+              className="cheio"
+              style={{
+                width: `${Math.min(100, (resumo.total / resumo.limite) * 100)}%`,
+                background: resumo.total / resumo.limite > 0.8 ? 'var(--vermelho)' : undefined
+              }}
+            />
             <span className="limite" />
           </div>
         </>
@@ -284,7 +312,9 @@ function Frequencia({ turmas, notas, carregando, erro }: { turmas: Turma[]; nota
 
 function Prazos({ inicio }: { inicio?: RespostaInicio }) {
   const semana = Date.now() + 7 * 24 * 3600_000;
-  const lista = inicio?.atividades.ok ? inicio.atividades.dados.filter((a) => !a.concluida && new Date(a.data).getTime() <= semana).sort((a, b) => a.data.localeCompare(b.data)) : [];
+  const lista = inicio?.atividades.ok
+    ? inicio.atividades.dados.filter((a) => !a.concluida && new Date(a.data).getTime() <= semana).sort((a, b) => a.data.localeCompare(b.data))
+    : [];
   return (
     <section className="cartao" aria-labelledby="titulo-prazos">
       <h2 id="titulo-prazos" style={{ fontSize: 15, marginBottom: 6 }}>

@@ -37,7 +37,13 @@ export function Horario() {
   return (
     <main className="pagina">
       <div className="nao-imprimir">
-        <Migalhas itens={[['Início', '/'], ['Hoje', '/hoje'], ['Horário', null]]} />
+        <Migalhas
+          itens={[
+            ['Início', '/'],
+            ['Hoje', '/hoje'],
+            ['Horário', null]
+          ]}
+        />
       </div>
       <div className="pagina-cabecalho">
         <div>
@@ -71,7 +77,14 @@ export function Horario() {
                 {linhas.map((linha) => (
                   <div className="grade-linha" role="row" key={linha.codigos.join()}>
                     <span role="rowheader" className="grade-hora">
-                      <strong className="numeros">{rotuloHorario({ dia: 2, codigos: linha.codigos, inicio: HORARIOS_TIMOTEO[linha.codigos[0]!]?.[0] ?? null, fim: HORARIOS_TIMOTEO[linha.codigos[linha.codigos.length - 1]!]?.[1] ?? null })}</strong>
+                      <strong className="numeros">
+                        {rotuloHorario({
+                          dia: 2,
+                          codigos: linha.codigos,
+                          inicio: HORARIOS_TIMOTEO[linha.codigos[0]!]?.[0] ?? null,
+                          fim: HORARIOS_TIMOTEO[linha.codigos[linha.codigos.length - 1]!]?.[1] ?? null
+                        })}
+                      </strong>
                       {linha.codigos.length > 1 ? `${linha.codigos[0]}–${linha.codigos[linha.codigos.length - 1]}` : linha.codigos[0]}
                     </span>
                     {DIAS.map((d) => (
@@ -139,11 +152,7 @@ export function Horario() {
             })}
           </div>
 
-          {semHorario.length > 0 && (
-            <p className="aviso">
-              Sem horário no SIGAA: {semHorario.map((t) => t.nome).join(', ')}.
-            </p>
-          )}
+          {semHorario.length > 0 && <p className="aviso">Sem horário no SIGAA: {semHorario.map((t) => t.nome).join(', ')}.</p>}
         </>
       )}
     </main>

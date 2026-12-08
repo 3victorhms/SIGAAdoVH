@@ -57,7 +57,9 @@ export function Inicio() {
           </span>
           <span>
             <strong>Boletim</strong>
-            <span className="item-sub" style={{ display: 'block' }}>Notas, faltas e quanto falta</span>
+            <span className="item-sub" style={{ display: 'block' }}>
+              Notas, faltas e quanto falta
+            </span>
           </span>
         </Link>
         <Link to="/horario" className="atalho">
@@ -66,7 +68,9 @@ export function Inicio() {
           </span>
           <span>
             <strong>Horário</strong>
-            <span className="item-sub" style={{ display: 'block' }}>Semana completa</span>
+            <span className="item-sub" style={{ display: 'block' }}>
+              Semana completa
+            </span>
           </span>
         </Link>
         <a href={SIGAA_ORIGINAL} target="_blank" rel="noreferrer" className="atalho">
@@ -75,7 +79,9 @@ export function Inicio() {
           </span>
           <span>
             <strong>SIGAA original</strong>
-            <span className="item-sub" style={{ display: 'block' }}>Declaração, calendário e mais</span>
+            <span className="item-sub" style={{ display: 'block' }}>
+              Declaração, calendário e mais
+            </span>
           </span>
         </a>
       </div>
@@ -153,7 +159,10 @@ function ListaAtividades({ lista }: { lista: Atividade[] }) {
       {[...pendentes, ...encerradas].map((a) => (
         <li key={`${a.tipo}-${a.turmaNome}-${a.titulo}`}>
           <Link to={a.turmaId ? `/turmas/${a.turmaId}` : '/'} className="item clicavel">
-            <span className="item-icone" style={{ background: a.concluida ? 'var(--borda)' : 'var(--azul-fundo)', color: a.concluida ? 'var(--texto-apagado)' : 'var(--azul-claro)' }}>
+            <span
+              className="item-icone"
+              style={{ background: a.concluida ? 'var(--borda)' : 'var(--azul-fundo)', color: a.concluida ? 'var(--texto-apagado)' : 'var(--azul-claro)' }}
+            >
               <Icone nome="tarefa" tamanho={18} />
             </span>
             <span className="item-corpo">

@@ -57,7 +57,14 @@ describe('sessão', () => {
   it('valida o corpo', async () => {
     const { app } = montar();
     expect((await request(app).post('/api/sessao').set(CABECALHO).send({ usuario: '', senha: 'x' })).status).toBe(400);
-    expect((await request(app).post('/api/sessao').set(CABECALHO).send({ usuario: 'a'.repeat(101), senha: 'x' })).status).toBe(400);
+    expect(
+      (
+        await request(app)
+          .post('/api/sessao')
+          .set(CABECALHO)
+          .send({ usuario: 'a'.repeat(101), senha: 'x' })
+      ).status
+    ).toBe(400);
     expect((await request(app).post('/api/sessao').set(CABECALHO).set('Content-Type', 'application/json').send('{')).status).toBe(400);
   });
 
@@ -128,7 +135,12 @@ describe('dados', () => {
     const fonte: FonteSigaa = {
       async entrar(u, s) {
         const conta = await base.entrar(u, s);
-        return { ...bind(conta), noticias: async () => { throw new Error('SIGAA: Invalid news page.'); } };
+        return {
+          ...bind(conta),
+          noticias: async () => {
+            throw new Error('SIGAA: Invalid news page.');
+          }
+        };
       }
     };
     const { app } = montar(fonte);
@@ -143,7 +155,12 @@ describe('dados', () => {
     const fonte: FonteSigaa = {
       async entrar(u, s) {
         const conta = await base.entrar(u, s);
-        return { ...bind(conta), turmas: async () => { throw new Error('SIGAA: Session expired.'); } };
+        return {
+          ...bind(conta),
+          turmas: async () => {
+            throw new Error('SIGAA: Session expired.');
+          }
+        };
       }
     };
     const { app, sessoes } = montar(fonte);
@@ -159,7 +176,12 @@ describe('dados', () => {
     const fonte: FonteSigaa = {
       async entrar(u, s) {
         const conta = await base.entrar(u, s);
-        return { ...bind(conta), turmas: async () => { throw new Error('SIGAA: Invalid courses table.'); } };
+        return {
+          ...bind(conta),
+          turmas: async () => {
+            throw new Error('SIGAA: Invalid courses table.');
+          }
+        };
       }
     };
     const { app } = montar(fonte);

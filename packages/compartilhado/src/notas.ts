@@ -62,11 +62,7 @@ export interface ResumoFaltas {
  * `aulas = horas × 60 / 50` quando a carga está em horas-relógio, ou `aulas = horas`
  * quando o SIGAA já mostra em aulas. Sem essa informação, só o total é calculado.
  */
-export function resumirFaltas(
-  faltas: number[],
-  cargasHorarias: (number | null)[],
-  cargaHorariaEm: 'aulas' | 'horas' | null
-): ResumoFaltas {
+export function resumirFaltas(faltas: number[], cargasHorarias: (number | null)[], cargaHorariaEm: 'aulas' | 'horas' | null): ResumoFaltas {
   const total = faltas.reduce((s, f) => s + f, 0);
   const conhecidas = cargasHorarias.filter((c): c is number => typeof c === 'number' && c > 0);
   if (!cargaHorariaEm || conhecidas.length === 0 || conhecidas.length !== cargasHorarias.length) {

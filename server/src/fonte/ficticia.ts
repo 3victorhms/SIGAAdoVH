@@ -26,7 +26,21 @@ const TURMAS: Bruta[] = [
   ['313', '7DSIS.012', 'PROJETO PRÁTICO', '03', '6M34', 80]
 ];
 
-const FALTAS: Record<string, number> = { '301': 4, '302': 6, '303': 2, '304': 14, '305': 8, '306': 10, '307': 3, '308': 5, '309': 7, '310': 9, '311': 6, '312': 4, '313': 2 };
+const FALTAS: Record<string, number> = {
+  '301': 4,
+  '302': 6,
+  '303': 2,
+  '304': 14,
+  '305': 8,
+  '306': 10,
+  '307': 3,
+  '308': 5,
+  '309': 7,
+  '310': 9,
+  '311': 6,
+  '312': 4,
+  '313': 2
+};
 
 function turmas(): Turma[] {
   return TURMAS.map(([id, codigo, nome, numeroTurma, horario, ch]) => ({
@@ -64,9 +78,30 @@ function data(dia: number, mes: number, hora = 23, min = 59): string {
 }
 
 const ATIVIDADES: Atividade[] = [
-  { tipo: 'tarefa', titulo: 'Atividade 10 — Envio dos projetos', turmaNome: 'Sistemas Integrados de Hardware e Software', turmaId: '306', data: data(1, 12), concluida: true },
-  { tipo: 'tarefa', titulo: 'Prova Prática III — Envio do projeto', turmaNome: 'Desenvolvimento Baseado em Frameworks', turmaId: '304', data: data(23, 11), concluida: true },
-  { tipo: 'avaliacao', titulo: 'Seminário — Unit 4', turmaNome: 'Língua Estrangeira: Inglês — 3ª série', turmaId: '308', data: data(10, 12, 7, 0), concluida: false },
+  {
+    tipo: 'tarefa',
+    titulo: 'Atividade 10 — Envio dos projetos',
+    turmaNome: 'Sistemas Integrados de Hardware e Software',
+    turmaId: '306',
+    data: data(1, 12),
+    concluida: true
+  },
+  {
+    tipo: 'tarefa',
+    titulo: 'Prova Prática III — Envio do projeto',
+    turmaNome: 'Desenvolvimento Baseado em Frameworks',
+    turmaId: '304',
+    data: data(23, 11),
+    concluida: true
+  },
+  {
+    tipo: 'avaliacao',
+    titulo: 'Seminário — Unit 4',
+    turmaNome: 'Língua Estrangeira: Inglês — 3ª série',
+    turmaId: '308',
+    data: data(10, 12, 7, 0),
+    concluida: false
+  },
   { tipo: 'questionario', titulo: 'Questionário de revisão', turmaNome: 'Química — 3ª série', turmaId: '309', data: data(14, 12), concluida: false }
 ];
 

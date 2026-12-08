@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { Link } from 'react-router';
 import { formatarNota, simular, type RespostaInicio, type RespostaNotas, type Turma } from 'compartilhado';
 import { useDados } from '../dados';
@@ -13,12 +13,21 @@ export function Boletim() {
 
   const turmas = inicio.dados?.turmas ?? [];
   const porId = new Map((notas.dados?.turmas ?? []).map((t) => [t.turmaId, t]));
-  const ordenadas = [...turmas].sort((a, b) => (a.area === b.area ? a.nome.localeCompare(b.nome, 'pt-BR') : a.area === 'geral' ? -1 : 1));
+  const porNome = (a: Turma, b: Turma) => a.nome.localeCompare(b.nome, 'pt-BR');
+  const grupos: [string, Turma[], string][] = [
+    ['Formação geral', turmas.filter((t) => t.area === 'geral').sort(porNome), 'var(--laranja-texto)'],
+    ['Formação técnica', turmas.filter((t) => t.area === 'tecnica').sort(porNome), 'var(--azul-claro)']
+  ];
   const erro = inicio.erro ?? notas.erro;
 
   return (
     <main className="pagina">
-      <Migalhas itens={[['Início', '/'], ['Boletim', null]]} />
+      <Migalhas
+        itens={[
+          ['Início', '/'],
+          ['Boletim', null]
+        ]}
+      />
       <div className="pagina-cabecalho">
         <div>
           <h1 className="titulo">Boletim {notas.dados?.periodo ?? ''}</h1>
@@ -44,39 +53,61 @@ export function Boletim() {
             <thead>
               <tr>
                 <th scope="col">Disciplina</th>
-                <th scope="col" className="so-largo">1º</th>
-                <th scope="col" className="so-largo">2º</th>
-                <th scope="col" className="so-largo">3º</th>
-                <th scope="col" className="so-largo">4º</th>
+                <th scope="col" className="so-largo">
+                  1º
+                </th>
+                <th scope="col" className="so-largo">
+                  2º
+                </th>
+                <th scope="col" className="so-largo">
+                  3º
+                </th>
+                <th scope="col" className="so-largo">
+                  4º
+                </th>
                 <th scope="col">Total</th>
-                <th scope="col" className="so-largo">Faltas</th>
+                <th scope="col" className="so-largo">
+                  Faltas
+                </th>
                 <th scope="col">
                   <span className="so-leitor">Situação</span>
                 </th>
               </tr>
             </thead>
             <tbody>
-              {ordenadas.map((t) => {
-                const item = porId.get(t.id);
-                const grupos = item?.notas.ok ? item.notas.dados : null;
-                const valores = [0, 1, 2, 3].map((i) => grupos?.[i]?.valor ?? null);
-                const s = simular(valores);
-                const temNota = valores.some((v) => v !== null);
-                return (
-                  <LinhaTurma
-                    key={t.id}
-                    turma={t}
-                    aberta={aberta === t.id}
-                    alternar={() => setAberta(aberta === t.id ? null : t.id)}
-                    valores={valores}
-                    total={temNota ? s.garantidos : null}
-                    faltas={item?.faltas.ok ? item.faltas.dados : null}
-                    erro={item && !item.notas.ok ? item.notas.erro : null}
-                    situacao={!temNota ? null : s.situacao}
-                    grupos={grupos}
-                  />
-                );
-              })}
+              {grupos.map(([titulo, lista, cor]) =>
+                lista.length === 0 ? null : (
+                  <Fragment key={titulo}>
+                    <tr>
+                      <th scope="rowgroup" colSpan={8} className="linha-grupo" style={{ color: cor }}>
+                        <span className="ponto" style={{ background: cor, marginRight: 8 }} />
+                        {titulo}
+                      </th>
+                    </tr>
+                    {lista.map((t) => {
+                      const item = porId.get(t.id);
+                      const notasDaTurma = item?.notas.ok ? item.notas.dados : null;
+                      const valores = [0, 1, 2, 3].map((i) => notasDaTurma?.[i]?.valor ?? null);
+                      const s = simular(valores);
+                      const temNota = valores.some((v) => v !== null);
+                      return (
+                        <LinhaTurma
+                          key={t.id}
+                          turma={t}
+                          aberta={aberta === t.id}
+                          alternar={() => setAberta(aberta === t.id ? null : t.id)}
+                          valores={valores}
+                          total={temNota ? s.garantidos : null}
+                          faltas={item?.faltas.ok ? item.faltas.dados : null}
+                          erro={item && !item.notas.ok ? item.notas.erro : null}
+                          situacao={!temNota ? null : s.situacao}
+                          grupos={notasDaTurma}
+                        />
+                      );
+                    })}
+                  </Fragment>
+                )
+              )}
             </tbody>
           </table>
         </section>

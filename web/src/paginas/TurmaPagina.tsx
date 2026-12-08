@@ -24,7 +24,12 @@ export function TurmaPagina() {
 
   return (
     <main className="pagina">
-      <Migalhas itens={[['Início', '/'], [turma?.nome ?? 'Turma', null]]} />
+      <Migalhas
+        itens={[
+          ['Início', '/'],
+          [turma?.nome ?? 'Turma', null]
+        ]}
+      />
       <Link to="/" className="so-celular" style={{ display: 'inline-flex', alignItems: 'center', gap: 2, minHeight: 44 }}>
         <Icone nome="esquerda" /> Início
       </Link>
@@ -45,7 +50,9 @@ export function TurmaPagina() {
               {turma.nome}
             </h1>
             <p className="subtitulo">
-              {turma.faixas.length ? turma.faixas.map((f) => `${NOME_DIA[f.dia]}, ${rotuloHorario(f)}`).join(' · ') : turma.horarioOriginal || 'Sem horário no SIGAA'}
+              {turma.faixas.length
+                ? turma.faixas.map((f) => `${NOME_DIA[f.dia]}, ${rotuloHorario(f)}`).join(' · ')
+                : turma.horarioOriginal || 'Sem horário no SIGAA'}
             </p>
           </>
         )}
@@ -107,7 +114,13 @@ export function TurmaPagina() {
               </h2>
               {daTurma?.faltas.ok && <span className="apagado pequeno">{daTurma.faltas.dados} faltas</span>}
             </div>
-            {!daTurma ? <Esqueleto linhas={2} /> : !daTurma.notas.ok ? <p className="aviso">{daTurma.notas.erro}</p> : <Simulacao grupos={daTurma.notas.dados} colunas={2} />}
+            {!daTurma ? (
+              <Esqueleto linhas={2} />
+            ) : !daTurma.notas.ok ? (
+              <p className="aviso">{daTurma.notas.erro}</p>
+            ) : (
+              <Simulacao grupos={daTurma.notas.dados} colunas={2} />
+            )}
           </section>
 
           <section className="cartao compacto" aria-labelledby="titulo-noticias">

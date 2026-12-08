@@ -5,7 +5,17 @@ import { formatarNome, iniciais, rotuloGrupo, primeiroNome } from './nomes.js';
 import type { Turma } from './tipos.js';
 
 function turma(nome: string, horario: string): Turma {
-  return { id: nome, codigo: 'X', nome, numeroTurma: null, area: 'geral', cargaHoraria: 80, periodo: '2026', horarioOriginal: horario, faixas: lerHorario(horario) };
+  return {
+    id: nome,
+    codigo: 'X',
+    nome,
+    numeroTurma: null,
+    area: 'geral',
+    cargaHoraria: 80,
+    periodo: '2026',
+    horarioOriginal: horario,
+    faixas: lerHorario(horario)
+  };
 }
 
 describe('lerHorario', () => {
@@ -16,7 +26,11 @@ describe('lerHorario', () => {
   });
   it('aceita vários dias, vários blocos e período entre parênteses', () => {
     const f = lerHorario('35M12 6T45 (03/08/2026 - 18/12/2026)');
-    expect(f.map((x) => [x.dia, x.codigos.join('')])).toEqual([[3, 'M1M2'], [5, 'M1M2'], [6, 'T4T5']]);
+    expect(f.map((x) => [x.dia, x.codigos.join('')])).toEqual([
+      [3, 'M1M2'],
+      [5, 'M1M2'],
+      [6, 'T4T5']
+    ]);
   });
   it('separa aulas que não são seguidas', () => {
     expect(lerHorario('2M13').map((x) => x.codigos)).toEqual([['M1'], ['M3']]);

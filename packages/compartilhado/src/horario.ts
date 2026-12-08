@@ -149,11 +149,7 @@ export interface Proxima {
   emDias: number;
 }
 
-export function situacaoAgora(
-  turmas: Turma[],
-  agora: Date,
-  tabela = HORARIOS_TIMOTEO
-): { agora: Agora | null; proxima: Proxima | null } {
+export function situacaoAgora(turmas: Turma[], agora: Date, tabela = HORARIOS_TIMOTEO): { agora: Agora | null; proxima: Proxima | null } {
   const hoje = diaSigaa(agora);
   const m = agora.getHours() * 60 + agora.getMinutes();
   let atual: Agora | null = null;

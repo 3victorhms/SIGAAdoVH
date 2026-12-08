@@ -3,15 +3,7 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import { rateLimit, ipKeyGenerator } from 'express-rate-limit';
-import type {
-  NotasEFaltas,
-  RespostaErro,
-  RespostaInicio,
-  RespostaNotas,
-  RespostaSessao,
-  RespostaTurma,
-  Secao
-} from 'compartilhado';
+import type { NotasEFaltas, RespostaErro, RespostaInicio, RespostaNotas, RespostaSessao, RespostaTurma, Secao } from 'compartilhado';
 import type { Config } from './config.js';
 import { ErroApi, erros, mensagemDeSecao, traduzirErro } from './erros.js';
 import type { FonteSigaa } from './fonte/tipos.js';
@@ -89,7 +81,10 @@ export function criarApp({ config, fonte, sessoes }: Dependencias) {
       return usuario ? 'u:' + createHash('sha256').update(usuario).digest('hex') : 'ip:' + ipKeyGenerator(req.ip ?? '');
     },
     handler: (_req, res) =>
-      enviarErro(res, 429, { codigo: 'muitas_tentativas', mensagem: 'Muitas tentativas com este usuário. Espere alguns minutos para não bloquear sua conta no SIGAA.' })
+      enviarErro(res, 429, {
+        codigo: 'muitas_tentativas',
+        mensagem: 'Muitas tentativas com este usuário. Espere alguns minutos para não bloquear sua conta no SIGAA.'
+      })
   });
 
   api.post('/sessao', limitePorIp, limitePorUsuario, async (req, res) => {

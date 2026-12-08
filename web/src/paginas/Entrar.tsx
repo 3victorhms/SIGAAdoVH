@@ -52,11 +52,28 @@ export function Entrar() {
         <form onSubmit={enviar} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           <div className="campo">
             <label htmlFor="usuario">Usuário</label>
-            <input id="usuario" name="username" autoComplete="username" autoCapitalize="none" spellCheck={false} required value={usuario} onChange={(e) => setUsuario(e.target.value)} />
+            <input
+              id="usuario"
+              name="username"
+              autoComplete="username"
+              autoCapitalize="none"
+              spellCheck={false}
+              required
+              value={usuario}
+              onChange={(e) => setUsuario(e.target.value)}
+            />
           </div>
           <div className="campo">
             <label htmlFor="senha">Senha</label>
-            <input id="senha" name="password" type="password" autoComplete="current-password" required value={senha} onChange={(e) => setSenha(e.target.value)} />
+            <input
+              id="senha"
+              name="password"
+              type="password"
+              autoComplete="current-password"
+              required
+              value={senha}
+              onChange={(e) => setSenha(e.target.value)}
+            />
           </div>
           {erro && (
             <p className="aviso erro" role="alert">
@@ -72,7 +89,11 @@ export function Entrar() {
           Use o mesmo usuário e senha do SIGAA. A senha vai direto para o SIGAA e não fica guardada aqui.
         </p>
         <p className="pequeno apagado" style={{ marginTop: 8 }}>
-          Esqueceu a senha? Use a opção na <a href="https://sig.cefetmg.br/sigaa/verTelaLogin.do" target="_blank" rel="noreferrer">tela de login do SIGAA</a>.
+          Esqueceu a senha? Use a opção na{' '}
+          <a href="https://sig.cefetmg.br/sigaa/verTelaLogin.do" target="_blank" rel="noreferrer">
+            tela de login do SIGAA
+          </a>
+          .
         </p>
       </div>
     </main>

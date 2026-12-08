@@ -51,12 +51,7 @@ export function tirarFoto(notas: RespostaNotas | undefined, atividades: Atividad
   return foto;
 }
 
-export function calcularNovidades(
-  foto: Foto | null,
-  notas: RespostaNotas | undefined,
-  atividades: Atividade[] | undefined,
-  turmas: Turma[]
-): Novidade[] {
+export function calcularNovidades(foto: Foto | null, notas: RespostaNotas | undefined, atividades: Atividade[] | undefined, turmas: Turma[]): Novidade[] {
   if (!foto) return [];
   const nomeTurma = new Map(turmas.map((t) => [t.id, t.nome]));
   const lista: Novidade[] = [];

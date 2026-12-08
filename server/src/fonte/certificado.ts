@@ -27,10 +27,7 @@ export interface ResultadoCadeia {
   intermediario?: string;
 }
 
-export async function completarCadeia(
-  endereco: string,
-  raizesPem: readonly string[] = tls.rootCertificates
-): Promise<ResultadoCadeia> {
+export async function completarCadeia(endereco: string, raizesPem: readonly string[] = tls.rootCertificates): Promise<ResultadoCadeia> {
   const url = new URL(endereco);
   const host = url.hostname;
   const porta = Number(url.port) || 443;
@@ -67,9 +64,7 @@ export async function completarCadeia(
   if (new Date(intermediario.validFrom) > agora || new Date(intermediario.validTo) < agora) {
     throw new Error('o intermediário baixado está fora da validade');
   }
-  const raiz = raizesPem
-    .map((pem) => new X509Certificate(pem))
-    .find((r) => intermediario.checkIssued(r) && intermediario.verify(r.publicKey));
+  const raiz = raizesPem.map((pem) => new X509Certificate(pem)).find((r) => intermediario.checkIssued(r) && intermediario.verify(r.publicKey));
   if (!raiz) {
     throw new Error('o intermediário baixado não foi assinado por nenhuma autoridade confiável');
   }

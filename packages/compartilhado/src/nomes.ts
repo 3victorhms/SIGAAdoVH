@@ -1,10 +1,39 @@
-const MINUSCULAS = new Set(['a', 'à', 'ao', 'aos', 'as', 'com', 'da', 'das', 'de', 'do', 'dos', 'e', 'em', 'na', 'nas', 'no', 'nos', 'o', 'os', 'ou', 'para', 'por', 'série']);
+const MINUSCULAS = new Set([
+  'a',
+  'à',
+  'ao',
+  'aos',
+  'as',
+  'com',
+  'da',
+  'das',
+  'de',
+  'do',
+  'dos',
+  'e',
+  'em',
+  'na',
+  'nas',
+  'no',
+  'nos',
+  'o',
+  'os',
+  'ou',
+  'para',
+  'por',
+  'série'
+]);
 const ROMANOS = /^(i|ii|iii|iv|v|vi|vii|viii|ix|x)$/i;
 const SIGLAS = new Set(['TI', 'TCC', 'PP', 'IHS', 'SIHS', 'DBF']);
 
 /** "DESENVOLVIMENTO BASEADO EM FRAMEWORKS" → "Desenvolvimento Baseado em Frameworks". */
 export function formatarNome(texto: string): string {
-  const palavras = texto.trim().replace(/\s+-\s+/g, ' — ').replace(/\s+/g, ' ').toLocaleLowerCase('pt-BR').split(' ');
+  const palavras = texto
+    .trim()
+    .replace(/\s+-\s+/g, ' — ')
+    .replace(/\s+/g, ' ')
+    .toLocaleLowerCase('pt-BR')
+    .split(' ');
   return palavras
     .map((p, i) => {
       if (!p) return p;

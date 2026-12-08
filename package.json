@@ -15,13 +15,15 @@
     "build": "npm run build:pacotes && npm run build -w server && npm run build -w web",
     "start": "npm run start -w server",
     "test": "npm run test:cefet -w sigaa-api-cefet && npm run test -w compartilhado && npm run test -w server && npm run test -w web",
-    "typecheck": "npm run typecheck -w server && npm run typecheck -w web"
+    "typecheck": "npm run typecheck -w server && npm run typecheck -w web",
+    "formatar": "prettier --write \"server/src/**/*.ts\" \"web/src/**/*.{ts,tsx,css}\" \"packages/compartilhado/src/**/*.ts\""
   },
   "engines": {
     "node": ">=20"
   },
   "devDependencies": {
     "concurrently": "^10.1.0",
+    "prettier": "^3.10.2",
     "typescript": "~5.9.3",
     "vitest": "^5.1.2"
   }

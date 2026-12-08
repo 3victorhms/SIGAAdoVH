@@ -30,7 +30,9 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
     quandoPerderSessao((motivo) => {
       limparDados();
       setAluno(null);
-      setAviso(motivo === 'sessao_expirada' ? 'Sua sessão no SIGAA expirou. Entre de novo para continuar.' : 'Sua sessão terminou. Entre de novo para continuar.');
+      setAviso(
+        motivo === 'sessao_expirada' ? 'Sua sessão no SIGAA expirou. Entre de novo para continuar.' : 'Sua sessão terminou. Entre de novo para continuar.'
+      );
     });
   }, []);
 
