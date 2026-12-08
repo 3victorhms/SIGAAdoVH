@@ -15,7 +15,8 @@ lê as páginas (técnica chamada web scraping ou raspagem) e entrega só o que 
 - **Horário**: grade da semana (laptop, com botão de imprimir) ou dias empilhados (celular).
 - **Boletim** do ano atual: Aprovado / Ainda não passou, quanto falta dos pontos que ainda restam
   (contando o que já foi lançado no 4º bimestre), disciplinas mais difíceis primeiro e simulação das notas
-  que ainda não saíram (bimestres 20/30/20/30, média 60).
+  que ainda não saíram (bimestres 20/30/20/30, média 60). Anos anteriores com o resultado final do SIGAA,
+  inclusive para quem já se formou.
 - **Turma** com abas: Visão geral, Aulas e materiais (com busca), Desempenho (notas de cada avaliação,
   R1/R2 e mapa de frequência), Atividades (pendentes, enviadas, encerradas), Turma e Sobre a disciplina
   (plano de curso). Abas sem conteúdo não aparecem.

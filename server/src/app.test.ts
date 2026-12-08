@@ -50,6 +50,21 @@ describe('sessão', () => {
     expect(r.body.turmas).toEqual([]);
   });
 
+  it('boletim de um ano anterior, com a lista de anos e a situação final', async () => {
+    const { app } = montar();
+    const c = await entrar(app);
+    const atual = await request(app).get('/api/notas').set('Cookie', c);
+    expect(atual.body.anos).toEqual(['2026', '2025', '2024']);
+    expect(atual.body.periodo).toBe('2026');
+    const antigo = await request(app).get('/api/notas?ano=2025').set('Cookie', c);
+    expect(antigo.status).toBe(200);
+    expect(antigo.body.periodo).toBe('2025');
+    expect(antigo.body.turmasDoAno.every((t: { periodo: string }) => t.periodo === '2025')).toBe(true);
+    expect(antigo.body.turmas[0].situacao).toBe('APR');
+    expect((await request(app).get('/api/notas?ano=abc').set('Cookie', c)).status).toBe(400);
+    expect((await request(app).get('/api/notas?ano=1999').set('Cookie', c)).status).toBe(404);
+  });
+
   it('senha errada dá 401 com mensagem em português', async () => {
     const { app } = montar();
     const r = await request(app).post('/api/sessao').set(CABECALHO).send({ usuario: 'aluno', senha: 'errada' });

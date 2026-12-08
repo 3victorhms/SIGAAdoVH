@@ -170,6 +170,8 @@ export interface CourseStudent {
   getGrades(): Promise<GradeGroup[]>;
   /** Formato da tabela de notas da última leitura (sem valores), para diagnóstico. */
   gradesTableShape: string[];
+  /** Texto da coluna "Sit." na última leitura das notas (ex.: "APR"), se houver. */
+  gradesSituation: string | undefined;
   /** Formato da tabela de docentes da última leitura (texto mascarado), para diagnóstico. */
   membersShape: string[];
   /** Formato da página do plano de curso da última leitura (só títulos), para diagnóstico. */
@@ -1129,6 +1131,9 @@ export class SigaaCourseStudent implements CourseStudent {
   /** Formato da tabela de notas da última leitura (sem valores), para diagnóstico. */
   gradesTableShape: string[] = [];
 
+  /** Texto da coluna "Sit." na última leitura das notas (ex.: "APR"), se houver. */
+  gradesSituation: string | undefined;
+
   async getGrades(retry = true): Promise<GradeGroup[]> {
     try {
       const page = await this.getCourseSubMenu('Ver Notas', retry);
@@ -1194,6 +1199,16 @@ export class SigaaCourseStudent implements CourseStudent {
             .filter((v, k, a) => a.indexOf(v) === k)
             .join(', ')
       ];
+
+      // Coluna "Sit." (situação final no SIGAA, ex.: APR, REP, REPF). Vazia ou "--" durante o ano.
+      this.gradesSituation = undefined;
+      theadElements[0].toArray().forEach((th) => {
+        if (this.parser.removeTagsHtml(page.$(th).html()) !== 'Sit.') return;
+        const text = this.parser
+          .removeTagsHtml(valueCells.eq(getPositionByCellColSpan(theadElements[0], th)).html())
+          .trim();
+        if (text && !/^-+$/.test(text)) this.gradesSituation = text;
+      });
 
       let unitIndex = -1;
       for (let i = 0; i < theadElements[0].length; i++) {

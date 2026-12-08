@@ -1,5 +1,5 @@
 import { Fragment, useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import {
   entradaDoBimestre,
   formatarNota,
@@ -8,7 +8,6 @@ import {
   simular,
   type EntradaBimestre,
   type GrupoNotas,
-  type RespostaInicio,
   type RespostaNotas,
   type Simulacao as ResultadoSimulacao,
   type Turma
@@ -27,14 +26,19 @@ interface Linha {
   s: ResultadoSimulacao;
   faltas: number | null;
   erro: string | null;
+  /** Situação final escrita pelo SIGAA (anos anteriores). */
+  final: string | null;
 }
 
 export function Boletim() {
-  const inicio = useDados<RespostaInicio>('/inicio');
-  const notas = useDados<RespostaNotas>('/notas');
+  const [busca] = useSearchParams();
+  const anoPedido = busca.get('ano');
+  const notas = useDados<RespostaNotas>(anoPedido ? `/notas?ano=${encodeURIComponent(anoPedido)}` : '/notas');
   const [aberta, setAberta] = useState<string | null>(null);
 
-  const turmas = inicio.dados?.turmas ?? [];
+  const turmas = notas.dados?.turmasDoAno ?? [];
+  // Ano já encerrado: mostra o resultado final, sem simulação.
+  const anterior = !!notas.dados && notas.dados.periodo !== notas.dados.periodoAtual;
   const porId = new Map((notas.dados?.turmas ?? []).map((t) => [t.turmaId, t]));
   const linhas: Linha[] = turmas.map((turma) => {
     const item = porId.get(turma.id);
@@ -48,29 +52,35 @@ export function Boletim() {
       recuperacoes: separadas?.recuperacoes ?? [],
       s: simular(entradas),
       faltas: item?.faltas.ok ? item.faltas.dados : null,
-      erro: item && !item.notas.ok ? item.notas.erro : null
+      erro: item && !item.notas.ok ? item.notas.erro : null,
+      final: item?.situacao ?? null
     };
   });
 
   // Quem ainda não passou vem primeiro, do mais difícil (maior parte do que resta) ao mais fácil.
-  const ordenar = (l: Linha[]) => [
-    ...l.filter((x) => x.s.situacao !== 'aprovado').sort((a, b) => dificuldade(b.s) - dificuldade(a.s)),
-    ...l.filter((x) => x.s.situacao === 'aprovado').sort((a, b) => a.turma.nome.localeCompare(b.turma.nome, 'pt-BR'))
-  ];
+  const porNome = (a: Linha, b: Linha) => a.turma.nome.localeCompare(b.turma.nome, 'pt-BR');
+  const ordenar = (l: Linha[]) =>
+    anterior
+      ? [...l].sort(porNome)
+      : [
+          ...l.filter((x) => x.s.situacao !== 'aprovado').sort((a, b) => dificuldade(b.s) - dificuldade(a.s)),
+          ...l.filter((x) => x.s.situacao === 'aprovado').sort(porNome)
+        ];
   const grupos: [string, Linha[], string][] = [
     ['Formação geral', ordenar(linhas.filter((l) => l.turma.area === 'geral')), 'var(--laranja-texto)'],
     ['Formação técnica', ordenar(linhas.filter((l) => l.turma.area === 'tecnica')), 'var(--azul-claro)']
   ];
 
-  const aprovadas = linhas.filter((l) => l.s.situacao === 'aprovado').length;
+  const aprovadas = linhas.filter((l) => (anterior ? resultadoFinal(l).aprovado : l.s.situacao === 'aprovado')).length;
   const maisDificil = [...linhas].filter((l) => !l.erro && l.s.situacao !== 'aprovado').sort((a, b) => dificuldade(b.s) - dificuldade(a.s))[0];
   const faltas = resumirFaltas(
     linhas.map((l) => l.faltas ?? 0),
     linhas.map((l) => l.turma.cargaHoraria),
     notas.dados?.cargaHorariaEm ?? null
   );
-  const erro = inicio.erro ?? notas.erro;
-  const ano = notas.dados?.periodo ?? turmas[0]?.periodo ?? '';
+  const erro = notas.erro;
+  const ano = notas.dados?.periodo ?? anoPedido ?? '';
+  const anos = notas.dados?.anos ?? [];
 
   return (
     <main className="pagina">
@@ -83,12 +93,11 @@ export function Boletim() {
       <div className="pagina-cabecalho">
         <div>
           <h1 className="titulo">Boletim escolar {ano}</h1>
-          <p className="subtitulo">Ano em andamento · toque numa disciplina para simular as notas que faltam</p>
+          <p className="subtitulo">
+            {anterior ? 'Ano encerrado · resultado final do SIGAA' : 'Ano em andamento · toque numa disciplina para simular as notas que faltam'}
+          </p>
         </div>
         <div className="nao-imprimir" style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-          <a className="botao secundario" href={SIGAA_ORIGINAL} target="_blank" rel="noreferrer">
-            Anos anteriores
-          </a>
           <button type="button" className="botao secundario" onClick={() => window.print()}>
             <Icone nome="imprimir" tamanho={18} />
             Imprimir
@@ -99,8 +108,25 @@ export function Boletim() {
         </div>
       </div>
 
+      {anos.length > 1 && (
+        <div className="dias nao-imprimir" role="group" aria-label="Ano do boletim" style={{ marginBottom: 16 }}>
+          {anos.map((a) => (
+            <Link
+              key={a}
+              to={a === notas.dados?.periodoAtual ? '/boletim' : `/boletim?ano=${encodeURIComponent(a)}`}
+              className="chip"
+              aria-pressed={a === ano}
+              aria-current={a === ano ? 'page' : undefined}
+            >
+              {a}
+              {a === notas.dados?.periodoAtual ? ' · atual' : ''}
+            </Link>
+          ))}
+        </div>
+      )}
+
       {erro && !notas.dados && <ErroCarregar erro={erro} tentarDeNovo={notas.recarregar} />}
-      {!notas.dados || !inicio.dados ? (
+      {!notas.dados ? (
         <div className="cartao">
           <p className="apagado pequeno" style={{ marginBottom: 12 }}>
             Buscando as notas de cada disciplina no SIGAA. Pode levar alguns segundos.
@@ -110,7 +136,7 @@ export function Boletim() {
       ) : linhas.length === 0 ? (
         <div className="cartao">
           <p className="apagado">
-            Nenhuma disciplina no ano atual. Boletins de anos anteriores ficam no{' '}
+            Nenhuma disciplina neste ano. Boletins mais antigos ficam no{' '}
             <a href={SIGAA_ORIGINAL} target="_blank" rel="noreferrer">
               SIGAA original
             </a>
@@ -127,7 +153,7 @@ export function Boletim() {
               </div>
             </div>
             <div className="cartao">
-              <div className="apagado pequeno">Frequência até agora</div>
+              <div className="apagado pequeno">{anterior ? 'Frequência no ano' : 'Frequência até agora'}</div>
               <div className="numero-grande">
                 {faltas.percentual !== null ? `${((1 - faltas.percentual) * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%` : '—'}
               </div>
@@ -141,23 +167,25 @@ export function Boletim() {
                 )}
               </div>
             </div>
-            <div className="cartao">
-              <div className="apagado pequeno">Mais difícil de passar</div>
-              {maisDificil ? (
-                <>
-                  <div className="numero-grande" style={{ color: 'var(--laranja-texto)', fontSize: 20 }}>
-                    {maisDificil.turma.nome}
+            {!anterior && (
+              <div className="cartao">
+                <div className="apagado pequeno">Mais difícil de passar</div>
+                {maisDificil ? (
+                  <>
+                    <div className="numero-grande" style={{ color: 'var(--laranja-texto)', fontSize: 20 }}>
+                      {maisDificil.turma.nome}
+                    </div>
+                    <div className="pequeno" style={{ color: 'var(--texto-suave)' }}>
+                      {textoFalta(maisDificil.s)}
+                    </div>
+                  </>
+                ) : (
+                  <div className="numero-grande" style={{ color: 'var(--verde)' }}>
+                    Nenhuma
                   </div>
-                  <div className="pequeno" style={{ color: 'var(--texto-suave)' }}>
-                    {textoFalta(maisDificil.s)}
-                  </div>
-                </>
-              ) : (
-                <div className="numero-grande" style={{ color: 'var(--verde)' }}>
-                  Nenhuma
-                </div>
-              )}
-            </div>
+                )}
+              </div>
+            )}
           </div>
 
           <section className="cartao compacto">
@@ -207,6 +235,7 @@ export function Boletim() {
                           <LinhaTurma
                             key={l.turma.id}
                             l={l}
+                            anterior={anterior}
                             aberta={aberta === l.turma.id}
                             alternar={() => setAberta(aberta === l.turma.id ? null : l.turma.id)}
                           />
@@ -256,6 +285,22 @@ function Situacao({ s }: { s: ResultadoSimulacao }) {
   );
 }
 
+/** Resultado de um ano encerrado: o que o SIGAA escreveu na coluna "Sit."; sem isso, pela soma. */
+function resultadoFinal(l: Linha): { aprovado: boolean; texto: string; grave: boolean } {
+  const sit = (l.final ?? '').toUpperCase();
+  const soma = l.s.garantidos;
+  if (/^APR/.test(sit)) return { aprovado: true, texto: soma < 60 ? 'Aprovado na recuperação' : 'Aprovado', grave: false };
+  if (/^REPF|FALTA/.test(sit)) return { aprovado: false, texto: 'Reprovado por falta', grave: true };
+  if (/^REP/.test(sit)) return { aprovado: false, texto: 'Reprovado', grave: true };
+  if (sit) return { aprovado: false, texto: l.final!, grave: false };
+  return soma >= 60 ? { aprovado: true, texto: 'Aprovado', grave: false } : { aprovado: false, texto: 'Abaixo da média', grave: true };
+}
+
+function SituacaoFinal({ l }: { l: Linha }) {
+  const r = resultadoFinal(l);
+  return <span className={`etiqueta ${r.aprovado ? 'verde' : r.grave ? 'vermelho' : 'laranja'}`}>{r.texto}</span>;
+}
+
 function Quarto({ e }: { e: EntradaBimestre }) {
   if (e === null || e === undefined) return <span className="apagado">—</span>;
   if (typeof e === 'number') return <>{formatarNota(e)}</>;
@@ -269,7 +314,7 @@ function Quarto({ e }: { e: EntradaBimestre }) {
   );
 }
 
-function LinhaTurma({ l, aberta, alternar }: { l: Linha; aberta: boolean; alternar: () => void }) {
+function LinhaTurma({ l, anterior, aberta, alternar }: { l: Linha; anterior: boolean; aberta: boolean; alternar: () => void }) {
   const r = (nome: string) => l.recuperacoes.find((x) => x.nome.replace(/\s/g, '').toUpperCase() === nome)?.valor ?? null;
   return (
     <>
@@ -300,21 +345,51 @@ function LinhaTurma({ l, aberta, alternar }: { l: Linha; aberta: boolean; altern
         <td className="so-largo">{formatarNota(r('R2'))}</td>
         <td className="so-largo">{l.faltas ?? '—'}</td>
         <td style={{ fontWeight: 700 }}>{l.erro ? '—' : formatarNota(l.s.garantidos)}</td>
-        <td style={{ textAlign: 'left' }}>{l.erro ? <span className="apagado pequeno">Sem notas</span> : <Situacao s={l.s} />}</td>
+        <td style={{ textAlign: 'left' }}>
+          {l.erro ? <span className="apagado pequeno">Sem notas</span> : anterior ? <SituacaoFinal l={l} /> : <Situacao s={l.s} />}
+        </td>
       </tr>
       {aberta && (
         <tr>
           <td colSpan={10} style={{ textAlign: 'left', padding: 14, background: 'var(--fundo)' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 12, flexWrap: 'wrap' }}>
               <span className="apagado pequeno so-celular">Faltas: {l.faltas ?? '—'}</span>
-              <Link to={`/turmas/${l.turma.id}?aba=desempenho`} style={{ marginLeft: 'auto' }}>
-                Abrir turma
-              </Link>
+              {!anterior && (
+                <Link to={`/turmas/${l.turma.id}?aba=desempenho`} style={{ marginLeft: 'auto' }}>
+                  Abrir turma
+                </Link>
+              )}
             </div>
-            {l.erro ? <p className="aviso">{l.erro}</p> : l.grupos && <Simulacao grupos={l.grupos} detalhes />}
+            {l.erro ? <p className="aviso">{l.erro}</p> : l.grupos && (anterior ? <Avaliacoes grupos={l.grupos} /> : <Simulacao grupos={l.grupos} detalhes />)}
           </td>
         </tr>
       )}
     </>
+  );
+}
+
+/** Ano encerrado: lista as avaliações de cada bimestre, sem simulação. */
+function Avaliacoes({ grupos }: { grupos: GrupoNotas[] }) {
+  const comAvaliacoes = grupos.filter((g) => g.notas.length > 0);
+  if (comAvaliacoes.length === 0) return <p className="apagado pequeno">O SIGAA não detalha as avaliações deste ano.</p>;
+  return (
+    <div style={{ display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))' }}>
+      {comAvaliacoes.map((g) => (
+        <div key={g.nome}>
+          <div style={{ fontWeight: 600, marginBottom: 4 }}>
+            {g.nome} · {formatarNota(g.valor)}
+          </div>
+          {g.notas.map((n, i) => (
+            <div key={i} className="pequeno" style={{ display: 'flex', justifyContent: 'space-between', gap: 8, color: 'var(--texto-suave)' }}>
+              <span>{n.nome}</span>
+              <span>
+                {formatarNota(n.valor)}
+                {n.maximo !== null ? ` / ${formatarNota(n.maximo)}` : ''}
+              </span>
+            </div>
+          ))}
+        </div>
+      ))}
+    </div>
   );
 }

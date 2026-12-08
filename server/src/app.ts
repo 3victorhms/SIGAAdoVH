@@ -180,18 +180,40 @@ export function criarApp({ config, fonte, sessoes }: Dependencias) {
     res.json(await req.sessao!.emCache('estrutura', VALIDADE.turmas, (c) => c.estrutura()));
   });
 
+  /** ?ano=2025 para o boletim de um ano anterior; sem ano, o ano atual. */
   api.get('/notas', exigirSessao, async (req, res) => {
     const sessao = req.sessao!;
-    const turmas = await sessao.emCache('turmas', VALIDADE.turmas, (c) => c.turmas());
+    const pedido = typeof req.query.ano === 'string' ? req.query.ano.trim() : '';
+    if (pedido && !/^\d{4}(\.\d)?$/.test(pedido)) throw erros.invalido('Ano inválido.');
+
+    const atuais = await sessao.emCache('turmas', VALIDADE.turmas, (c) => c.turmas());
+    // A lista de todos os anos é só um extra: se falhar, o boletim do ano atual continua funcionando.
+    const todas = await sessao
+      .emCache('turmas-todas', VALIDADE.turmas, (c) => c.turmasDeTodosOsAnos())
+      .catch((erro: unknown) => {
+        if (!pedido) return atuais;
+        throw erro;
+      });
+    const periodoAtual = atuais[0]?.periodo ?? '';
+    const anos = [...new Set([periodoAtual, ...todas.map((t) => t.periodo)].filter(Boolean))].sort((a, b) => b.localeCompare(a));
+    const periodo = pedido || periodoAtual || anos[0] || '';
+    const turmas = periodo === periodoAtual && atuais.length ? atuais : todas.filter((t) => t.periodo === periodo);
+    if (pedido && turmas.length === 0) throw erros.naoEncontrado(`Não há turmas de ${pedido} no SIGAA.`);
+
     const lista: NotasEFaltas[] = [];
     for (const t of turmas) {
+      // Notas e situação final saem da mesma página do SIGAA: ficam juntas no cache.
+      const lidas = await secao(() =>
+        sessao.emCache(`notas:${t.id}`, VALIDADE.notas, async (c) => ({ grupos: await c.notas(t.id), situacao: await c.situacaoFinal(t.id) }))
+      );
       lista.push({
         turmaId: t.id,
-        notas: await secao(() => sessao.emCache(`notas:${t.id}`, VALIDADE.notas, (c) => c.notas(t.id))),
+        notas: lidas.ok ? { ok: true, dados: lidas.dados.grupos } : lidas,
+        situacao: lidas.ok ? lidas.dados.situacao : null,
         faltas: await secao(() => sessao.emCache(`faltas:${t.id}`, VALIDADE.notas, (c) => c.faltas(t.id)))
       });
     }
-    const corpo: RespostaNotas = { periodo: turmas[0]?.periodo ?? '', turmas: lista, cargaHorariaEm: config.cargaHorariaEm };
+    const corpo: RespostaNotas = { periodo, periodoAtual, anos, turmasDoAno: turmas, turmas: lista, cargaHorariaEm: config.cargaHorariaEm };
     res.json(corpo);
   });
 

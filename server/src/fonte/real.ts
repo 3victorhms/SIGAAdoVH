@@ -74,6 +74,7 @@ class ContaReal implements ContaSigaa {
 
   private async curso(turmaId: string): Promise<CourseStudent> {
     if (!this.cursos.has(turmaId)) await this.turmas();
+    if (!this.cursos.has(turmaId)) await this.turmasDeTodosOsAnos().catch(() => undefined);
     const curso = this.cursos.get(turmaId);
     if (!curso) throw erros.naoEncontrado('Turma não encontrada.');
     return curso;
@@ -92,7 +93,8 @@ class ContaReal implements ContaSigaa {
 
   async turmas(): Promise<Turma[]> {
     const cursos = await this.seAtivo([], async () => (await this.vinculo()).getCourses());
-    this.cursos = new Map(cursos.map((c) => [c.id, c]));
+    // Junta (sem apagar) para não perder as turmas de anos anteriores já listadas.
+    for (const c of cursos) this.cursos.set(c.id, c);
     return cursos.map(paraTurma);
   }
 
@@ -100,6 +102,10 @@ class ContaReal implements ContaSigaa {
     const cursos = await (await this.vinculo()).getCourses(true);
     for (const c of cursos) if (!this.cursos.has(c.id)) this.cursos.set(c.id, c);
     return cursos.map(paraTurma);
+  }
+
+  async situacaoFinal(turmaId: string): Promise<string | null> {
+    return (await this.curso(turmaId)).gradesSituation ?? null;
   }
 
   async formatos(turmaId?: string): Promise<Record<string, string[]>> {

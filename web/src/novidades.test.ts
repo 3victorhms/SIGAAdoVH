@@ -5,8 +5,11 @@ import { calcularNovidades, tirarFoto } from './novidades';
 const turmas = [{ id: '1', nome: 'Química' }] as Turma[];
 const notas = (valor: number | null): RespostaNotas => ({
   periodo: '2026',
+  periodoAtual: '2026',
+  anos: ['2026'],
+  turmasDoAno: turmas,
   cargaHorariaEm: null,
-  turmas: [{ turmaId: '1', faltas: { ok: true, dados: 0 }, notas: { ok: true, dados: [{ nome: '4º Bimestre', valor, notas: [] }] } }]
+  turmas: [{ turmaId: '1', situacao: null, faltas: { ok: true, dados: 0 }, notas: { ok: true, dados: [{ nome: '4º Bimestre', valor, notas: [] }] } }]
 });
 const atividade: Atividade = { tipo: 'tarefa', titulo: 'Lista 3', turmaNome: 'Química', turmaId: '1', data: '2026-12-10T00:00:00Z', concluida: false };
 

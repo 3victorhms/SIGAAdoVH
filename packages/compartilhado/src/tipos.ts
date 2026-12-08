@@ -199,10 +199,19 @@ export interface NotasEFaltas {
   turmaId: string;
   notas: Secao<GrupoNotas[]>;
   faltas: Secao<number>;
+  /** Situação final escrita pelo SIGAA (coluna "Sit.", ex.: "APR", "REP"); null durante o ano. */
+  situacao: string | null;
 }
 
 export interface RespostaNotas {
+  /** Ano deste boletim. */
   periodo: string;
+  /** Ano letivo atual (o boletim que dá para simular). */
+  periodoAtual: string;
+  /** Anos com turmas no SIGAA, do mais recente ao mais antigo. */
+  anos: string[];
+  /** Turmas do ano deste boletim. */
+  turmasDoAno: Turma[];
   turmas: NotasEFaltas[];
   /**
    * Como ler a carga horária para calcular o total de aulas do ano:

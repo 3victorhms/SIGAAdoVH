@@ -37,7 +37,8 @@ export function Inicio() {
           <strong>Seu vínculo de aluno não está mais ativo</strong>
           <p style={{ marginTop: 6, color: 'var(--texto-suave)' }}>
             O SIGAA mostra {dados.aluno.curso ? <>o curso {dados.aluno.curso}</> : 'o seu curso'} como encerrado (por exemplo, concluído). Por isso não há
-            turmas, horário nem boletim do ano atual aqui. Histórico, declarações e boletins de anos anteriores continuam no{' '}
+            turmas nem horário do ano atual. Os boletins dos anos em que você estudou estão em <Link to="/boletim">Boletim</Link>. Histórico e declarações
+            continuam no{' '}
             <a href={SIGAA_ORIGINAL} target="_blank" rel="noreferrer">
               SIGAA original
             </a>

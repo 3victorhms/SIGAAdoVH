@@ -69,6 +69,41 @@ function turmas(): Turma[] {
   }));
 }
 
+/** Anos anteriores: as mesmas disciplinas na 2ª (2025) e na 1ª série (2024), ids 2xx e 1xx. */
+const ANTERIORES: [ano: string, prefixo: string, serie: string][] = [
+  ['2025', '2', '2ª'],
+  ['2024', '1', '1ª']
+];
+
+function turmasDeTodosOsAnos(): Turma[] {
+  const antigas = ANTERIORES.flatMap(([ano, prefixo, serie]) =>
+    turmas()
+      .filter((t) => t.id !== '304' && t.id !== '313')
+      .map((t) => ({
+        ...t,
+        id: prefixo + t.id.slice(1),
+        nome: t.nome.replace('3ª série', `${serie} série`),
+        periodo: ano,
+        faixas: []
+      }))
+  );
+  return [...turmas(), ...antigas];
+}
+
+/** Notas fechadas de um ano anterior; em 2025, Química precisou da R2. */
+function notasAntigas(id: string): GrupoNotas[] {
+  const base = Number(id.slice(1)) % 7;
+  const valores = [14 + (base % 5), 20 + base, 13 + (base % 6), 21 + (base % 8)];
+  const recuperou = id === '209';
+  if (recuperou) valores.splice(0, 4, 10, 15, 11, 16);
+  return [
+    ...valores.map((v, i) => ({ nome: `${i + 1}o. Bimestre`, valor: v, notas: [] })),
+    { nome: 'R1', valor: null, notas: [] },
+    { nome: 'R2', valor: recuperou ? 36 : null, notas: [] },
+    { nome: 'Resultado', valor: null, notas: [] }
+  ];
+}
+
 function notas(id: string): GrupoNotas[] {
   const sub = (nome: string, valor: number | null, maximo: number | null = null) => ({
     nome,
@@ -285,7 +320,15 @@ class ContaFicticia implements ContaSigaa {
   }
 
   private existe(turmaId: string): void {
-    if (!TURMAS.some((t) => t[0] === turmaId)) throw erros.naoEncontrado('Turma não encontrada.');
+    if (!turmasDeTodosOsAnos().some((t) => t.id === turmaId)) throw erros.naoEncontrado('Turma não encontrada.');
+  }
+
+  turmasDeTodosOsAnos() {
+    return this.ok(this.ativo ? turmasDeTodosOsAnos() : turmasDeTodosOsAnos().filter((t) => t.periodo !== '2026'));
+  }
+
+  async situacaoFinal(turmaId: string) {
+    return turmaId.startsWith('3') ? null : 'APR';
   }
 
   aluno(): Promise<Aluno> {
@@ -398,12 +441,12 @@ class ContaFicticia implements ContaSigaa {
 
   async notas(turmaId: string) {
     this.existe(turmaId);
-    return this.ok(notas(turmaId));
+    return this.ok(turmaId.startsWith('3') ? notas(turmaId) : notasAntigas(turmaId));
   }
 
   async faltas(turmaId: string) {
     this.existe(turmaId);
-    return this.ok(FALTAS[turmaId] ?? 0);
+    return this.ok(FALTAS['3' + turmaId.slice(1)] ?? 0);
   }
 
   async sair() {
