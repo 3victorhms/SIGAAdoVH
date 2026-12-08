@@ -1,0 +1,30 @@
+export interface Config {
+  porta: number;
+  /** Endereço do SIGAA (sem barra no fim). */
+  urlSigaa: string;
+  /** Usa dados de exemplo em vez do SIGAA (para desenvolver a interface sem login real). */
+  ficticio: boolean;
+  producao: boolean;
+  /** Minutos sem uso até a sessão ser encerrada. */
+  minutosInatividade: number;
+  /** Quantos proxies existem na frente do servidor (para o limite de tentativas usar o IP certo). */
+  proxiesConfiaveis: number;
+  /** Como ler a carga horária das disciplinas (ver RespostaNotas.cargaHorariaEm). */
+  cargaHorariaEm: 'aulas' | 'horas' | null;
+  /** Pasta com a interface já compilada (web/dist), servida em produção. */
+  pastaWeb: string | null;
+}
+
+export function lerConfig(env: NodeJS.ProcessEnv = process.env): Config {
+  const carga = env.CARGA_HORARIA_EM;
+  return {
+    porta: Number(env.PORT ?? 3001),
+    urlSigaa: (env.SIGAA_URL ?? 'https://sig.cefetmg.br').replace(/\/+$/, ''),
+    ficticio: env.SIGAA_FICTICIO === '1',
+    producao: env.NODE_ENV === 'production',
+    minutosInatividade: Number(env.SESSAO_MINUTOS ?? 30),
+    proxiesConfiaveis: Number(env.PROXIES_CONFIAVEIS ?? 0),
+    cargaHorariaEm: carga === 'aulas' || carga === 'horas' ? carga : null,
+    pastaWeb: env.PASTA_WEB ?? null
+  };
+}

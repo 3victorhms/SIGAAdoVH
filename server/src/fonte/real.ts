@@ -1,0 +1,194 @@
+import { Sigaa } from 'sigaa-api-cefet';
+import type { Account, Activity, CourseStudent, GradeGroup, Lesson, StudentBond } from 'sigaa-api-cefet';
+import {
+  formatarNome,
+  lerHorario,
+  primeiroNome,
+  type Aluno,
+  type Anexo,
+  type Area,
+  type Atividade,
+  type GrupoNotas,
+  type Noticia,
+  type Tarefa,
+  type Topico,
+  type Turma
+} from 'compartilhado';
+import { erros, traduzirErro } from '../erros.js';
+import type { ContaSigaa, FonteSigaa } from './tipos.js';
+
+/** Disciplinas da formação técnica do curso de Desenvolvimento de Sistemas (código 7DSIS.*). */
+const CODIGO_TECNICO = /DSIS/i;
+
+export class FonteReal implements FonteSigaa {
+  constructor(private readonly url: string) {}
+
+  async entrar(usuario: string, senha: string): Promise<ContaSigaa> {
+    // Uma instância por pessoa: cada uma tem os próprios cookies.
+    const sigaa = new Sigaa({ url: this.url, institution: 'IFSC' });
+    try {
+      const conta = await sigaa.login(usuario, senha);
+      return new ContaReal(sigaa, conta);
+    } catch (erro) {
+      sigaa.close();
+      throw traduzirErro(erro);
+    }
+  }
+}
+
+class ContaReal implements ContaSigaa {
+  private vinculoAtual: StudentBond | null = null;
+  private cursos = new Map<string, CourseStudent>();
+
+  constructor(
+    private readonly sigaa: Sigaa,
+    private readonly conta: Account
+  ) {}
+
+  private async vinculo(): Promise<StudentBond> {
+    if (this.vinculoAtual) return this.vinculoAtual;
+    const vinculos = await this.conta.getActiveBonds();
+    const aluno = vinculos.find((v): v is StudentBond => v.type === 'student');
+    if (!aluno) throw erros.naoEncontrado('Não há vínculo de aluno ativo nesta conta.');
+    this.vinculoAtual = aluno;
+    return aluno;
+  }
+
+  private async curso(turmaId: string): Promise<CourseStudent> {
+    if (!this.cursos.has(turmaId)) await this.turmas();
+    const curso = this.cursos.get(turmaId);
+    if (!curso) throw erros.naoEncontrado('Turma não encontrada.');
+    return curso;
+  }
+
+  async aluno(): Promise<Aluno> {
+    const [nome, vinculo] = [await this.conta.getName(), await this.vinculo()];
+    return {
+      nome: formatarNome(nome),
+      primeiroNome: primeiroNome(nome),
+      matricula: vinculo.registration,
+      curso: formatarNome(vinculo.program.split(' - ')[0] ?? vinculo.program)
+    };
+  }
+
+  async turmas(): Promise<Turma[]> {
+    const cursos = await (await this.vinculo()).getCourses();
+    this.cursos = new Map(cursos.map((c) => [c.id, c]));
+    return cursos.map(paraTurma);
+  }
+
+  async atividades(): Promise<Atividade[]> {
+    const lista = await (await this.vinculo()).getActivities();
+    if (this.cursos.size === 0) await this.turmas();
+    return lista.map((a) => this.paraAtividade(a));
+  }
+
+  private paraAtividade(a: Activity): Atividade {
+    const porNome = [...this.cursos.values()].find((c) => c.title === a.courseTitle);
+    const base = {
+      turmaNome: formatarNome(a.courseTitle),
+      turmaId: porNome?.id ?? null,
+      data: a.date.toISOString(),
+      concluida: a.done
+    };
+    switch (a.type) {
+      case 'homework':
+        return { ...base, tipo: 'tarefa', titulo: a.homeworkTitle };
+      case 'quiz':
+        return { ...base, tipo: 'questionario', titulo: a.quizTitle };
+      case 'exam':
+        return { ...base, tipo: 'avaliacao', titulo: a.examDescription };
+    }
+  }
+
+  async noticias(turmaId: string): Promise<Noticia[]> {
+    const lista = await (await this.curso(turmaId)).getNews();
+    // A data de cada notícia exige abrir a notícia; aqui só os títulos.
+    return lista.map((n) => ({ id: n._instanceIndentifier, titulo: n.title }));
+  }
+
+  async topicos(turmaId: string): Promise<Topico[]> {
+    const lista = await (await this.curso(turmaId)).getLessons();
+    return lista.map(paraTopico);
+  }
+
+  async tarefas(turmaId: string): Promise<Tarefa[]> {
+    const lista = await (await this.curso(turmaId)).getHomeworks();
+    return lista.map((t) => ({
+      id: t.id,
+      titulo: t.title,
+      inicio: t.startDate.toISOString(),
+      fim: t.endDate.toISOString()
+    }));
+  }
+
+  async notas(turmaId: string): Promise<GrupoNotas[]> {
+    const grupos = await (await this.curso(turmaId)).getGrades();
+    return grupos.map(paraGrupoNotas);
+  }
+
+  async faltas(turmaId: string): Promise<number> {
+    const f = await (await this.curso(turmaId)).getAbsence();
+    return f.totalAbsences;
+  }
+
+  async sair(): Promise<void> {
+    try {
+      await this.conta.logoff();
+    } finally {
+      this.sigaa.close();
+    }
+  }
+}
+
+function paraTurma(c: CourseStudent): Turma {
+  const area: Area = CODIGO_TECNICO.test(c.code) ? 'tecnica' : 'geral';
+  return {
+    id: c.id,
+    codigo: c.code,
+    nome: formatarNome(c.title),
+    numeroTurma: c.classNumber,
+    area,
+    cargaHoraria: c.workload,
+    periodo: c.period,
+    horarioOriginal: c.schedule,
+    faixas: lerHorario(c.schedule)
+  };
+}
+
+const TIPOS_ANEXO: Record<string, Anexo['tipo']> = {
+  file: 'arquivo',
+  homework: 'tarefa',
+  quiz: 'questionario',
+  forum: 'forum',
+  webcontent: 'conteudo',
+  survey: 'enquete',
+  link: 'link',
+  video: 'video'
+};
+
+function paraTopico(l: Lesson): Topico {
+  return {
+    id: l.id,
+    titulo: l.title,
+    texto: l.contentText,
+    inicio: l.startDate.toISOString(),
+    fim: l.endDate.toISOString(),
+    anexos: l.attachments.map((a) => ({
+      tipo: TIPOS_ANEXO[a.type] ?? 'conteudo',
+      titulo: ('title' in a && a.title) || ''
+    }))
+  };
+}
+
+function paraGrupoNotas(g: GradeGroup): GrupoNotas {
+  const notas =
+    g.type === 'only-average'
+      ? []
+      : g.grades.map((n) => ({
+          nome: n.name,
+          valor: n.value ?? null,
+          maximo: 'maxValue' in n ? n.maxValue : null
+        }));
+  return { nome: g.name, valor: g.value ?? null, notas };
+}

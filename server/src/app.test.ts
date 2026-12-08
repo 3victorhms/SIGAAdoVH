@@ -1,0 +1,212 @@
+import { describe, expect, it, vi } from 'vitest';
+import request from 'supertest';
+import type { RespostaInicio, RespostaNotas, RespostaTurma } from 'compartilhado';
+import { criarApp } from './app.js';
+import { lerConfig } from './config.js';
+import { erros } from './erros.js';
+import { FonteFicticia } from './fonte/ficticia.js';
+import type { ContaSigaa, FonteSigaa } from './fonte/tipos.js';
+import { Sessoes } from './sessoes.js';
+
+const config = { ...lerConfig({}), ficticio: true };
+const CABECALHO = { 'X-Requested-With': 'sigaadovh' };
+
+function montar(fonte: FonteSigaa = new FonteFicticia(0), sessoes = new Sessoes(30)) {
+  return { app: criarApp({ config, fonte, sessoes }), sessoes };
+}
+
+async function entrar(app: ReturnType<typeof montar>['app'], usuario = 'aluno') {
+  const r = await request(app).post('/api/sessao').set(CABECALHO).send({ usuario, senha: 'certa' });
+  expect(r.status).toBe(201);
+  return r.headers['set-cookie']![0]!.split(';')[0]!;
+}
+
+describe('sessão', () => {
+  it('entra, consulta e sai', async () => {
+    const { app, sessoes } = montar();
+    const r = await request(app).post('/api/sessao').set(CABECALHO).send({ usuario: 'aluno', senha: 'certa' });
+    expect(r.status).toBe(201);
+    expect(r.body.aluno.primeiroNome).toBe('Aluno');
+    const cookie = r.headers['set-cookie']![0]!;
+    expect(cookie).toMatch(/HttpOnly/);
+    expect(cookie).toMatch(/SameSite=Strict/);
+    expect(cookie).toMatch(/Path=\/api/);
+    expect(JSON.stringify(r.body)).not.toContain('certa');
+
+    const c = cookie.split(';')[0]!;
+    expect((await request(app).get('/api/sessao').set('Cookie', c)).status).toBe(200);
+    expect(sessoes.total).toBe(1);
+    expect((await request(app).delete('/api/sessao').set(CABECALHO).set('Cookie', c)).status).toBe(204);
+    expect(sessoes.total).toBe(0);
+    expect((await request(app).get('/api/sessao').set('Cookie', c)).status).toBe(401);
+  });
+
+  it('senha errada dá 401 com mensagem em português', async () => {
+    const { app } = montar();
+    const r = await request(app).post('/api/sessao').set(CABECALHO).send({ usuario: 'aluno', senha: 'errada' });
+    expect(r.status).toBe(401);
+    expect(r.body).toEqual({ codigo: 'credenciais', mensagem: 'Usuário ou senha incorretos.' });
+  });
+
+  it('recusa pedido sem o cabeçalho de proteção', async () => {
+    const { app } = montar();
+    const r = await request(app).post('/api/sessao').send({ usuario: 'aluno', senha: 'certa' });
+    expect(r.status).toBe(400);
+  });
+
+  it('valida o corpo', async () => {
+    const { app } = montar();
+    expect((await request(app).post('/api/sessao').set(CABECALHO).send({ usuario: '', senha: 'x' })).status).toBe(400);
+    expect((await request(app).post('/api/sessao').set(CABECALHO).send({ usuario: 'a'.repeat(101), senha: 'x' })).status).toBe(400);
+    expect((await request(app).post('/api/sessao').set(CABECALHO).set('Content-Type', 'application/json').send('{')).status).toBe(400);
+  });
+
+  it('limita tentativas erradas para o mesmo usuário', async () => {
+    const { app } = montar();
+    for (let i = 0; i < 5; i++) {
+      await request(app).post('/api/sessao').set(CABECALHO).send({ usuario: 'alvo', senha: 'errada' });
+    }
+    const r = await request(app).post('/api/sessao').set(CABECALHO).send({ usuario: 'alvo', senha: 'errada' });
+    expect(r.status).toBe(429);
+    expect(r.body.codigo).toBe('muitas_tentativas');
+    // Outro usuário continua podendo entrar
+    expect((await request(app).post('/api/sessao').set(CABECALHO).send({ usuario: 'outro', senha: 'certa' })).status).toBe(201);
+  });
+
+  it('sem cookie dá 401', async () => {
+    const { app } = montar();
+    expect((await request(app).get('/api/inicio')).body.codigo).toBe('nao_autenticado');
+  });
+
+  it('expira por inatividade', async () => {
+    let agora = 0;
+    const sessoes = new Sessoes(30, 500, () => agora);
+    const { app } = montar(new FonteFicticia(0), sessoes);
+    const c = await entrar(app);
+    agora += 31 * 60_000;
+    expect((await request(app).get('/api/inicio').set('Cookie', c)).status).toBe(401);
+  });
+});
+
+describe('dados', () => {
+  it('início traz turmas com horário lido e atividades', async () => {
+    const { app } = montar();
+    const c = await entrar(app);
+    const r = await request(app).get('/api/inicio').set('Cookie', c);
+    const corpo = r.body as RespostaInicio;
+    expect(r.status).toBe(200);
+    expect(r.headers['cache-control']).toBe('no-store');
+    expect(corpo.turmas).toHaveLength(13);
+    const dbf = corpo.turmas.find((t) => t.codigo === '7DSIS.008')!;
+    expect(dbf.nome).toBe('Desenvolvimento Baseado em Frameworks');
+    expect(dbf.numeroTurma).toBe('02');
+    expect(dbf.faixas).toEqual([{ dia: 2, codigos: ['T4', 'T5'], inicio: '15:45', fim: '17:25' }]);
+    expect(corpo.atividades.ok).toBe(true);
+  });
+
+  it('turma traz cada seção separada e 404 para turma desconhecida', async () => {
+    const { app } = montar();
+    const c = await entrar(app);
+    const r = await request(app).get('/api/turmas/304').set('Cookie', c);
+    const corpo = r.body as RespostaTurma;
+    expect(corpo.noticias).toMatchObject({ ok: true });
+    expect(corpo.topicos.ok && corpo.topicos.dados.length).toBe(3);
+    expect((await request(app).get('/api/turmas/999').set('Cookie', c)).status).toBe(404);
+  });
+
+  it('notas e faltas de todas as turmas', async () => {
+    const { app } = montar();
+    const c = await entrar(app);
+    const corpo = (await request(app).get('/api/notas').set('Cookie', c)).body as RespostaNotas;
+    expect(corpo.turmas).toHaveLength(13);
+    expect(corpo.turmas[0]!.notas.ok && corpo.turmas[0]!.notas.dados).toHaveLength(4);
+    expect(corpo.cargaHorariaEm).toBeNull();
+  });
+
+  it('uma seção com erro não derruba a tela', async () => {
+    const base = new FonteFicticia(0);
+    const fonte: FonteSigaa = {
+      async entrar(u, s) {
+        const conta = await base.entrar(u, s);
+        return { ...bind(conta), noticias: async () => { throw new Error('SIGAA: Invalid news page.'); } };
+      }
+    };
+    const { app } = montar(fonte);
+    const c = await entrar(app);
+    const corpo = (await request(app).get('/api/turmas/304').set('Cookie', c)).body as RespostaTurma;
+    expect(corpo.noticias).toEqual({ ok: false, erro: 'Não foi possível carregar esta parte agora.' });
+    expect(corpo.topicos.ok).toBe(true);
+  });
+
+  it('sessão expirada no SIGAA encerra a sessão local', async () => {
+    const base = new FonteFicticia(0);
+    const fonte: FonteSigaa = {
+      async entrar(u, s) {
+        const conta = await base.entrar(u, s);
+        return { ...bind(conta), turmas: async () => { throw new Error('SIGAA: Session expired.'); } };
+      }
+    };
+    const { app, sessoes } = montar(fonte);
+    const c = await entrar(app);
+    const r = await request(app).get('/api/inicio').set('Cookie', c);
+    expect(r.status).toBe(401);
+    expect(r.body.codigo).toBe('sessao_expirada');
+    expect(sessoes.total).toBe(0);
+  });
+
+  it('erro inesperado vira 500 sem detalhes internos', async () => {
+    const base = new FonteFicticia(0);
+    const fonte: FonteSigaa = {
+      async entrar(u, s) {
+        const conta = await base.entrar(u, s);
+        return { ...bind(conta), turmas: async () => { throw new Error('SIGAA: Invalid courses table.'); } };
+      }
+    };
+    const { app } = montar(fonte);
+    const c = await entrar(app);
+    const r = await request(app).get('/api/inicio').set('Cookie', c);
+    expect(r.status).toBe(500);
+    expect(JSON.stringify(r.body)).not.toContain('Invalid courses table');
+  });
+});
+
+describe('Sessao', () => {
+  it('roda uma operação por vez na mesma conta', async () => {
+    const sessoes = new Sessoes(30);
+    let emAndamento = 0;
+    let maximo = 0;
+    const conta = {
+      turmas: async () => {
+        emAndamento++;
+        maximo = Math.max(maximo, emAndamento);
+        await new Promise((r) => setTimeout(r, 5));
+        emAndamento--;
+        return [];
+      }
+    } as unknown as ContaSigaa;
+    const s = sessoes.criar(conta, { nome: 'A', primeiroNome: 'A', matricula: '1', curso: 'C' });
+    await Promise.all([1, 2, 3, 4].map(() => s.executar((c) => c.turmas())));
+    expect(maximo).toBe(1);
+  });
+
+  it('pedidos iguais ao mesmo tempo viram uma consulta só, e erro não fica guardado', async () => {
+    const sessoes = new Sessoes(30);
+    const turmas = vi.fn().mockRejectedValueOnce(new Error('falhou')).mockResolvedValue(['ok']);
+    const s = sessoes.criar({ turmas } as unknown as ContaSigaa, { nome: 'A', primeiroNome: 'A', matricula: '1', curso: 'C' });
+    await expect(s.emCache('t', 1000, (c) => c.turmas())).rejects.toThrow('falhou');
+    const [a, b] = await Promise.all([s.emCache('t', 1000, (c) => c.turmas()), s.emCache('t', 1000, (c) => c.turmas())]);
+    expect(a).toEqual(['ok']);
+    expect(b).toBe(a);
+    expect(turmas).toHaveBeenCalledTimes(2);
+  });
+
+  it('o erro de credenciais vem da fonte como ErroApi', () => {
+    expect(erros.credenciais().status).toBe(401);
+  });
+});
+
+/** Copia os métodos de uma conta para um objeto comum (para trocar só um deles no teste). */
+function bind(conta: ContaSigaa): ContaSigaa {
+  const nomes = ['aluno', 'turmas', 'atividades', 'noticias', 'topicos', 'tarefas', 'notas', 'faltas', 'sair'] as const;
+  return Object.fromEntries(nomes.map((n) => [n, (conta[n] as (...a: unknown[]) => unknown).bind(conta)])) as unknown as ContaSigaa;
+}

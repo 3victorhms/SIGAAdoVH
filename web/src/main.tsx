@@ -1,0 +1,53 @@
+import { StrictMode, type ReactNode } from 'react';
+import { createRoot } from 'react-dom/client';
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router';
+import './estilos.css';
+import { Layout } from './componentes/Layout';
+import { Esqueleto } from './componentes/Partes';
+import { Boletim } from './paginas/Boletim';
+import { Entrar } from './paginas/Entrar';
+import { Hoje } from './paginas/Hoje';
+import { Horario } from './paginas/Horario';
+import { Inicio } from './paginas/Inicio';
+import { TurmaPagina } from './paginas/TurmaPagina';
+import { ProvedorSessao, useSessao } from './sessao';
+
+function Protegida({ children }: { children: ReactNode }) {
+  const { aluno } = useSessao();
+  const local = useLocation();
+  if (aluno === undefined) {
+    return (
+      <main className="pagina" style={{ maxWidth: 480, paddingTop: 80 }}>
+        <Esqueleto linhas={3} />
+      </main>
+    );
+  }
+  if (aluno === null) return <Navigate to="/entrar" replace state={{ de: local.pathname }} />;
+  return <>{children}</>;
+}
+
+createRoot(document.getElementById('raiz')!).render(
+  <StrictMode>
+    <BrowserRouter>
+      <ProvedorSessao>
+        <Routes>
+          <Route path="/entrar" element={<Entrar />} />
+          <Route
+            element={
+              <Protegida>
+                <Layout />
+              </Protegida>
+            }
+          >
+            <Route index element={<Inicio />} />
+            <Route path="hoje" element={<Hoje />} />
+            <Route path="horario" element={<Horario />} />
+            <Route path="boletim" element={<Boletim />} />
+            <Route path="turmas/:id" element={<TurmaPagina />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Route>
+        </Routes>
+      </ProvedorSessao>
+    </BrowserRouter>
+  </StrictMode>
+);

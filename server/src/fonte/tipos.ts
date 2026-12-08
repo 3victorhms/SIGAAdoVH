@@ -1,0 +1,26 @@
+import type { Aluno, Atividade, GrupoNotas, Noticia, Tarefa, Topico, Turma } from 'compartilhado';
+
+/**
+ * De onde vêm os dados: o SIGAA de verdade (fonte real) ou dados de exemplo (fonte fictícia).
+ * As rotas só conhecem esta interface.
+ */
+export interface FonteSigaa {
+  /** Faz login. Lança ErroApi 'credenciais' se usuário ou senha estiverem errados. */
+  entrar(usuario: string, senha: string): Promise<ContaSigaa>;
+}
+
+/**
+ * Uma conta logada. As chamadas NÃO podem rodar ao mesmo tempo na mesma conta
+ * (o SIGAA guarda o estado da navegação na sessão); quem garante isso é a Sessao.
+ */
+export interface ContaSigaa {
+  aluno(): Promise<Aluno>;
+  turmas(): Promise<Turma[]>;
+  atividades(): Promise<Atividade[]>;
+  noticias(turmaId: string): Promise<Noticia[]>;
+  topicos(turmaId: string): Promise<Topico[]>;
+  tarefas(turmaId: string): Promise<Tarefa[]>;
+  notas(turmaId: string): Promise<GrupoNotas[]>;
+  faltas(turmaId: string): Promise<number>;
+  sair(): Promise<void>;
+}

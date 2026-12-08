@@ -1,0 +1,80 @@
+import { useState, type FormEvent } from 'react';
+import { Navigate, useLocation, useNavigate } from 'react-router';
+import { ErroDaApi } from '../api';
+import { useSessao } from '../sessao';
+
+export function Entrar() {
+  const { aluno, aviso, entrar } = useSessao();
+  const [usuario, setUsuario] = useState('');
+  const [senha, setSenha] = useState('');
+  const [erro, setErro] = useState<string | null>(null);
+  const [enviando, setEnviando] = useState(false);
+  const navegar = useNavigate();
+  const local = useLocation();
+  const destino = (local.state as { de?: string } | null)?.de ?? '/';
+
+  if (aluno) return <Navigate to={destino} replace />;
+
+  async function enviar(e: FormEvent) {
+    e.preventDefault();
+    setErro(null);
+    setEnviando(true);
+    try {
+      await entrar(usuario, senha);
+      navegar(destino, { replace: true });
+    } catch (falha) {
+      setErro(falha instanceof ErroDaApi ? falha.message : 'Não foi possível entrar. Tente de novo.');
+      setSenha('');
+    } finally {
+      setEnviando(false);
+    }
+  }
+
+  return (
+    <main style={{ minHeight: '100dvh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24 }}>
+      <div className="cartao" style={{ width: 'min(420px, 100%)', padding: '36px 32px 24px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 24 }}>
+          <span className="logo-marca" style={{ width: 48, height: 48, borderRadius: 24, fontSize: 20, fontWeight: 700 }}>
+            S
+          </span>
+          <div>
+            <h1 style={{ fontSize: 24, fontWeight: 700 }}>SIGAA</h1>
+            <p className="apagado pequeno">CEFET-MG · Campus Timóteo</p>
+          </div>
+        </div>
+
+        {aviso && !erro && (
+          <p className="aviso" role="status" style={{ marginBottom: 16 }}>
+            {aviso}
+          </p>
+        )}
+
+        <form onSubmit={enviar} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+          <div className="campo">
+            <label htmlFor="usuario">Usuário</label>
+            <input id="usuario" name="username" autoComplete="username" autoCapitalize="none" spellCheck={false} required value={usuario} onChange={(e) => setUsuario(e.target.value)} />
+          </div>
+          <div className="campo">
+            <label htmlFor="senha">Senha</label>
+            <input id="senha" name="password" type="password" autoComplete="current-password" required value={senha} onChange={(e) => setSenha(e.target.value)} />
+          </div>
+          {erro && (
+            <p className="aviso erro" role="alert">
+              {erro}
+            </p>
+          )}
+          <button className="botao" type="submit" disabled={enviando} style={{ height: 48 }}>
+            {enviando ? 'Entrando…' : 'Entrar'}
+          </button>
+        </form>
+
+        <p className="pequeno apagado" style={{ marginTop: 20, lineHeight: 1.5 }}>
+          Use o mesmo usuário e senha do SIGAA. A senha vai direto para o SIGAA e não fica guardada aqui.
+        </p>
+        <p className="pequeno apagado" style={{ marginTop: 8 }}>
+          Esqueceu a senha? Use a opção na <a href="https://sig.cefetmg.br/sigaa/verTelaLogin.do" target="_blank" rel="noreferrer">tela de login do SIGAA</a>.
+        </p>
+      </div>
+    </main>
+  );
+}

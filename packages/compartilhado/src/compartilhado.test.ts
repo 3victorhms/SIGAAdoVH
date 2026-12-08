@@ -1,0 +1,109 @@
+import { describe, expect, it } from 'vitest';
+import { lerHorario, rotuloHorario, situacaoAgora, aulasDoDia, estadoDaAula } from './horario.js';
+import { simular, resumirFaltas } from './notas.js';
+import { formatarNome, iniciais, rotuloGrupo, primeiroNome } from './nomes.js';
+import type { Turma } from './tipos.js';
+
+function turma(nome: string, horario: string): Turma {
+  return { id: nome, codigo: 'X', nome, numeroTurma: null, area: 'geral', cargaHoraria: 80, periodo: '2026', horarioOriginal: horario, faixas: lerHorario(horario) };
+}
+
+describe('lerHorario', () => {
+  it('junta aulas seguidas e calcula a faixa', () => {
+    const f = lerHorario('2T23');
+    expect(f).toEqual([{ dia: 2, codigos: ['T2', 'T3'], inicio: '13:50', fim: '15:45' }]);
+    expect(rotuloHorario(f[0]!)).toBe('13:50–15:45');
+  });
+  it('aceita vários dias, vários blocos e período entre parênteses', () => {
+    const f = lerHorario('35M12 6T45 (03/08/2026 - 18/12/2026)');
+    expect(f.map((x) => [x.dia, x.codigos.join('')])).toEqual([[3, 'M1M2'], [5, 'M1M2'], [6, 'T4T5']]);
+  });
+  it('separa aulas que não são seguidas', () => {
+    expect(lerHorario('2M13').map((x) => x.codigos)).toEqual([['M1'], ['M3']]);
+  });
+  it('não quebra com texto vazio ou formato desconhecido', () => {
+    expect(lerHorario('')).toEqual([]);
+    expect(lerHorario('A definir')).toEqual([]);
+  });
+  it('códigos sem horário conhecido ficam sem hora', () => {
+    expect(lerHorario('2N12')[0]).toMatchObject({ inicio: null, fim: null });
+  });
+});
+
+describe('situacaoAgora', () => {
+  const turmas = [turma('Empreendedorismo', '2T23'), turma('DBF', '2T45'), turma('Redação', '2M34'), turma('IHS', '3M12')];
+  // 7/12/2026 é uma segunda-feira
+  it('detecta o intervalo e a próxima aula do dia', () => {
+    const s = situacaoAgora(turmas, new Date(2026, 11, 7, 14, 46));
+    expect(s.agora?.aula.turma.nome).toBe('Empreendedorismo');
+    expect(s.agora?.voltaAs).toBe('14:55');
+    expect(s.proxima).toMatchObject({ emDias: 0 });
+    expect(s.proxima?.aula.turma.nome).toBe('DBF');
+  });
+  it('durante a aula não há intervalo', () => {
+    expect(situacaoAgora(turmas, new Date(2026, 11, 7, 15, 0)).agora?.voltaAs).toBeNull();
+  });
+  it('depois da última aula, a próxima é no dia seguinte', () => {
+    const s = situacaoAgora(turmas, new Date(2026, 11, 7, 18, 0));
+    expect(s.agora).toBeNull();
+    expect(s.proxima?.aula.turma.nome).toBe('IHS');
+    expect(s.proxima?.emDias).toBe(1);
+  });
+  it('ordena as aulas do dia e marca o estado', () => {
+    const dia = aulasDoDia(turmas, 2);
+    expect(dia.map((a) => a.turma.nome)).toEqual(['Redação', 'Empreendedorismo', 'DBF']);
+    expect(estadoDaAula(dia[0]!.faixa, new Date(2026, 11, 7, 14, 46))).toBe('concluida');
+  });
+});
+
+describe('simular', () => {
+  it('calcula quanto falta com 20/30/20/30 e média 60', () => {
+    const s = simular([15, 20, null, null]);
+    expect(s.garantidos).toBe(35);
+    expect(s.falta).toBe(25);
+    expect(s.emAberto).toBe(50);
+    expect(s.aproveitamentoNecessario).toBe(0.5);
+    expect(s.situacao).toBe('possivel');
+  });
+  it('aprovado quando já passou de 60', () => {
+    expect(simular([20, 30, 12, null]).situacao).toBe('aprovado');
+  });
+  it('impossível quando o que falta é maior que o que resta', () => {
+    expect(simular([2, 3, 2, null]).situacao).toBe('impossivel');
+  });
+  it('reprovado quando não há mais bimestres e não chegou a 60', () => {
+    expect(simular([10, 15, 10, 15]).situacao).toBe('reprovado');
+  });
+  it('não deixa nota passar do valor do bimestre', () => {
+    expect(simular([25, null, null, null]).garantidos).toBe(20);
+  });
+});
+
+describe('resumirFaltas', () => {
+  it('soma as faltas de todas as disciplinas e calcula 25% do ano', () => {
+    const r = resumirFaltas([10, 5], [80, 40], 'aulas');
+    expect(r).toMatchObject({ total: 15, aulasNoAno: 120, limite: 30, restantes: 15 });
+  });
+  it('converte horas-relógio em aulas de 50 minutos', () => {
+    expect(resumirFaltas([0], [50], 'horas').aulasNoAno).toBe(60);
+  });
+  it('sem configuração ou sem carga horária, mostra só o total', () => {
+    expect(resumirFaltas([3, 4], [80, 80], null)).toMatchObject({ total: 7, limite: null });
+    expect(resumirFaltas([3, 4], [80, null], 'aulas')).toMatchObject({ total: 7, limite: null });
+  });
+});
+
+describe('nomes', () => {
+  it('formata nomes de disciplinas', () => {
+    expect(formatarNome('DESENVOLVIMENTO BASEADO EM FRAMEWORKS')).toBe('Desenvolvimento Baseado em Frameworks');
+    expect(formatarNome('INFRAESTRUTURA DE HARDWARE E SOFTWARE II')).toBe('Infraestrutura de Hardware e Software II');
+    expect(formatarNome('LÍNGUA PORTUGUESA - 3ª SÉRIE')).toBe('Língua Portuguesa — 3ª série');
+  });
+  it('iniciais, primeiro nome e grupo', () => {
+    expect(iniciais('Maria Clara de Souza')).toBe('MC');
+    expect(primeiroNome('MARIA CLARA')).toBe('Maria');
+    expect(rotuloGrupo('02')).toBe('G2');
+    expect(rotuloGrupo('03', 'T')).toBe('T3');
+    expect(rotuloGrupo(null)).toBeNull();
+  });
+});

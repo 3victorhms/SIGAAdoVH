@@ -1,0 +1,79 @@
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+import { api } from './api';
+
+/**
+ * Cache simples dos dados da API, compartilhado entre as telas:
+ * ao voltar para uma tela, mostra o que já tinha e atualiza por trás.
+ */
+type Entrada = { dados?: unknown; erro?: Error; carregando: boolean; quando: number };
+const cache = new Map<string, Entrada>();
+const ouvintes = new Set<() => void>();
+const emAndamento = new Map<string, Promise<void>>();
+
+function avisar() {
+  for (const o of ouvintes) o();
+}
+
+function buscar(caminho: string): Promise<void> {
+  const existente = emAndamento.get(caminho);
+  if (existente) return existente;
+  const anterior = cache.get(caminho);
+  cache.set(caminho, { ...anterior, carregando: true, quando: anterior?.quando ?? 0 });
+  avisar();
+  const p = api<unknown>(caminho)
+    .then((dados) => cache.set(caminho, { dados, carregando: false, quando: Date.now() }))
+    .catch((erro: Error) => cache.set(caminho, { dados: anterior?.dados, erro, carregando: false, quando: Date.now() }))
+    .then(() => {
+      emAndamento.delete(caminho);
+      avisar();
+    });
+  emAndamento.set(caminho, p);
+  return p;
+}
+
+/** Apaga tudo (ao sair da conta). */
+export function limparDados() {
+  cache.clear();
+  avisar();
+}
+
+const VALIDADE_MS = 60_000;
+
+export function useDados<T>(caminho: string | null) {
+  const entrada = useSyncExternalStore(
+    (f) => {
+      ouvintes.add(f);
+      return () => ouvintes.delete(f);
+    },
+    () => (caminho ? cache.get(caminho) : undefined)
+  );
+
+  useEffect(() => {
+    if (!caminho) return;
+    const atual = cache.get(caminho);
+    if (!atual || (!atual.carregando && Date.now() - atual.quando > VALIDADE_MS)) void buscar(caminho);
+  }, [caminho]);
+
+  const recarregar = useCallback(async () => {
+    if (!caminho) return;
+    await api('/atualizar', { metodo: 'POST' }).catch(() => undefined);
+    await buscar(caminho);
+  }, [caminho]);
+
+  return {
+    dados: entrada?.dados as T | undefined,
+    erro: entrada?.erro,
+    carregando: entrada?.carregando ?? !!caminho,
+    recarregar
+  };
+}
+
+/** Atualiza a hora a cada minuto (para "Agora" e "Próxima aula"). */
+export function useAgora(intervaloMs = 30_000): Date {
+  const [agora, setAgora] = useState(() => new Date());
+  useEffect(() => {
+    const id = setInterval(() => setAgora(new Date()), intervaloMs);
+    return () => clearInterval(id);
+  }, [intervaloMs]);
+  return agora;
+}

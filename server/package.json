@@ -1,0 +1,27 @@
+{
+  "name": "server",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "dev:ficticio": "SIGAA_FICTICIO=1 tsx watch src/index.ts",
+    "build": "tsc -p tsconfig.json",
+    "start": "NODE_ENV=production PASTA_WEB=${PASTA_WEB:-../web/dist} node dist/index.js",
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "compartilhado": "*",
+    "express": "^5.3.0",
+    "express-rate-limit": "^8.7.5",
+    "sigaa-api-cefet": "*"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.6",
+    "@types/node": "^26.6.11",
+    "@types/supertest": "^7.2.1",
+    "supertest": "^7.3.2",
+    "tsx": "^4.23.15",
+    "vitest": "^5.1.2"
+  }
+}

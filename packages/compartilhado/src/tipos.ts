@@ -1,0 +1,153 @@
+// Formato dos dados que o servidor entrega para a interface.
+// Datas vão como texto ISO 8601 (ex.: "2026-12-07T14:46:00.000Z").
+
+export type Area = 'tecnica' | 'geral';
+
+export interface Aluno {
+  nome: string;
+  /** Primeiro nome, para a saudação ("Olá, Maria"). */
+  primeiroNome: string;
+  matricula: string;
+  curso: string;
+}
+
+/** Dia da semana no padrão do SIGAA: 2 = segunda … 7 = sábado. */
+export type DiaSigaa = 2 | 3 | 4 | 5 | 6 | 7;
+
+/** Um bloco de aulas seguidas da mesma turma no mesmo dia (ex.: T2–T3, 13:50–15:45). */
+export interface Faixa {
+  dia: DiaSigaa;
+  /** Códigos dos horários, na ordem (ex.: ["T2", "T3"]). */
+  codigos: string[];
+  /** "HH:MM", ou null se o horário desse código não estiver na tabela do campus. */
+  inicio: string | null;
+  fim: string | null;
+}
+
+export interface Turma {
+  id: string;
+  /** Código da disciplina (ex.: "7DSIS.008"). */
+  codigo: string;
+  /** Nome já formatado (ex.: "Desenvolvimento Baseado em Frameworks"). */
+  nome: string;
+  /** Número da turma no SIGAA (ex.: "02"), que define o grupo (G2, T2…). */
+  numeroTurma: string | null;
+  area: Area;
+  /** Carga horária total, como o SIGAA mostra (coluna "CH Total"). */
+  cargaHoraria: number | null;
+  periodo: string;
+  /** Texto original da coluna "Horário", para conferência. */
+  horarioOriginal: string;
+  faixas: Faixa[];
+}
+
+export type TipoAtividade = 'tarefa' | 'avaliacao' | 'questionario';
+
+export interface Atividade {
+  tipo: TipoAtividade;
+  titulo: string;
+  turmaNome: string;
+  turmaId: string | null;
+  /** Data limite (ISO). */
+  data: string;
+  /** O SIGAA marca como concluída (enviada ou prazo encerrado). */
+  concluida: boolean;
+}
+
+export interface Noticia {
+  id: string;
+  titulo: string;
+}
+
+export interface Anexo {
+  tipo: 'arquivo' | 'tarefa' | 'questionario' | 'forum' | 'conteudo' | 'enquete' | 'link' | 'video';
+  titulo: string;
+}
+
+export interface Topico {
+  id: string;
+  titulo: string;
+  texto: string;
+  inicio: string;
+  fim: string;
+  anexos: Anexo[];
+}
+
+export interface Tarefa {
+  id: string | null;
+  titulo: string;
+  inicio: string;
+  fim: string;
+}
+
+export interface NotaParcial {
+  nome: string;
+  valor: number | null;
+  /** Valor máximo, quando o SIGAA informa (soma de notas). */
+  maximo: number | null;
+}
+
+export interface GrupoNotas {
+  nome: string;
+  valor: number | null;
+  notas: NotaParcial[];
+}
+
+export interface NotasTurma {
+  turmaId: string;
+  grupos: GrupoNotas[];
+}
+
+export interface FaltasTurma {
+  turmaId: string;
+  total: number;
+}
+
+/**
+ * Cada parte de uma tela vem separada: se uma falhar (ex.: notícias),
+ * o resto continua aparecendo.
+ */
+export type Secao<T> = { ok: true; dados: T } | { ok: false; erro: string };
+
+// ---------- respostas da API
+
+export interface RespostaSessao {
+  aluno: Aluno;
+  /** Quando a sessão expira por inatividade (ISO). */
+  expiraEm: string;
+}
+
+export interface RespostaInicio {
+  aluno: Aluno;
+  turmas: Turma[];
+  atividades: Secao<Atividade[]>;
+}
+
+export interface RespostaTurma {
+  turma: Turma;
+  noticias: Secao<Noticia[]>;
+  topicos: Secao<Topico[]>;
+  tarefas: Secao<Tarefa[]>;
+}
+
+export interface NotasEFaltas {
+  turmaId: string;
+  notas: Secao<GrupoNotas[]>;
+  faltas: Secao<number>;
+}
+
+export interface RespostaNotas {
+  periodo: string;
+  turmas: NotasEFaltas[];
+  /**
+   * Como ler a carga horária para calcular o total de aulas do ano:
+   * "aulas" (já está em aulas de 50 min), "horas" (horas-relógio) ou null (não configurado:
+   * a interface mostra só o total de faltas, sem estimar o limite).
+   */
+  cargaHorariaEm: 'aulas' | 'horas' | null;
+}
+
+export interface RespostaErro {
+  codigo: 'credenciais' | 'sessao_expirada' | 'nao_autenticado' | 'sigaa_indisponivel' | 'muitas_tentativas' | 'invalido' | 'nao_encontrado' | 'interno';
+  mensagem: string;
+}

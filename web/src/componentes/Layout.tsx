@@ -1,0 +1,137 @@
+import { useEffect, useState } from 'react';
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
+import { iniciais } from 'compartilhado';
+import { useSessao } from '../sessao';
+import { Icone, type NomeIcone } from './Icone';
+
+/** Endereço do SIGAA original, para o que esta interface ainda não faz. */
+export const SIGAA_ORIGINAL = 'https://sig.cefetmg.br/sigaa/portais/discente/discente.jsf';
+
+const ABAS: [string, string, NomeIcone][] = [
+  ['/', 'Início', 'inicio'],
+  ['/hoje', 'Hoje', 'hoje'],
+  ['/boletim', 'Boletim', 'boletim']
+];
+
+export function Layout() {
+  const { aluno, sair } = useSessao();
+  const [menuAberto, setMenuAberto] = useState(false);
+  const navegar = useNavigate();
+  const local = useLocation();
+
+  useEffect(() => setMenuAberto(false), [local.pathname]);
+  useEffect(() => {
+    if (!menuAberto) return;
+    const fechar = (e: KeyboardEvent) => e.key === 'Escape' && setMenuAberto(false);
+    window.addEventListener('keydown', fechar);
+    return () => window.removeEventListener('keydown', fechar);
+  }, [menuAberto]);
+
+  async function fazerSair() {
+    await sair();
+    navegar('/entrar');
+  }
+
+  return (
+    <>
+      <header className="topo">
+        <button type="button" className="botao secundario so-largo" onClick={() => setMenuAberto(true)} aria-label="Abrir menu" style={{ padding: '0 12px' }}>
+          <Icone nome="menu" />
+        </button>
+        <NavLink to="/" className="logo">
+          <span className="logo-marca">S</span>
+          SIGAA
+        </NavLink>
+        <nav className="topo-nav" aria-label="Principal">
+          {[...ABAS, ['/horario', 'Horário', 'horario'] as [string, string, NomeIcone]].map(([href, rotulo]) => (
+            <NavLink key={href} to={href} end={href === '/'} className={({ isActive }) => (isActive ? 'ativo' : '')}>
+              {rotulo}
+            </NavLink>
+          ))}
+        </nav>
+        <div className="topo-direita">
+          <a className="sessao" href={SIGAA_ORIGINAL} target="_blank" rel="noreferrer">
+            SIGAA original
+          </a>
+          <span className="avatar" title={aluno?.nome}>
+            {aluno ? iniciais(aluno.nome) : ''}
+          </span>
+          <button type="button" className="botao perigo so-largo" onClick={fazerSair}>
+            <Icone nome="sair" tamanho={18} />
+            Sair
+          </button>
+        </div>
+      </header>
+
+      <Outlet />
+
+      <nav className="abas" aria-label="Principal">
+        {ABAS.map(([href, rotulo, icone]) => (
+          <NavLink key={href} to={href} end={href === '/'} className={({ isActive }) => (isActive ? 'ativo' : '')}>
+            <span className="pilula">
+              <Icone nome={icone} tamanho={22} />
+            </span>
+            {rotulo}
+          </NavLink>
+        ))}
+        <button type="button" onClick={() => setMenuAberto(true)} aria-expanded={menuAberto}>
+          <span className="pilula">
+            <Icone nome="menu" tamanho={22} />
+          </span>
+          Menu
+        </button>
+      </nav>
+
+      {menuAberto && (
+        <>
+          <div className="veu" onClick={() => setMenuAberto(false)} />
+          <div className="gaveta" role="dialog" aria-modal="true" aria-label="Menu">
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0 4px' }}>
+              <strong style={{ fontSize: 20 }}>Menu</strong>
+              <button type="button" className="botao secundario" onClick={() => setMenuAberto(false)} aria-label="Fechar menu" style={{ padding: '0 12px' }} autoFocus>
+                <Icone nome="fechar" tamanho={18} />
+              </button>
+            </div>
+            {aluno && (
+              <div className="item" style={{ background: 'var(--superficie-2)', marginTop: 8 }}>
+                <span className="avatar">{iniciais(aluno.nome)}</span>
+                <div className="item-corpo">
+                  <div className="item-titulo">{aluno.nome}</div>
+                  <div className="item-sub">Matrícula {aluno.matricula}</div>
+                </div>
+              </div>
+            )}
+            <h3>Ensino</h3>
+            <ItemMenu href="/" icone="inicio" rotulo="Início" />
+            <ItemMenu href="/hoje" icone="hoje" rotulo="Hoje" />
+            <ItemMenu href="/horario" icone="horario" rotulo="Horário da semana" />
+            <ItemMenu href="/boletim" icone="boletim" rotulo="Boletim" />
+            <h3>No SIGAA original</h3>
+            <p className="pequeno apagado" style={{ margin: '0 8px 4px' }}>
+              Declaração de vínculo, calendário acadêmico, alterar senha e chamados ainda abrem o SIGAA (é preciso entrar lá também).
+            </p>
+            <a className="item clicavel" href={SIGAA_ORIGINAL} target="_blank" rel="noreferrer">
+              <Icone nome="externo" />
+              <span className="item-corpo item-titulo">Abrir o SIGAA</span>
+            </a>
+            <div style={{ marginTop: 'auto', paddingTop: 16 }}>
+              <button type="button" className="botao perigo" style={{ width: '100%' }} onClick={fazerSair}>
+                <Icone nome="sair" tamanho={18} />
+                Sair
+              </button>
+            </div>
+          </div>
+        </>
+      )}
+    </>
+  );
+}
+
+function ItemMenu({ href, icone, rotulo }: { href: string; icone: NomeIcone; rotulo: string }) {
+  return (
+    <NavLink to={href} end={href === '/'} className="item clicavel">
+      <Icone nome={icone} />
+      <span className="item-corpo item-titulo">{rotulo}</span>
+    </NavLink>
+  );
+}

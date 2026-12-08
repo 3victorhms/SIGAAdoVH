@@ -1,0 +1,10 @@
+node_modules/
+dist/
+*.log
+.env
+.env.*
+!.env.example
+.DS_Store
+coverage/
+# saídas de diagnóstico podem ter dados pessoais do SIGAA
+diagnostico*.txt

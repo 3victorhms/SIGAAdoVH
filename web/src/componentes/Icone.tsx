@@ -1,0 +1,37 @@
+const CAMINHOS = {
+  inicio: '<path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z"/>',
+  hoje: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  boletim: '<path d="M6 3h9l3 3v15H6z"/><path d="M9 12h6M9 16h6M9 8h3"/>',
+  horario: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+  menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
+  sair: '<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16l-4-4 4-4M6 12h10"/>',
+  direita: '<path d="m9 6 6 6-6 6"/>',
+  esquerda: '<path d="m15 6-6 6 6 6"/>',
+  fechar: '<path d="M6 6l12 12M18 6 6 18"/>',
+  imprimir: '<path d="M7 9V3h10v6M7 17H4v-7h16v7h-3"/><rect x="7" y="14" width="10" height="7" rx="1"/>',
+  atualizar: '<path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/>',
+  nota: '<path d="M5 3h10l4 4v14H5z"/><path d="M9 12h6M9 16h6"/>',
+  tarefa: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 11l2 2 4-4"/>',
+  aviso: '<path d="M4 5h16v11H8l-4 4z"/>',
+  externo: '<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
+  arquivo: '<path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4"/>'
+} as const;
+
+export type NomeIcone = keyof typeof CAMINHOS;
+
+export function Icone({ nome, tamanho = 20, espessura = 1.8 }: { nome: NomeIcone; tamanho?: number; espessura?: number }) {
+  return (
+    <svg
+      width={tamanho}
+      height={tamanho}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={espessura}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      dangerouslySetInnerHTML={{ __html: CAMINHOS[nome] }}
+    />
+  );
+}

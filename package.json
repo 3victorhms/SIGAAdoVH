@@ -1,0 +1,28 @@
+{
+  "name": "sigaadovh",
+  "private": true,
+  "description": "Nova interface para o SIGAA do CEFET-MG (campus Timóteo).",
+  "workspaces": [
+    "packages/sigaa-api-cefet",
+    "packages/compartilhado",
+    "server",
+    "web"
+  ],
+  "scripts": {
+    "build:pacotes": "npm run build -w sigaa-api-cefet && npm run build -w compartilhado",
+    "dev": "npm run build:pacotes && concurrently -n api,web -c blue,green \"npm run dev -w server\" \"npm run dev -w web\"",
+    "dev:ficticio": "npm run build:pacotes && concurrently -n api,web -c blue,green \"npm run dev:ficticio -w server\" \"npm run dev -w web\"",
+    "build": "npm run build:pacotes && npm run build -w server && npm run build -w web",
+    "start": "npm run start -w server",
+    "test": "npm run test:cefet -w sigaa-api-cefet && npm run test -w compartilhado && npm run test -w server && npm run test -w web",
+    "typecheck": "npm run typecheck -w server && npm run typecheck -w web"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "concurrently": "^10.1.0",
+    "typescript": "~5.9.3",
+    "vitest": "^5.1.2"
+  }
+}
