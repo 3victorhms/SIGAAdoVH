@@ -131,6 +131,33 @@ async function diagnosticar(conta: ContaSigaa) {
   );
   await mostrarFormato(conta, undefined, 'atividades', 'linhas que não deram para ler');
 
+  // Teste para boletins de anos anteriores: o SIGAA lista turmas antigas e mostra as notas delas?
+  const todas = conta.turmasDeTodosOsAnos
+    ? await etapa(
+        'Turmas de todos os anos',
+        () => conta.turmasDeTodosOsAnos!(),
+        (l) => {
+          const porAno = new Map<string, number>();
+          for (const t of l) porAno.set(t.periodo, (porAno.get(t.periodo) ?? 0) + 1);
+          return `${l.length} turmas: ${[...porAno].map(([p, n]) => `${p || '?'} (${n})`).join(', ') || 'nenhuma'}`;
+        }
+      )
+    : null;
+  const atuais = new Set(turmas.map((t) => t.id));
+  const antiga = todas?.find((t) => !atuais.has(t.id));
+  if (antiga) {
+    await etapa(
+      `Notas de uma turma antiga (${antiga.periodo})`,
+      () => conta.notas(antiga.id),
+      (g) => `${g.length} grupos: ${g.map((x) => `${x.nome}${x.valor === null ? '' : '✓'}`).join(' | ')}`
+    );
+    await etapa(
+      `Faltas de uma turma antiga (${antiga.periodo})`,
+      () => conta.faltas(antiga.id),
+      () => 'lidas'
+    );
+  }
+
   console.log('\n3. Cada turma');
   for (const [k, t] of turmas.entries()) {
     console.log(`\n  ${t.codigo}`);

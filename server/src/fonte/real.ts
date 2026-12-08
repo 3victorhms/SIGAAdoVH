@@ -96,6 +96,12 @@ class ContaReal implements ContaSigaa {
     return cursos.map(paraTurma);
   }
 
+  async turmasDeTodosOsAnos(): Promise<Turma[]> {
+    const cursos = await (await this.vinculo()).getCourses(true);
+    for (const c of cursos) if (!this.cursos.has(c.id)) this.cursos.set(c.id, c);
+    return cursos.map(paraTurma);
+  }
+
   async formatos(turmaId?: string): Promise<Record<string, string[]>> {
     if (!turmaId) return { atividades: (await this.vinculo()).activitiesSkipped ?? [] };
     const curso = await this.curso(turmaId);

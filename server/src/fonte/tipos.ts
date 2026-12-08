@@ -33,4 +33,6 @@ export interface ContaSigaa {
    * por exemplo os títulos da tabela de notas. A fonte fictícia não tem.
    */
   formatos?(turmaId?: string): Promise<Record<string, string[]>>;
+  /** Turmas de todos os anos (para boletins de anos anteriores). Ainda em teste. */
+  turmasDeTodosOsAnos?(): Promise<Turma[]>;
 }
