@@ -131,6 +131,28 @@ async function diagnosticar(conta: ContaSigaa) {
   );
   await mostrarFormato(conta, undefined, 'atividades', 'linhas que não deram para ler');
 
+  // Telas do menu do portal: calendário, estrutura curricular e declaração (só formato e tamanho).
+  await mostrarFormato(conta, 'menu', 'menu', 'itens do menu encontrados');
+  await etapa(
+    'Calendário acadêmico',
+    () => conta.calendario(null),
+    (c) =>
+      `ano ${c.ano}; ${c.anos.length} anos na lista; ${c.periodos.length} períodos (${c.periodos.map((p) => p.nome).join(' | ')}); etapas: ${
+        c.etapas.map((e) => `${e.nome} (${e.eventos.length} datas${e.inicio && e.fim ? ', início e fim' : ''})`).join(' | ') || 'nenhuma'
+      }`
+  );
+  await etapa(
+    'Estrutura curricular',
+    () => conta.estrutura(),
+    (e) => `código ${e.codigo || '?'}; turno ${e.turno ?? '?'}; ${e.anos.map((a) => `${a.ano}º ano: ${a.disciplinas.length} disciplinas`).join(', ')}`
+  );
+  await etapa(
+    'Declaração de vínculo',
+    () => conta.declaracao(),
+    (d) =>
+      `${d.tipo.toUpperCase()}, ${Math.round(d.conteudo.length / 1024)} KB${d.tipo === 'html' ? `; código de verificação ${/c[oó]digo de (verifica|autentica)/i.test(d.conteudo.toString('utf8')) ? 'sim' : 'não encontrado'}` : ''}`
+  );
+
   // Teste para boletins de anos anteriores: o SIGAA lista turmas antigas e mostra as notas delas?
   const todas = conta.turmasDeTodosOsAnos
     ? await etapa(

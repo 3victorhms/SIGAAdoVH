@@ -51,9 +51,12 @@ export interface Turma {
    * De onde veio o horário: "campus" = quadro de horários publicado pelo campus (PDF),
    * mais confiável nas turmas divididas; "sigaa" = coluna Horário do SIGAA.
    */
-  fonteHorario?: 'campus' | 'sigaa';
+  fonteHorario?: 'campus' | 'sigaa' | 'manual';
   /** Turma no quadro do campus (ex.: "DSD3"), quando o horário veio de lá. */
   quadro?: string;
+  /** Só na interface: o horário antes do ajuste manual e se ele mudou depois do ajuste. */
+  horarioAnterior?: Faixa[];
+  ajusteDesatualizado?: boolean;
 }
 
 export type TipoAtividade = 'tarefa' | 'avaliacao' | 'questionario';
@@ -153,6 +156,38 @@ export interface EstruturaCurricular {
   curso: string;
   turno: string | null;
   anos: { ano: number; disciplinas: DisciplinaCurricular[] }[];
+}
+
+export interface PeriodoCalendario {
+  nome: string;
+  /** AAAA-MM-DD */
+  inicio: string;
+  fim: string;
+}
+
+export interface EventoCalendario {
+  nome: string;
+  /** AAAA-MM-DD */
+  data: string;
+}
+
+/** Uma etapa do ano (ex.: "1º bimestre") com início, fim e prazos. */
+export interface EtapaCalendario {
+  nome: string;
+  inicio: string | null;
+  fim: string | null;
+  eventos: EventoCalendario[];
+}
+
+export interface CalendarioAcademico {
+  ano: string;
+  nivel: string | null;
+  unidade: string | null;
+  /** Período letivo, matrícula, confirmação de vínculo… */
+  periodos: PeriodoCalendario[];
+  etapas: EtapaCalendario[];
+  /** Anos com calendário no SIGAA, do mais recente ao mais antigo. */
+  anos: string[];
 }
 
 export interface NotaParcial {

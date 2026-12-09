@@ -11,7 +11,7 @@ import {
   type Tarefa,
   type Turma
 } from 'compartilhado';
-import { erros } from '../erros.js';
+import { ErroApi, erros } from '../erros.js';
 import type { ContaSigaa, FonteSigaa } from './tipos.js';
 
 /**
@@ -433,6 +433,45 @@ class ContaFicticia implements ContaSigaa {
       referencias: ['WALLS, Craig. Spring in Action. 6. ed. Manning, 2022.'],
       complementares: []
     });
+  }
+
+  calendario(ano: string | null) {
+    const a = ano ?? '2026';
+    if (a !== '2026' && a !== '2025') throw erros.naoEncontrado(`Não há calendário de ${a} no SIGAA.`);
+    const d = (dia: string) => `${a}-${dia}`;
+    const etapa = (n: number, inicio: string, fim: string) => ({
+      nome: `${n}º bimestre`,
+      inicio: d(inicio),
+      fim: d(fim),
+      eventos: [
+        { nome: `Início do ${n}o. Bimestre`, data: d(inicio) },
+        { nome: `Fim do ${n}o. Bimestre`, data: d(fim) },
+        { nome: 'Fim do Período de Lançamento de Notas', data: d('12-09') }
+      ]
+    });
+    return this.ok({
+      ano: a,
+      nivel: 'TÉCNICO INTEGRADO',
+      unidade: 'COORDENAÇÃO DE REGISTRO ACADÊMICO - TM',
+      periodos: [
+        { nome: 'Período Letivo', inicio: d('02-23'), fim: d('12-09') },
+        { nome: 'Período de Matrícula pelos Coordenadores', inicio: d('02-23'), fim: d('02-23') },
+        { nome: 'Período de Confirmação de Vínculo dos Discentes', inicio: d('02-02'), fim: d('02-22') }
+      ],
+      etapas: [etapa(1, '02-23', '05-08'), etapa(2, '05-11', '07-17'), etapa(3, '08-03', '10-03'), etapa(4, '10-05', '12-04')],
+      anos: ['2027', '2026', '2025', '2024', '2023', '2022']
+    });
+  }
+
+  async declaracao() {
+    if (!this.ativo) throw new ErroApi(409, 'invalido', 'A declaração de vínculo só pode ser emitida com o vínculo ativo.');
+    const html = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>Declaração de vínculo</title>
+<style>body{font-family:serif;max-width:760px;margin:40px auto;padding:0 24px;line-height:1.6}h1{text-align:center;font-size:20px}.exemplo{font-family:system-ui;background:#fff4d6;border:1px solid #e3c36b;padding:8px 12px;border-radius:8px}</style></head>
+<body><p class="exemplo">Exemplo do modo de demonstração — não é um documento.</p><h1>DECLARAÇÃO DE VÍNCULO</h1>
+<p>Declaramos, para os devidos fins, que <b>ALUNO DE EXEMPLO</b>, matrícula 20240000000, é aluno(a) regularmente matriculado(a) no curso
+Técnico de Nível Médio em Desenvolvimento de Sistemas do CEFET-MG, campus Timóteo, no ano letivo de 2026.</p>
+<p>Código de verificação: EXEMPLO-0000</p></body></html>`;
+    return this.ok({ tipo: 'html' as const, conteudo: Buffer.from(html, 'utf8') });
   }
 
   estrutura() {

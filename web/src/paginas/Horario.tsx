@@ -15,6 +15,7 @@ import {
   type Turma
 } from 'compartilhado';
 import { useAgora, useDados } from '../dados';
+import { aplicarAjustes, useAjustes } from '../ajustes';
 import { Icone } from '../componentes/Icone';
 import { ErroCarregar, Esqueleto, Migalhas, corDaArea, textoTurma } from '../componentes/Partes';
 
@@ -28,7 +29,8 @@ const ALTURA_PAUSA = 24;
 export function Horario() {
   const { dados, erro, recarregar } = useDados<RespostaInicio>('/inicio');
   const hoje = diaSigaa(useAgora());
-  const turmas = dados?.turmas ?? [];
+  const ajustes = useAjustes();
+  const turmas = aplicarAjustes(dados?.turmas ?? [], ajustes, dados?.horarios);
   const semHorario = turmas.filter((t) => t.faixas.length === 0);
   const tabela = dados?.horarios ?? HORARIOS_TIMOTEO;
   const grade = montarGrade(turmas, tabela, dados?.grade ?? null);

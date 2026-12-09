@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { momentoDoCalendario, proximasDatas } from './calendario.js';
 import { lerHorario, rotuloHorario, situacaoAgora, aulasDoDia, estadoDaAula } from './horario.js';
 import { simular, resumirFaltas, separarNotas, entradaDoBimestre } from './notas.js';
 import { formatarNome, iniciais, rotuloGrupo, primeiroNome } from './nomes.js';
-import type { Turma } from './tipos.js';
+import type { CalendarioAcademico, Turma } from './tipos.js';
 
 function turma(nome: string, horario: string): Turma {
   return {
@@ -179,5 +180,47 @@ describe('separarNotas', () => {
       expect(resumo(t, new Date(2026, 1, 25))).toEqual(['2M1M2', '5M5M6']);
       expect(resumo(t, new Date(2026, 9, 1))).toEqual(['2M5M6', '5M5M6']);
     });
+  });
+});
+
+describe('calendário acadêmico', () => {
+  const etapa = (n: number, inicio: string, fim: string) => ({
+    nome: `${n}º bimestre`,
+    inicio,
+    fim,
+    eventos: [
+      { nome: `Início do ${n}o. Bimestre`, data: inicio },
+      { nome: `Fim do ${n}o. Bimestre`, data: fim }
+    ]
+  });
+  const cal: CalendarioAcademico = {
+    ano: '2026',
+    nivel: null,
+    unidade: null,
+    periodos: [{ nome: 'Período Letivo', inicio: '2026-02-23', fim: '2026-12-09' }],
+    etapas: [
+      etapa(1, '2026-02-23', '2026-05-08'),
+      etapa(2, '2026-05-11', '2026-07-17'),
+      etapa(3, '2026-08-03', '2026-10-03'),
+      etapa(4, '2026-10-05', '2026-12-04')
+    ],
+    anos: ['2026']
+  };
+  it('dentro de um bimestre: quantos dias faltam', () => {
+    const m = momentoDoCalendario(cal, new Date(2026, 10, 30, 15));
+    expect(m).toMatchObject({ tipo: 'etapa', diasParaFim: 4 });
+    expect(m.tipo === 'etapa' && m.etapa.nome).toBe('4º bimestre');
+  });
+  it('nas férias de julho: quando volta', () => {
+    expect(momentoDoCalendario(cal, new Date(2026, 6, 25))).toMatchObject({ tipo: 'pausa', diasParaInicio: 9 });
+  });
+  it('bimestres acabados, mas ainda no ano letivo', () => {
+    expect(momentoDoCalendario(cal, new Date(2026, 11, 7))).toEqual({ tipo: 'fechamento', fim: '2026-12-09', diasParaFim: 2 });
+  });
+  it('depois do fim do ano', () => {
+    expect(momentoDoCalendario(cal, new Date(2026, 11, 20))).toEqual({ tipo: 'encerrado', fim: '2026-12-09' });
+  });
+  it('próximas datas', () => {
+    expect(proximasDatas(cal, new Date(2026, 11, 1)).map((d) => d.data)).toEqual(['2026-12-04', '2026-12-09']);
   });
 });

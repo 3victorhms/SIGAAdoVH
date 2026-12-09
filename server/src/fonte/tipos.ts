@@ -1,4 +1,18 @@
-import type { Aluno, Atividade, EstruturaCurricular, Frequencia, GrupoNotas, Noticia, Participantes, PlanoDeCurso, Tarefa, Topico, Turma } from 'compartilhado';
+import type { Documento } from './telas.js';
+import type {
+  Aluno,
+  Atividade,
+  CalendarioAcademico,
+  EstruturaCurricular,
+  Frequencia,
+  GrupoNotas,
+  Noticia,
+  Participantes,
+  PlanoDeCurso,
+  Tarefa,
+  Topico,
+  Turma
+} from 'compartilhado';
 
 /**
  * De onde vêm os dados: o SIGAA de verdade (fonte real) ou dados de exemplo (fonte fictícia).
@@ -27,6 +41,10 @@ export interface ContaSigaa {
   plano(turmaId: string): Promise<PlanoDeCurso>;
   /** Estrutura curricular do curso do aluno. */
   estrutura(): Promise<EstruturaCurricular>;
+  /** Calendário acadêmico do ano (ou do ano atual). */
+  calendario(ano: string | null): Promise<CalendarioAcademico>;
+  /** Declaração de vínculo emitida pelo SIGAA (documento oficial). */
+  declaracao(): Promise<Documento>;
   sair(): Promise<void>;
   /**
    * Só para o diagnóstico: formato (sem dados pessoais) das páginas lidas por último,

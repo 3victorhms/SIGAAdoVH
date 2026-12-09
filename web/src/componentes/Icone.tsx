@@ -14,7 +14,10 @@ const CAMINHOS = {
   tarefa: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 11l2 2 4-4"/>',
   aviso: '<path d="M4 5h16v11H8l-4 4z"/>',
   externo: '<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
-  arquivo: '<path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4"/>'
+  arquivo: '<path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4"/>',
+  calendario: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/><path d="M8 14h2M14 14h2M8 17h2"/>',
+  declaracao: '<path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4"/><path d="M9 14l2 2 4-4"/>',
+  editar: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/>'
 } as const;
 
 export type NomeIcone = keyof typeof CAMINHOS;

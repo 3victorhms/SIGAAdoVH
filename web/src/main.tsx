@@ -5,6 +5,7 @@ import './estilos.css';
 import { Layout } from './componentes/Layout';
 import { Esqueleto } from './componentes/Partes';
 import { Boletim } from './paginas/Boletim';
+import { Calendario } from './paginas/Calendario';
 import { Entrar } from './paginas/Entrar';
 import { Estrutura } from './paginas/Estrutura';
 import { Hoje } from './paginas/Hoje';
@@ -76,6 +77,7 @@ createRoot(document.getElementById('raiz')!).render(
               }
             />
             <Route path="estrutura" element={<Estrutura />} />
+            <Route path="calendario" element={<Calendario />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Route>
         </Routes>

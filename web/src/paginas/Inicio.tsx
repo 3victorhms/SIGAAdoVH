@@ -1,6 +1,8 @@
 import { Link } from 'react-router';
 import { NOME_DIA, SIGLA_DIA, rotuloHorario, situacaoAgora, type Atividade, type RespostaInicio, type Turma } from 'compartilhado';
 import { useAgora, useDados } from '../dados';
+import { aplicarAjustes, useAjustes } from '../ajustes';
+import { Resumos } from '../componentes/Resumos';
 import { Icone } from '../componentes/Icone';
 import { SIGAA_ORIGINAL } from '../componentes/Layout';
 import { ErroCarregar, Esqueleto, EtiquetaArea, MostrarSecao, dataHora, dataPorExtenso, textoTurma } from '../componentes/Partes';
@@ -10,7 +12,9 @@ export function Inicio() {
   const agora = useAgora();
 
   const data = dataPorExtenso(agora);
-  const situacao = dados ? situacaoAgora(dados.turmas, agora, dados.horarios) : null;
+  const ajustes = useAjustes();
+  const turmas = aplicarAjustes(dados?.turmas ?? [], ajustes, dados?.horarios);
+  const situacao = dados ? situacaoAgora(turmas, agora, dados.horarios) : null;
 
   if (dados && !dados.aluno.vinculoAtivo) {
     return (
@@ -43,19 +47,7 @@ export function Inicio() {
             </p>
           </section>
         )}
-        <div className="atalhos">
-          <Link to="/boletim" className="atalho">
-            <span className="item-icone" style={{ background: 'var(--azul-fundo)', color: 'var(--azul-claro)' }}>
-              <Icone nome="boletim" />
-            </span>
-            <span>
-              <strong>Boletim</strong>
-              <span className="item-sub" style={{ display: 'block' }}>
-                Notas e faltas de cada ano
-              </span>
-            </span>
-          </Link>
-        </div>
+        <Resumos turmas={[]} atividades={undefined} agora={agora} ativo={false} />
       </main>
     );
   }
@@ -103,30 +95,7 @@ export function Inicio() {
         </Link>
       ) : null}
 
-      <div className="atalhos">
-        <Link to="/boletim" className="atalho">
-          <span className="item-icone" style={{ background: 'var(--azul-fundo)', color: 'var(--azul-claro)' }}>
-            <Icone nome="boletim" />
-          </span>
-          <span>
-            <strong>Boletim</strong>
-            <span className="item-sub" style={{ display: 'block' }}>
-              Notas, faltas e quanto falta
-            </span>
-          </span>
-        </Link>
-        <Link to="/horario" className="atalho">
-          <span className="item-icone" style={{ background: 'var(--verde-fundo)', color: 'var(--verde)' }}>
-            <Icone nome="horario" />
-          </span>
-          <span>
-            <strong>Horário</strong>
-            <span className="item-sub" style={{ display: 'block' }}>
-              Semana completa
-            </span>
-          </span>
-        </Link>
-      </div>
+      {dados && <Resumos turmas={turmas} atividades={dados.atividades} agora={agora} ativo />}
 
       <div className="colunas lateral-primeiro">
         <section className="principal" aria-labelledby="titulo-turmas">
@@ -140,14 +109,14 @@ export function Inicio() {
             <p className="vazio">Nenhuma turma neste período.</p>
           ) : (
             <div className="grade-turmas">
-              {ordenar(dados.turmas).map((t) => (
+              {ordenar(turmas).map((t) => (
                 <CartaoTurma key={t.id} turma={t} />
               ))}
             </div>
           )}
         </section>
 
-        <aside className="lateral" aria-labelledby="titulo-atividades">
+        <aside className="lateral" aria-labelledby="titulo-atividades" id="atividades">
           <div className="secao-titulo">
             <h2 id="titulo-atividades">Atividades</h2>
           </div>

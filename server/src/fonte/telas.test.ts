@@ -1,0 +1,148 @@
+import { describe, expect, it } from 'vitest';
+import { SigaaPageIFSC } from 'sigaa-api-cefet';
+import { abrirDoMenu, itensDoMenu, type Navegador } from './portal.js';
+import { escolherEstrutura, lerResumoEstrutura, lerVisualizacao, listarCalendarios, listarEstruturas, limparDeclaracao } from './telas.js';
+
+// HTML montado a partir das telas do SIGAA do CEFET-MG (sem dados pessoais).
+const pagina = (body: string, url = 'https://sig.cefetmg.br/sigaa/portais/discente/discente.jsf') =>
+  new SigaaPageIFSC({ url: new URL(url), body, headers: {}, statusCode: 200, requestOptions: { method: 'GET', headers: {} } });
+
+const PORTAL = `<form id="menu:form_menu_discente" name="menu:form_menu_discente" method="post" action="/sigaa/portais/discente/discente.jsf">
+<input type="hidden" name="menu:form_menu_discente" value="menu:form_menu_discente"><input type="hidden" name="id" value="123">
+<input type="hidden" name="jscook_action"><input type="hidden" name="javax.faces.ViewState" value="j_id9">
+<div id="menu-dropdown"><script type="text/javascript">var menu = [
+[null,'Ensino',null,null,null,
+ ['<img src="/sigaa/img/icones/ensino_menu.gif">','Consultar Calendário Acadêmico','javascript:void(0)',null,'menu_form_menu_discente_j_id_jsp_1051466817_98_menu:A]#{calendario.iniciarBusca}'],
+ ['<img src="/sigaa/img/icones/ensino_menu.gif">','Emitir Declaração de Vínculo','javascript:void(0)',null,'menu_form_menu_discente_j_id_jsp_1051466817_98_menu:A]#{declaracaoVinculo.emitirDeclaracao}'],
+ ['<img src="/sigaa/img/icones/ensino_menu.gif">','Estruturas Curriculares','javascript:void(0)',null,'menu_form_menu_discente_j_id_jsp_1051466817_98_menu:A]#{curriculo.popularBuscaDiscente}']
+]];cmDraw('menu-dropdown', menu, 'hbr', cmThemeOffice);</script></div></form>`;
+
+const LINK = (id: string) =>
+  `<a href="#" onclick="jsfcljs(document.getElementById('form'),{'form:ver':'form:ver','id':'${id}'},'');return false"><img src="/sigaa/img/view.gif" title="Visualizar"></a>`;
+
+describe('menu do portal', () => {
+  it('acha os itens pelo texto, sem acento', () => {
+    const itens = itensDoMenu(pagina(PORTAL), /calendario academico/i);
+    expect(itens).toEqual([
+      { rotulo: 'Consultar Calendário Acadêmico', acao: 'menu_form_menu_discente_j_id_jsp_1051466817_98_menu:A]#{calendario.iniciarBusca}', link: null }
+    ]);
+  });
+
+  it('envia o formulário do menu com a ação do item', async () => {
+    const pedidos: { caminho: string; valores?: Record<string, string> }[] = [];
+    const nav: Navegador = {
+      get: async (caminho) => (pedidos.push({ caminho }), pagina(PORTAL)),
+      post: async (caminho, valores) => (pedidos.push({ caminho, valores }), pagina('<p>ok</p>'))
+    };
+    await abrirDoMenu(nav, /declaracao de vinculo/i);
+    expect(pedidos[1]).toEqual({
+      caminho: 'https://sig.cefetmg.br/sigaa/portais/discente/discente.jsf',
+      valores: {
+        'menu:form_menu_discente': 'menu:form_menu_discente',
+        id: '123',
+        jscook_action: 'menu_form_menu_discente_j_id_jsp_1051466817_98_menu:A]#{declaracaoVinculo.emitirDeclaracao}',
+        'javax.faces.ViewState': 'j_id9'
+      }
+    });
+  });
+
+  it('sem o item, devolve null', async () => {
+    const nav: Navegador = { get: async () => pagina(PORTAL), post: async () => pagina('') };
+    expect(await abrirDoMenu(nav, /historico escolar/i)).toBeNull();
+  });
+});
+
+describe('calendário acadêmico', () => {
+  it('lista os calendários por ano', () => {
+    const lista =
+      pagina(`<form id="form" action="/sigaa/x.jsf"><input type="hidden" name="form" value="form"></form><table class="listagem"><caption>Lista de Calendários</caption>
+      <tr><td colspan="2">Calendário 2027</td></tr><tr><td>ENSINO PRESENCIAL</td><td>${LINK('27')}</td></tr>
+      <tr><td colspan="2">Calendário 2026</td></tr><tr><td>ENSINO PRESENCIAL</td><td>${LINK('26')}</td></tr></table>`);
+    expect(listarCalendarios(lista).map((l) => [l.ano, l.nome])).toEqual([
+      ['2027', 'ENSINO PRESENCIAL'],
+      ['2026', 'ENSINO PRESENCIAL']
+    ]);
+  });
+
+  it('lê períodos e bimestres', () => {
+    const linha = (a: string, b: string) => `<tr><td>${a}</td><td>${b}</td></tr>`;
+    const ver =
+      pagina(`<table><tr><th>Unidade Responsável:</th><td>COORDENAÇÃO DE REGISTRO ACADÊMICO - TM</td></tr><tr><th>Nível de Ensino:</th><td>TÉCNICO INTEGRADO</td></tr></table>
+      <table class="formulario"><caption>Calendário Acadêmico</caption>
+      <tr><th>Ano:</th><td>2026</td></tr><tr><th>Período Letivo:</th><td>De 23/02/2026 até 09/12/2026</td></tr>
+      <tr><th>Período de Confirmação de Vínculo dos Discentes:</th><td>De 02/02/2026 até 22/02/2026</td></tr>
+      <tr><td colspan="2" class="subFormulario">Calendário das Unidades:</td></tr>
+      <tr><td colspan="2"><table class="subFormulario">
+        <tr><td colspan="2">1o. Bimestre</td></tr>${linha('Início do 1o. Bimestre', '23/02/2026')}${linha('Fim do 1o. Bimestre', '08/05/2026')}${linha('Fim do Período de Lançamento de Notas', '09/12/2026')}
+        <tr><td colspan="2">4o. Bimestre</td></tr>${linha('Início do 4o. Bimestre', '05/10/2026')}${linha('Fim do 4o. Bimestre', '04/12/2026')}
+      </table></td></tr></table>`);
+    const c = lerVisualizacao(ver, ['2026', '2025']);
+    expect(c.ano).toBe('2026');
+    expect(c.nivel).toBe('TÉCNICO INTEGRADO');
+    expect(c.periodos).toEqual([
+      { nome: 'Período Letivo', inicio: '2026-02-23', fim: '2026-12-09' },
+      { nome: 'Período de Confirmação de Vínculo dos Discentes', inicio: '2026-02-02', fim: '2026-02-22' }
+    ]);
+    expect(c.etapas.map((e) => [e.nome, e.inicio, e.fim, e.eventos.length])).toEqual([
+      ['1º bimestre', '2026-02-23', '2026-05-08', 3],
+      ['4º bimestre', '2026-10-05', '2026-12-04', 2]
+    ]);
+  });
+});
+
+describe('estrutura curricular', () => {
+  const linha = (curso: string, cod: string, ano: string) =>
+    `<tr><td>${curso}</td><td>${cod}</td><td>${ano}</td><td>4680 h</td><td>Sim</td><td>${LINK(cod)}</td></tr>`;
+  const lista = pagina(`<form id="form" action="/sigaa/x.jsf"></form><table class="listagem"><tbody>
+    ${linha('TÉCNICO DE NÍVEL MÉDIO EM DESENVOLVIMENTO DE SISTEMAS', 'DS2027', '2027')}
+    ${linha('TÉCNICO DE NÍVEL MÉDIO EM DESENVOLVIMENTO DE SISTEMAS', '11309', '2017')}
+    ${linha('TÉCNICO DE NÍVEL MÉDIO EM EDIFICAÇÕES', 'EDF2025', '2025')}</tbody></table>`);
+
+  it('escolhe a do curso em vigor no ano de entrada', () => {
+    const linhas = listarEstruturas(lista);
+    expect(linhas).toHaveLength(3);
+    expect(escolherEstrutura(linhas, 'Técnico de Nível Médio em Desenvolvimento de Sistemas', 2024)?.codigo).toBe('11309');
+    expect(escolherEstrutura(linhas, 'Técnico de Nível Médio em Desenvolvimento de Sistemas', 2027)?.codigo).toBe('DS2027');
+    expect(escolherEstrutura(linhas, 'Técnico de Nível Médio em Edificações', 2026)?.codigo).toBe('EDF2025');
+  });
+
+  it('lê o resumo com as disciplinas de cada ano', () => {
+    const r = pagina(`<table class="formulario"><caption>Resumo da Estrutura Curricular</caption>
+      <tr><th>Código:</th><td>DS2027</td></tr><tr><th>Curso:</th><td>TÉCNICO DE NÍVEL MÉDIO EM DESENVOLVIMENTO DE SISTEMAS</td></tr><tr><th>Turno:</th><td>Matutino</td></tr>
+      <tr><td colspan="2">1º Ano</td></tr><tr><td>7FG.143 - ARTES</td><td>80 h</td></tr><tr><td>7DSIS.013 - FUNDAMENTOS DA PROGRAMAÇÃO</td><td>160 h</td></tr>
+      <tr><td colspan="2">2º Ano</td></tr><tr><td>7FG.161 - QUÍMICA - 2ª SÉRIE</td><td>80 h</td></tr></table>`);
+    expect(lerResumoEstrutura(r)).toEqual({
+      codigo: 'DS2027',
+      curso: 'Técnico de Nível Médio em Desenvolvimento de Sistemas',
+      turno: 'Matutino',
+      anos: [
+        {
+          ano: 1,
+          disciplinas: [
+            { codigo: '7FG.143', nome: 'Artes', cargaHoraria: 80 },
+            { codigo: '7DSIS.013', nome: 'Fundamentos da Programação', cargaHoraria: 160 }
+          ]
+        },
+        { ano: 2, disciplinas: [{ codigo: '7FG.161', nome: 'Química — 2ª série', cargaHoraria: 80 }] }
+      ]
+    });
+  });
+});
+
+describe('declaração', () => {
+  it('tira scripts e botões e aponta imagens para o SIGAA', () => {
+    const html = limparDeclaracao(
+      pagina(
+        `<html><head><link rel="stylesheet" href="/sigaa/css/declaracao.css"></head><body><div id="conteudo"><img src="/sigaa/img/brasao.png"><h2>DECLARAÇÃO</h2>
+        <p onclick="alert(1)">Código de verificação: ABC123</p><script>alert(2)</script><form><input type="button" value="Imprimir"></form></div></body></html>`,
+        'https://sig.cefetmg.br/sigaa/declaracao.jsf'
+      ),
+      'N0NCE'
+    );
+    expect(html).toContain('<base href="https://sig.cefetmg.br/">');
+    expect(html).toContain('https://sig.cefetmg.br/sigaa/css/declaracao.css');
+    expect(html).toContain('Código de verificação: ABC123');
+    expect(html).not.toMatch(/alert|onclick|type="button"/);
+    expect(html).toContain('<script nonce="N0NCE">');
+  });
+});

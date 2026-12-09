@@ -17,6 +17,7 @@ import {
   type Turma
 } from 'compartilhado';
 import { useAgora, useDados } from '../dados';
+import { aplicarAjustes, useAjustes } from '../ajustes';
 import { Icone } from '../componentes/Icone';
 import { ErroCarregar, Esqueleto, Migalhas, corDaArea, dataHora, dataPorExtenso } from '../componentes/Partes';
 import { calcularNovidades, lerFoto, salvarFoto, tirarFoto, type Foto } from '../novidades';
@@ -31,7 +32,8 @@ export function Hoje() {
   const [dia, setDia] = useState<DiaSigaa>(hoje && hoje <= 6 ? hoje : 2);
   const [mostrarConcluidas, setMostrarConcluidas] = useState(false);
 
-  const turmas = inicio.dados?.turmas ?? [];
+  const ajustes = useAjustes();
+  const turmas = aplicarAjustes(inicio.dados?.turmas ?? [], ajustes, inicio.dados?.horarios);
   const situacao = situacaoAgora(turmas, agora, inicio.dados?.horarios);
   const ehHoje = dia === hoje;
   const aulas = aulasDoDia(turmas, dia).map((a) => ({ ...a, estado: ehHoje ? estadoDaAula(a.faixa, agora) : ('futura' as const) }));

@@ -26,6 +26,12 @@ lê as páginas (técnica chamada web scraping ou raspagem) e entrega só o que 
   noturno e os cursos de graduação, na página de horários do campus Timóteo), acha a página da turma do
   aluno e usa o horário certo do grupo (G1/G2, T1/T2/T3), com sala, professor e a hora de cada aula
   lida do próprio PDF. Se o PDF não puder ser lido, vale o horário do SIGAA.
+- **Calendário acadêmico** do SIGAA: em que bimestre estamos, quantos dias faltam e as próximas datas.
+- **Estrutura curricular** do curso, por ano, marcando o que está sendo cursado.
+- **Declaração de vínculo**: o documento oficial emitido pelo SIGAA, aberto numa aba para imprimir ou salvar em PDF.
+- **Ajustar horário**: o aluno corrige à mão o horário de uma turma (fica salvo só no aparelho) e o app avisa
+  se o horário oficial mudar depois.
+- **Tela inicial com resumos**: aulas de hoje, boletim, calendário e atividades, cada um levando à tela completa.
 - **App instalável** (PWA): dá para adicionar à tela inicial do celular ou instalar no computador.
 - **Sobre**: aviso de que o app não é oficial, créditos e como os dados são tratados.
 - Laptop e celular com layouts próprios (barra de abas no celular).

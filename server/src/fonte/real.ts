@@ -8,6 +8,7 @@ import {
   type Anexo,
   type Area,
   type Atividade,
+  type CalendarioAcademico,
   type EstruturaCurricular,
   type Frequencia,
   type GrupoNotas,
@@ -19,10 +20,12 @@ import {
   type Turma
 } from 'compartilhado';
 import { ErroApi, erros, traduzirErro } from '../erros.js';
+import { PORTAL, itensDoMenu } from './portal.js';
+import { emitirDeclaracao, lerCalendario, lerEstrutura, type Documento, type NavegadorComArquivo } from './telas.js';
 import type { ContaSigaa, FonteSigaa } from './tipos.js';
 
-/** Disciplinas da formação técnica do curso de Desenvolvimento de Sistemas (código 7DSIS.*). */
-const CODIGO_TECNICO = /DSIS/i;
+/** Disciplinas da formação geral têm código "7FG.*"; as demais (7DSIS.*, 7EDF.*…) são técnicas. */
+const CODIGO_GERAL = /^\d*FG\./i;
 
 export class FonteReal implements FonteSigaa {
   constructor(private readonly url: string) {}
@@ -109,6 +112,7 @@ class ContaReal implements ContaSigaa {
   }
 
   async formatos(turmaId?: string): Promise<Record<string, string[]>> {
+    if (turmaId === 'menu') return { menu: await this.itensDoMenu() };
     if (!turmaId) return { atividades: (await this.vinculo()).activitiesSkipped ?? [] };
     const curso = await this.curso(turmaId);
     return { notas: curso.gradesTableShape ?? [], participantes: curso.membersShape ?? [], plano: curso.syllabusShape ?? [] };
@@ -214,9 +218,44 @@ class ContaReal implements ContaSigaa {
     };
   }
 
+  /** Navegação direta no portal (menu do SIGAA), para telas que a biblioteca não cobre. */
+  private navegador(): NavegadorComArquivo {
+    // Com mais de um vínculo, o SIGAA precisa saber qual está em uso.
+    const troca = (this.vinculoAtual as unknown as { bondSwitchUrl?: URL | null } | null)?.bondSwitchUrl;
+    const http = troca ? this.sigaa.httpFactory.createHttpWithBond(troca) : this.sigaa.httpFactory.createHttp();
+    return {
+      get: (caminho) => http.get(caminho, { noCache: true }),
+      post: (caminho, valores) => http.post(caminho, valores, { noCache: true }),
+      baixarPorPost: (caminho, valores, pasta) => http.downloadFileByPost(caminho, valores, pasta)
+    };
+  }
+
   async estrutura(): Promise<EstruturaCurricular> {
-    // A página "Estrutura Curricular" ainda não é lida pela biblioteca (falta o HTML real para testar).
-    throw new ErroApi(501, 'interno', 'A estrutura curricular ainda não é lida do SIGAA.');
+    const aluno = await this.aluno();
+    // A matrícula começa pelo ano de entrada (ex.: 2024…).
+    const ano = Number(aluno.matricula.slice(0, 4));
+    return lerEstrutura(this.navegador(), aluno.curso, ano > 1990 && ano < 2100 ? ano : null);
+  }
+
+  async calendario(ano: string | null): Promise<CalendarioAcademico> {
+    await this.vinculo();
+    const atual = String(new Date().getFullYear());
+    return lerCalendario(this.navegador(), ano, atual);
+  }
+
+  async declaracao(): Promise<Documento> {
+    await this.vinculo();
+    if (!this.vinculoAtivo) throw new ErroApi(409, 'invalido', 'A declaração de vínculo só pode ser emitida com o vínculo ativo.');
+    return emitirDeclaracao(this.navegador());
+  }
+
+  /** Itens do menu do portal ligados a estas telas (só os nomes), para o diagnóstico. */
+  async itensDoMenu(): Promise<string[]> {
+    await this.vinculo();
+    const portal = await this.navegador().get(PORTAL);
+    return itensDoMenu(portal, /calendario|estrutura|declara|atestado|vinculo/i).map(
+      (i) => `${i.rotulo} → ${i.acao ? 'ação do menu' : i.link ? 'link' : 'sem ação'}`
+    );
   }
 
   async sair(): Promise<void> {
@@ -229,7 +268,7 @@ class ContaReal implements ContaSigaa {
 }
 
 function paraTurma(c: CourseStudent): Turma {
-  const area: Area = CODIGO_TECNICO.test(c.code) ? 'tecnica' : 'geral';
+  const area: Area = CODIGO_GERAL.test(c.code) ? 'geral' : 'tecnica';
   return {
     id: c.id,
     codigo: c.code,

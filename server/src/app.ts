@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
@@ -186,6 +187,33 @@ export function criarApp({ config, fonte, sessoes, quadro }: Dependencias) {
     const sessao = req.sessao!;
     const id = String(req.params.id);
     res.json(await sessao.emCache(`plano:${id}`, VALIDADE.turmas, (c) => c.plano(id)));
+  });
+
+  api.get('/calendario', exigirSessao, async (req, res) => {
+    const ano = typeof req.query.ano === 'string' && /^\d{4}(\.\d)?$/.test(req.query.ano) ? req.query.ano : null;
+    res.json(await req.sessao!.emCache(`calendario:${ano ?? 'atual'}`, 6 * 60 * MINUTO, (c) => c.calendario(ano)));
+  });
+
+  /**
+   * Declaração de vínculo: o documento oficial do SIGAA, aberto numa aba nova para imprimir ou
+   * salvar em PDF. Não fica guardado (cada pedido emite de novo no SIGAA).
+   */
+  api.get('/declaracao', exigirSessao, async (req, res) => {
+    const doc = await req.sessao!.executar((c) => c.declaracao());
+    res.setHeader('Cache-Control', 'no-store');
+    if (doc.tipo === 'pdf') {
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader('Content-Disposition', 'inline; filename="declaracao-de-vinculo.pdf"');
+      res.send(doc.conteudo);
+      return;
+    }
+    const nonce = randomBytes(16).toString('base64');
+    const origemSigaa = new URL(config.urlSigaa).origin;
+    res.setHeader(
+      'Content-Security-Policy',
+      `default-src 'none'; img-src ${origemSigaa} data:; style-src ${origemSigaa} 'unsafe-inline'; font-src ${origemSigaa}; script-src 'nonce-${nonce}'; base-uri ${origemSigaa}/; form-action 'none'; frame-ancestors 'none'`
+    );
+    res.type('html').send(doc.conteudo.toString('utf8').replaceAll('__NONCE__', nonce));
   });
 
   api.get('/estrutura', exigirSessao, async (req, res) => {

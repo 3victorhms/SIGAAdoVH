@@ -134,11 +134,13 @@ export function Layout() {
               </>
             )}
             <ItemMenu href="/boletim" icone="boletim" rotulo="Boletim" />
+            <ItemMenu href="/calendario" icone="calendario" rotulo="Calendário acadêmico" />
             <ItemMenu href="/estrutura" icone="arquivo" rotulo="Estrutura curricular" />
+            {ativo && <ItemDocumento />}
             <ItemMenu href="/sobre" icone="aviso" rotulo="Sobre este app" />
             <h3>No SIGAA original</h3>
             <p className="pequeno apagado" style={{ margin: '0 8px 4px' }}>
-              Declaração de vínculo, calendário acadêmico, alterar senha e chamados ainda abrem o SIGAA (é preciso entrar lá também).
+              Histórico, alterar senha e chamados ainda abrem o SIGAA (é preciso entrar lá também).
             </p>
             <a className="item clicavel" href={SIGAA_ORIGINAL} target="_blank" rel="noreferrer">
               <Icone nome="externo" />
@@ -163,5 +165,20 @@ function ItemMenu({ href, icone, rotulo }: { href: string; icone: NomeIcone; rot
       <Icone nome={icone} />
       <span className="item-corpo item-titulo">{rotulo}</span>
     </NavLink>
+  );
+}
+
+/** Abre a declaração de vínculo oficial (emitida pelo SIGAA) numa aba nova, para imprimir ou salvar em PDF. */
+function ItemDocumento() {
+  return (
+    <a className="item clicavel" href="/api/declaracao" target="_blank" rel="noopener">
+      <Icone nome="declaracao" />
+      <span className="item-corpo">
+        <span className="item-titulo" style={{ display: 'block' }}>
+          Declaração de vínculo
+        </span>
+        <span className="item-sub">Documento oficial do SIGAA, abre numa aba nova</span>
+      </span>
+    </a>
   );
 }

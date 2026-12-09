@@ -12,11 +12,14 @@ import {
   type Frequencia,
   type Participantes,
   type PlanoDeCurso,
+  type RespostaInicio,
   type RespostaNotas,
   type RespostaTurma,
   type Tarefa
 } from 'compartilhado';
 import { useAgora, useDados } from '../dados';
+import { aplicarAjustes, useAjustes } from '../ajustes';
+import { AjustarHorario } from '../componentes/AjustarHorario';
 import { Icone } from '../componentes/Icone';
 import { ErroCarregar, Esqueleto, EtiquetaArea, Migalhas, MostrarSecao, dataCurta, dataHora } from '../componentes/Partes';
 import { Simulacao } from '../componentes/Simulacao';
@@ -37,7 +40,11 @@ export function TurmaPagina() {
     );
   }
 
-  const turma = dados?.turma;
+  const inicio = useDados<RespostaInicio>('/inicio');
+  const ajustes = useAjustes();
+  const [ajustando, setAjustando] = useState(false);
+  const turmaOficial = dados?.turma;
+  const turma = turmaOficial ? aplicarAjustes([turmaOficial], ajustes, inicio.dados?.horarios)[0] : undefined;
   const topicos = dados?.topicos.ok ? dados.topicos.dados : null;
   const tarefas = dados?.tarefas.ok ? dados.tarefas.dados : null;
 
@@ -87,7 +94,31 @@ export function TurmaPagina() {
               {turma.faixas.length
                 ? turma.faixas.map((f) => `${NOME_DIA[f.dia]}, ${rotuloHorario(f)}${f.sala ? ` (${f.sala})` : ''}`).join(' · ')
                 : turma.horarioOriginal || 'Sem horário no SIGAA'}
+              {turma.fonteHorario === 'manual' && (
+                <span className="etiqueta azul" style={{ marginLeft: 8 }}>
+                  ajustado por você
+                </span>
+              )}
+              {inicio.dados?.aluno.vinculoAtivo !== false && (
+                <button type="button" className="link-botao nao-imprimir" onClick={() => setAjustando(true)} style={{ marginLeft: 10 }}>
+                  <Icone nome="editar" tamanho={14} /> {turma.fonteHorario === 'manual' ? 'Alterar' : 'Ajustar horário'}
+                </button>
+              )}
             </p>
+            {turma.ajusteDesatualizado && (
+              <p className="aviso" style={{ marginTop: 8 }}>
+                O horário oficial desta turma mudou depois do seu ajuste. Confira e, se for o caso, volte ao oficial.
+              </p>
+            )}
+            {ajustando && turmaOficial && (
+              <AjustarHorario
+                turma={turma}
+                original={turmaOficial.faixas}
+                horarios={inicio.dados?.horarios ?? {}}
+                grade={inicio.dados?.grade ?? null}
+                aoFechar={() => setAjustando(false)}
+              />
+            )}
           </>
         )}
       </section>
