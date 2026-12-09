@@ -171,16 +171,13 @@ describe('relatar problema', () => {
   it('envia pelo GitHub quando dá, sem dados pessoais', async () => {
     const enviar = vi.fn(async () => true);
     const app = montar({ enviarRelato: enviar });
-    const r = await request(app)
-      .post('/api/relato')
-      .set(CABECALHO)
-      .send({
-        tipo: 'horario',
-        texto: 'Física aparece na terça. Minha matrícula é 20232003716, email a@b.com',
-        tela: '/horario',
-        versao: '2026-12-09',
-        plataforma: 'Android · Chrome'
-      });
+    const r = await request(app).post('/api/relato').set(CABECALHO).send({
+      tipo: 'horario',
+      texto: 'Física aparece na terça. Minha matrícula é 20232003716, email a@b.com',
+      tela: '/horario',
+      versao: '2026-12-09',
+      plataforma: 'Android · Chrome'
+    });
     expect(r.status).toBe(201);
     expect(r.body).toEqual({ enviado: true, link: null });
     const [titulo, corpo] = enviar.mock.calls[0] as unknown as [string, string];

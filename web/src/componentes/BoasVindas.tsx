@@ -42,11 +42,11 @@ const instalado = () => matchMedia('(display-mode: standalone)').matches || (nav
 const ehIos = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 
 /**
- * Apresentação na primeira visita: três telas curtas, uma vez só por aparelho. Fica marcada
+ * Apresentação na primeira visita: o que é o app e três telas curtas sobre o que ele faz, uma vez só por aparelho. Fica marcada
  * mesmo depois de sair da conta (não diz nada sobre a pessoa).
  */
 export function BoasVindas({ aoFechar }: { aoFechar: () => void }) {
-  const passos = instalado() ? 2 : 3;
+  const passos = instalado() ? 3 : 4;
   const [passo, setPasso] = useState(0);
   const fechar = () => {
     marcarComoVisto();
@@ -72,6 +72,31 @@ export function BoasVindas({ aoFechar }: { aoFechar: () => void }) {
       <div className="boas-vindas-corpo">
         {passo === 0 && (
           <>
+            <div className="bv-ilustracao bv-antes-depois" aria-hidden="true">
+              <div className="bv-sigaa">
+                <span className="bv-sigaa-topo">SIGAA · Portal do Discente</span>
+                <span className="bv-linha" />
+                <span className="bv-linha curta" />
+                <span className="bv-linha" />
+                <span className="bv-linha curta" />
+              </div>
+              <Icone nome="direita" tamanho={22} espessura={2.4} />
+              <div className="bv-app">
+                <span className="bv-app-cartao">Notas</span>
+                <span className="bv-app-cartao">Horário</span>
+                <span className="bv-app-cartao">Faltas</span>
+              </div>
+            </div>
+            <h1 id="titulo-boas-vindas">O seu SIGAA, mais simples</h1>
+            <p>
+              O SIGAA do VH mostra as mesmas informações do SIGAA do CEFET-MG (notas, faltas, horário, turmas e materiais), organizadas para achar rápido, até
+              no celular.
+            </p>
+            <p>Ele não é o sistema oficial: em caso de dúvida, vale o que está no SIGAA, que fica a um toque no menu.</p>
+          </>
+        )}
+        {passo === 1 && (
+          <>
             <div className="bv-ilustracao" aria-hidden="true">
               <p className="rotulo">Agora</p>
               <strong style={{ fontSize: 18 }}>Desenvolvimento Baseado em Frameworks</strong>
@@ -93,7 +118,7 @@ export function BoasVindas({ aoFechar }: { aoFechar: () => void }) {
             <p>A tela inicial mostra a aula de agora, como está o boletim e o que vence nesta semana. Toque num cartão para abrir os detalhes.</p>
           </>
         )}
-        {passo === 1 && (
+        {passo === 2 && (
           <>
             <div className="bv-ilustracao" aria-hidden="true">
               <div className="bv-grade">
@@ -117,7 +142,7 @@ export function BoasVindas({ aoFechar }: { aoFechar: () => void }) {
             </p>
           </>
         )}
-        {passo === 2 && (
+        {passo === 3 && (
           <>
             <div className="bv-ilustracao" aria-hidden="true">
               <Icone nome="baixar" tamanho={40} />
@@ -151,7 +176,7 @@ export function BoasVindas({ aoFechar }: { aoFechar: () => void }) {
             Voltar
           </button>
         )}
-        {passo === 2 && pedidoInstalar ? (
+        {passo === 3 && pedidoInstalar ? (
           <button
             type="button"
             className="botao"

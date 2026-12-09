@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SigaaPageIFSC } from 'sigaa-api-cefet';
-import { abrirDoMenu, itensDoMenu, type Navegador } from './portal.js';
+import { abrirDoMenu, itensDoMenu, resumoDoMenu, type Navegador } from './portal.js';
 import { escolherEstrutura, lerResumoEstrutura, lerVisualizacao, listarCalendarios, listarEstruturas, limparDeclaracao } from './telas.js';
 
 // HTML montado a partir das telas do SIGAA do CEFET-MG (sem dados pessoais).
@@ -144,5 +144,42 @@ describe('declaração', () => {
     expect(html).toContain('Código de verificação: ABC123');
     expect(html).not.toMatch(/alert|onclick|type="button"/);
     expect(html).toContain('<script nonce="N0NCE">');
+  });
+});
+
+describe('menu do portal em outros formatos', () => {
+  const portal = (script: string) =>
+    ({
+      url: new URL('https://sig.cefetmg.br/sigaa/portais/discente/discente.jsf'),
+      body: `<html><head><title>SIGAA - Portal do Discente</title></head><body><form id="menu:form_menu_discente" name="menu:form_menu_discente" action="/sigaa/portais/discente/discente.jsf"><input type="hidden" name="jscook_action"></form><script type="text/javascript"><!--\n${script}\n--></script></body></html>`,
+      $: () => ({ each: () => undefined })
+    }) as unknown as Parameters<typeof itensDoMenu>[0];
+
+  it('acha itens dentro de "Ensino", com a ação no 3º campo, entidades e comentários', () => {
+    const p = portal(`var menu_form_menu_discente_j_id_jsp_1_98_menu =
+[[null, 'Ensino', null, null, null,
+  [null, 'Consultar Minhas Notas', 'menu_form_menu_discente_j_id_jsp_1_98_menu:A]#{ relatorioNotasAluno.gerarRelatorio }', null, null],
+  _cmSplit,
+  [null, 'Calend&aacute;rio Acad\u00eamico', 'menu_form_menu_discente_j_id_jsp_1_98_menu:A]#{calendario.iniciarBusca}', null, null], // comentário
+  [null, 'Documentos', null, null, null,
+    [null, 'Emitir Atestado de Matr\\u00edcula', 'menu_form_menu_discente_j_id_jsp_1_98_menu:A]#{atestadoMatricula.gerar}', null, null],
+    [null, 'Declara\u00e7\u00e3o de V\u00ednculo', 'menu_form_menu_discente_j_id_jsp_1_98_menu:A]#{declaracaoVinculo.emitirDeclaracao}', null, null]
+  ]
+ ],
+ [null, 'Outros', null, null, null, [null, 'Estrutura Curricular', '/sigaa/graduacao/curriculo/lista.jsf', null, null]]
+];
+cmDraw ('menu_form_menu_discente_j_id_jsp_1_98_menu', menu_form_menu_discente_j_id_jsp_1_98_menu, 'hbr', cmThemeOffice, 'ThemeOffice');`);
+    expect(itensDoMenu(p, /calendario academico/i)).toEqual([
+      { rotulo: 'Calendário Acadêmico', acao: 'menu_form_menu_discente_j_id_jsp_1_98_menu:A]#{calendario.iniciarBusca}', link: null }
+    ]);
+    expect(itensDoMenu(p, /declaracao de vinculo|atestado de matricula/i).map((i) => i.acao)).toEqual([
+      'menu_form_menu_discente_j_id_jsp_1_98_menu:A]#{atestadoMatricula.gerar}',
+      'menu_form_menu_discente_j_id_jsp_1_98_menu:A]#{declaracaoVinculo.emitirDeclaracao}'
+    ]);
+    expect(itensDoMenu(p, /estruturas? curricular/i)).toEqual([{ rotulo: 'Estrutura Curricular', acao: null, link: '/sigaa/graduacao/curriculo/lista.jsf' }]);
+    const resumo = resumoDoMenu(p);
+    expect(resumo.itens).toContain('Ensino | ');
+    expect(resumo.itens).toContain('  Calendário Acadêmico [ação]');
+    expect(resumo.titulo).toBe('SIGAA - Portal do Discente');
   });
 });

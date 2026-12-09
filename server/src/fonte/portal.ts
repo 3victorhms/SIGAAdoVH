@@ -1,4 +1,5 @@
 import type { Page, SigaaForm } from 'sigaa-api-cefet';
+import { log } from '../log.js';
 
 // Elementos do cheerio (a biblioteca não exporta o tipo).
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -28,19 +29,115 @@ export interface ItemMenu {
   link: string | null;
 }
 
+/** Um item do JSCookMenu: [ícone, 'Texto', 'ação ou link', alvo, 'descrição', ...subitens]. */
+export interface NoMenu {
+  rotulo: string;
+  url: string | null;
+  filhos: NoMenu[];
+}
+
+/**
+ * Lê as árvores do JSCookMenu que estão nos <script> do portal. Todos os itens (inclusive os de
+ * "Ensino") já vêm na página: clicar em "Ensino" só mostra o submenu. A ação de cada item tem "]"
+ * dentro ("...:A]#{calendario.iniciarBusca}"), por isso a leitura é feita por um analisador de
+ * listas do JavaScript, e não por expressão regular.
+ */
+export function lerMenus(html: string): NoMenu[] {
+  const menus: NoMenu[] = [];
+  for (const script of html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/gi)) {
+    const codigo = script[1]!;
+    if (!/cmDraw|jscook|_menu\s*=/i.test(codigo)) continue;
+    for (const m of codigo.matchAll(/=\s*\[/g)) {
+      const valor = lerLiteral(codigo, m.index! + m[0].length - 1);
+      if (Array.isArray(valor?.valor)) menus.push(...paraNos(valor.valor));
+    }
+  }
+  return menus;
+}
+
+function paraNos(lista: unknown[]): NoMenu[] {
+  const nos: NoMenu[] = [];
+  for (const item of lista) {
+    if (!Array.isArray(item) || typeof item[1] !== 'string') continue;
+    // A ação JSF pode vir no lugar do link (3º campo) ou da descrição (5º); o link vazio é "javascript:void(0)".
+    const campos = [item[2], item[4]].filter((c): c is string => typeof c === 'string' && c.length > 0);
+    const url = campos.find((c) => /:A\]#\{/.test(c)) ?? campos.find((c) => /\/sigaa\//.test(c)) ?? null;
+    nos.push({ rotulo: limparRotulo(item[1]), url, filhos: paraNos(item.slice(5)) });
+  }
+  return nos;
+}
+
+/** Analisador mínimo de literais do JavaScript: listas, textos, null, números e nomes soltos. */
+function lerLiteral(t: string, i: number): { valor: unknown; fim: number } | null {
+  const pular = (j: number) => {
+    while (j < t.length) {
+      if (/\s/.test(t[j]!)) j++;
+      else if (t.startsWith('//', j)) j = t.indexOf('\n', j) === -1 ? t.length : t.indexOf('\n', j);
+      else if (t.startsWith('/*', j)) j = t.indexOf('*/', j) === -1 ? t.length : t.indexOf('*/', j) + 2;
+      else break;
+    }
+    return j;
+  };
+  i = pular(i);
+  const c = t[i];
+  if (c === '[') {
+    const lista: unknown[] = [];
+    let j = pular(i + 1);
+    if (t[j] === ']') return { valor: lista, fim: j + 1 };
+    for (let guarda = 0; guarda < 5000; guarda++) {
+      const item = lerLiteral(t, j);
+      if (!item) return null;
+      lista.push(item.valor);
+      j = pular(item.fim);
+      if (t[j] === ',') {
+        j = pular(j + 1);
+        if (t[j] === ']') return { valor: lista, fim: j + 1 };
+        continue;
+      }
+      if (t[j] === ']') return { valor: lista, fim: j + 1 };
+      return null;
+    }
+    return null;
+  }
+  if (c === "'" || c === '"') {
+    let s = '';
+    for (let j = i + 1; j < t.length; j++) {
+      const ch = t[j]!;
+      if (ch === '\\') {
+        const prox = t[j + 1]!;
+        if (prox === 'u') {
+          s += String.fromCharCode(parseInt(t.slice(j + 2, j + 6), 16));
+          j += 5;
+        } else {
+          s += prox === 'n' ? '\n' : prox;
+          j++;
+        }
+      } else if (ch === c) return { valor: s, fim: j + 1 };
+      else s += ch;
+    }
+    return null;
+  }
+  const palavra = t.slice(i).match(/^[\w.$-]+/)?.[0];
+  if (!palavra) return null;
+  return { valor: palavra === 'null' ? null : /^-?\d/.test(palavra) ? Number(palavra) : palavra, fim: i + palavra.length };
+}
+
 /** Itens do menu do portal cujo texto combina com o padrão (o padrão é testado sem acentos). */
 export function itensDoMenu(portal: Page, padrao: RegExp): ItemMenu[] {
   const html = portal.body;
   const itens: ItemMenu[] = [];
-  // 1. Itens do JSCookMenu: [ícone, 'Texto', 'link', alvo, 'ação'] dentro de <script>.
-  for (const m of html.matchAll(/\[\s*(?:null|'[^']*'|"[^"]*")\s*,\s*(['"])((?:(?!\1).)*?)\1\s*,([^[\]]*?(?:\][^,[\]]*)?)\]/g)) {
-    const rotulo = limparRotulo(m[2]!);
-    if (!padrao.test(semAcento(rotulo))) continue;
-    const resto = m[3] ?? '';
-    const acao = resto.match(ACAO)?.[0] ?? null;
-    const link = resto.match(/['"](\/sigaa\/[^'"]+)['"]/)?.[1] ?? null;
-    itens.push({ rotulo, acao, link });
-  }
+  // 1. Árvores do JSCookMenu.
+  const visitar = (nos: NoMenu[]) => {
+    for (const no of nos) {
+      if (padrao.test(semAcento(no.rotulo)) && no.url) {
+        const acao = no.url.match(ACAO)?.[0] ?? (/:A\]#\{/.test(no.url) ? no.url : null);
+        const link = no.url.startsWith('/sigaa/') ? no.url : (no.url.match(/['"](\/sigaa\/[^'"]+)['"]/)?.[1] ?? null);
+        itens.push({ rotulo: no.rotulo, acao, link });
+      }
+      visitar(no.filhos);
+    }
+  };
+  visitar(lerMenus(html));
   // 2. Ação logo depois do texto, se o formato do script for outro.
   if (itens.length === 0) {
     const texto = semAcento(html);
@@ -59,10 +156,71 @@ export function itensDoMenu(portal: Page, padrao: RegExp): ItemMenu[] {
   return itens;
 }
 
+/**
+ * Como está o menu do portal, sem dados pessoais (só os nomes dos itens, que são iguais para
+ * todos os alunos). Vai para o log quando um item não é achado, para corrigir a leitura.
+ */
+export function resumoDoMenu(portal: Page): Record<string, string | number | boolean | null> {
+  const menus = lerMenus(portal.body);
+  const nomes = (nos: NoMenu[], prof: number): string[] =>
+    nos.flatMap((n) => [
+      `${'  '.repeat(prof)}${n.rotulo.replace(/\d{4,}/g, '#').slice(0, 50)}${n.url ? (/:A\]#\{/.test(n.url) ? ' [ação]' : ' [link]') : ''}`,
+      ...(prof < 2 ? nomes(n.filhos, prof + 1) : [])
+    ]);
+  const scripts = [...portal.body.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/gi)].map((m) => m[1]!).filter((c) => /cmDraw|jscook/i.test(c));
+  const ensino = scripts.join('\n').search(/Ensino/);
+  return {
+    pagina: new URL(portal.url).pathname,
+    titulo: (portal.body.match(/<title>([^<]*)<\/title>/i)?.[1] ?? '').trim().slice(0, 60),
+    formMenu: /form_menu_discente/.test(portal.body),
+    scriptsDoMenu: scripts.length,
+    itens: nomes(menus, 0).slice(0, 120).join(' | '),
+    // Sem árvore lida: um pedaço do script do menu (só código e nomes de itens), para ver o formato.
+    trecho:
+      menus.length === 0 && ensino >= 0
+        ? scripts
+            .join('\n')
+            .slice(ensino, ensino + 600)
+            .replace(/\d{5,}/g, '#')
+        : null
+  };
+}
+
+const ENTIDADES: Record<string, string> = {
+  nbsp: ' ',
+  amp: '&',
+  quot: '"',
+  apos: "'",
+  lt: '<',
+  gt: '>',
+  aacute: 'á',
+  eacute: 'é',
+  iacute: 'í',
+  oacute: 'ó',
+  uacute: 'ú',
+  atilde: 'ã',
+  otilde: 'õ',
+  acirc: 'â',
+  ecirc: 'ê',
+  ocirc: 'ô',
+  agrave: 'à',
+  ccedil: 'ç',
+  Aacute: 'Á',
+  Eacute: 'É',
+  Iacute: 'Í',
+  Oacute: 'Ó',
+  Uacute: 'Ú',
+  Atilde: 'Ã',
+  Otilde: 'Õ',
+  Ccedil: 'Ç'
+};
+
 function limparRotulo(s: string): string {
   return s
     .replace(/<[^>]+>/g, ' ')
-    .replace(/&nbsp;/g, ' ')
+    .replace(/&#(\d+);/g, (_, n: string) => String.fromCharCode(Number(n)))
+    .replace(/&#x([\da-f]+);/gi, (_, n: string) => String.fromCharCode(parseInt(n, 16)))
+    .replace(/&(\w+);/g, (m, nome: string) => ENTIDADES[nome] ?? m)
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -71,7 +229,10 @@ function limparRotulo(s: string): string {
 export async function abrirDoMenu(nav: Navegador, padrao: RegExp): Promise<Page | null> {
   const portal = await nav.get(PORTAL);
   const item = itensDoMenu(portal, padrao).find((i) => i.acao || i.link);
-  if (!item) return null;
+  if (!item) {
+    log('aviso', 'menu_nao_achado', { procurado: padrao.source, ...resumoDoMenu(portal) });
+    return null;
+  }
   if (item.link && !item.acao) return nav.get(item.link);
 
   // Envia o formulário do menu com a ação do item.
