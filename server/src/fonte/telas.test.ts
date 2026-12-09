@@ -1,7 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { SigaaPageIFSC } from 'sigaa-api-cefet';
 import { abrirDoMenu, itensDoMenu, resumoDoMenu, type Navegador } from './portal.js';
-import { escolherEstrutura, lerResumoEstrutura, lerVisualizacao, listarCalendarios, listarEstruturas, limparDeclaracao } from './telas.js';
+import {
+  buscarEstruturaDoCurso,
+  emitirDeclaracao,
+  melhorOpcao,
+  escolherEstrutura,
+  lerResumoEstrutura,
+  lerVisualizacao,
+  listarCalendarios,
+  listarEstruturas,
+  limparDeclaracao
+} from './telas.js';
 
 // HTML montado a partir das telas do SIGAA do CEFET-MG (sem dados pessoais).
 const pagina = (body: string, url = 'https://sig.cefetmg.br/sigaa/portais/discente/discente.jsf') =>
@@ -202,5 +212,57 @@ describe('menu desenhado a partir de HTML', () => {
       'menu_form_menu_discente_j_id_jsp_1_98_menu:A]#{declaracaoVinculo.emitir}'
     );
     expect(resumoDoMenu(p).itensHtml).toContain('Calendário Acadêmico → #{calendario.iniciarBusca}');
+  });
+});
+
+describe('estrutura curricular pela busca', () => {
+  it('escolhe o curso do aluno e aperta Buscar', async () => {
+    const busca = pagina(
+      `<html><body><div class="erros">form:curso: Campo obrigatório não informado</div>
+<form id="form" name="form" action="/sigaa/geral/estrutura_curricular/busca_geral.jsf" method="post">
+<input type="hidden" name="form" value="form"><input type="checkbox" name="form:checkCurso" value="true">
+<select name="form:curso"><option value="0">-- SELECIONE --</option><option value="11">TÉCNICO EM EDIFICAÇÕES - TIMÓTEO</option>
+<option value="22">TÉCNICO DE NÍVEL MÉDIO EM DESENVOLVIMENTO DE SISTEMAS - TIMÓTEO</option></select>
+<input type="submit" name="form:buscar" value="Buscar"><input type="submit" name="form:cancelar" value="Cancelar">
+<input type="hidden" name="javax.faces.ViewState" value="j_id3"></form></body></html>`,
+      'https://sig.cefetmg.br/sigaa/geral/estrutura_curricular/busca_geral.jsf'
+    );
+    const enviados: [string, Record<string, string>][] = [];
+    const nav: Navegador = { get: async () => busca, post: async (url, v) => (enviados.push([url, v]), busca) };
+    await buscarEstruturaDoCurso(nav, busca, 'TÉCNICO DE NÍVEL MÉDIO EM DESENVOLVIMENTO DE SISTEMAS');
+    expect(enviados[0]![0]).toBe('https://sig.cefetmg.br/sigaa/geral/estrutura_curricular/busca_geral.jsf');
+    expect(enviados[0]![1]).toEqual({ form: 'form', 'form:curso': '22', 'form:checkCurso': 'true', 'form:buscar': 'Buscar', 'javax.faces.ViewState': 'j_id3' });
+  });
+
+  it('acha a opção mesmo com nomes um pouco diferentes', () => {
+    const op = [{ texto: 'EDIFICAÇÕES' }, { texto: 'DESENVOLVIMENTO DE SISTEMAS (INTEGRADO) - TIMÓTEO' }];
+    expect(melhorOpcao(op, 'Técnico em Desenvolvimento de Sistemas')).toBe(op[1]);
+    expect(melhorOpcao(op, 'Mecatrônica')).toBeNull();
+  });
+});
+
+describe('declaração que já vem em PDF pelo menu', () => {
+  it('baixa como arquivo e devolve o PDF', async () => {
+    const { writeFile } = await import('node:fs/promises');
+    const portal =
+      pagina(`<html><body><form id="menu:form_menu_discente" name="menu:form_menu_discente" action="/sigaa/portais/discente/discente.jsf"><input type="hidden" name="jscook_action"></form>
+<div style="display:none"><ul><li><a href="#">Ensino</a><ul><li><a href="menu_form_menu_discente_j_id_jsp_1_98_menu:A]#{declaracaoVinculo.emitir}">Declara&#231;&#227;o de V&#237;nculo</a></li></ul></li></ul></div></body></html>`);
+    let pedidos = 0;
+    const nav = {
+      get: async () => portal,
+      post: async () => {
+        throw new Error('não devia abrir como página');
+      },
+      baixarPorPost: async (_url: string, valores: Record<string, string>, destino: string) => {
+        pedidos++;
+        expect(valores.jscook_action).toBe('menu_form_menu_discente_j_id_jsp_1_98_menu:A]#{declaracaoVinculo.emitir}');
+        await writeFile(destino, '%PDF-1.4 teste');
+        return destino;
+      }
+    };
+    const doc = await emitirDeclaracao(nav);
+    expect(doc.tipo).toBe('pdf');
+    expect(doc.conteudo.toString()).toBe('%PDF-1.4 teste');
+    expect(pedidos).toBe(1);
   });
 });

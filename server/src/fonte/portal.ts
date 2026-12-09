@@ -260,15 +260,18 @@ function limparRotulo(s: string): string {
     .trim();
 }
 
-/** Abre o primeiro item do menu do portal cujo texto combine com o padrão. */
-export async function abrirDoMenu(nav: Navegador, padrao: RegExp): Promise<Page | null> {
+/** O pedido que abre um item do menu: o envio do formulário do menu (com a ação) ou um link. */
+export type PassoMenu = { tipo: 'post'; url: string; valores: Record<string, string> } | { tipo: 'link'; url: string };
+
+/** Acha o primeiro item do menu cujo texto combine com o padrão e monta o pedido que o abre. */
+export async function prepararDoMenu(nav: Navegador, padrao: RegExp): Promise<PassoMenu | null> {
   const portal = await nav.get(PORTAL);
   const item = itensDoMenu(portal, padrao).find((i) => i.acao || i.link);
   if (!item) {
     log('aviso', 'menu_nao_achado', { procurado: padrao.source, ...resumoDoMenu(portal) });
     return null;
   }
-  if (item.link && !item.acao) return nav.get(item.link);
+  if (item.link && !item.acao) return { tipo: 'link', url: item.link };
 
   // Envia o formulário do menu com a ação do item.
   const form = portal
@@ -283,7 +286,14 @@ export async function abrirDoMenu(nav: Navegador, padrao: RegExp): Promise<Page 
   valores['jscook_action'] = item.acao!;
   const nomeForm = form.attr('name') ?? form.attr('id');
   if (nomeForm && !(nomeForm in valores)) valores[nomeForm] = nomeForm;
-  return nav.post(new URL(form.attr('action') ?? PORTAL, portal.url).toString(), valores);
+  return { tipo: 'post', url: new URL(form.attr('action') ?? PORTAL, portal.url).toString(), valores };
+}
+
+/** Abre o primeiro item do menu do portal cujo texto combine com o padrão. */
+export async function abrirDoMenu(nav: Navegador, padrao: RegExp): Promise<Page | null> {
+  const passo = await prepararDoMenu(nav, padrao);
+  if (!passo) return null;
+  return passo.tipo === 'link' ? nav.get(passo.url) : nav.post(passo.url, passo.valores);
 }
 
 /** Segue um link JSF (onclick com jsfcljs) de uma página. */

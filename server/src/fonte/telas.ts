@@ -1,10 +1,11 @@
 import { tmpdir } from 'node:os';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Page } from 'sigaa-api-cefet';
 import { formatarNome, type CalendarioAcademico, type EstruturaCurricular, type EtapaCalendario } from 'compartilhado';
 import { ErroApi, erros } from '../erros.js';
-import { abrirDoMenu, avisoDaPagina, clicar, dataIso, texto, type Navegador } from './portal.js';
+import { log } from '../log.js';
+import { abrirDoMenu, avisoDaPagina, clicar, dataIso, prepararDoMenu, texto, type Navegador } from './portal.js';
 
 // Elementos do cheerio (a biblioteca não exporta o tipo).
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -110,12 +111,21 @@ function arrumarEtapa(nome: string): string {
 // ------------------------------------------------------------------ estrutura curricular
 
 export async function lerEstrutura(nav: Navegador, curso: string, anoEntrada: number | null): Promise<EstruturaCurricular> {
-  const lista = await abrirDoMenu(nav, /estruturas? curricular/i);
+  let lista = await abrirDoMenu(nav, /estruturas? curricular/i);
   if (!lista) throw erros.naoEncontrado('Não achei a estrutura curricular no menu do SIGAA.');
   if (/Resumo da Estrutura/i.test(lista.body)) return lerResumoEstrutura(lista);
 
+  // Tela de busca: escolhe o curso do aluno e busca, como uma pessoa faria.
+  if (listarEstruturas(lista).length === 0) {
+    const buscada = await buscarEstruturaDoCurso(nav, lista, curso);
+    if (buscada) lista = buscada;
+    if (/Resumo da Estrutura/i.test(lista.body)) return lerResumoEstrutura(lista);
+  }
   const linhas = listarEstruturas(lista);
-  if (linhas.length === 0) throw erros.naoEncontrado(avisoDaPagina(lista) ?? 'O SIGAA não mostrou nenhuma estrutura curricular.');
+  if (linhas.length === 0) {
+    log('aviso', 'estrutura_nao_listada', formatoDoFormulario(lista));
+    throw erros.naoEncontrado(avisoDaPagina(lista) ?? 'O SIGAA não mostrou nenhuma estrutura curricular.');
+  }
   const escolhida = escolherEstrutura(linhas, curso, anoEntrada);
   if (!escolhida) throw erros.naoEncontrado('Não achei a estrutura curricular do seu curso.');
   return lerResumoEstrutura(await clicar(nav, lista, escolhida.onclick));
@@ -157,6 +167,92 @@ export function listarEstruturas(pagina: Page): LinhaEstrutura[] {
   });
   // Sem duplicatas (a busca pega a mesma linha por dois seletores).
   return linhas.filter((l, i) => linhas.findIndex((o) => o.codigo === l.codigo && o.curso === l.curso) === i);
+}
+
+/**
+ * Preenche a busca de estruturas curriculares: marca o filtro de curso, escolhe a opção mais
+ * parecida com o curso do aluno e aperta "Buscar".
+ */
+export async function buscarEstruturaDoCurso(nav: Navegador, pagina: Page, curso: string): Promise<Page | null> {
+  const select = pagina
+    .$('select[name]')
+    .filter((_: number, el: El) => /curso/i.test(pagina.$(el).attr('name') ?? ''))
+    .first();
+  const form = select.closest('form');
+  if (select.length === 0 || form.length === 0) return null;
+  const opcoes: { valor: string; texto: string }[] = select
+    .find('option')
+    .toArray()
+    .map((o: El) => ({ valor: String(pagina.$(o).attr('value') ?? ''), texto: texto(pagina, o) }))
+    .filter((o: { valor: string; texto: string }) => o.valor && !/^(0|-1)$/.test(o.valor) && !/selecione/i.test(o.texto));
+  const opcao = melhorOpcao(opcoes, curso);
+  if (!opcao) return null;
+
+  const valores: Record<string, string> = {};
+  form.find('input[name], select[name], textarea[name]').each((_: number, el: El) => {
+    const e = pagina.$(el);
+    const tipo = (e.attr('type') ?? '').toLowerCase();
+    if (tipo === 'submit' || tipo === 'button' || tipo === 'image') return;
+    if ((tipo === 'checkbox' || tipo === 'radio') && e.attr('checked') === undefined) return;
+    valores[e.attr('name')!] = String(e.val() ?? '');
+  });
+  valores[select.attr('name')!] = opcao.valor;
+  // O filtro de curso costuma ter uma caixa para marcar ao lado.
+  form.find('input[type="checkbox"][name]').each((_: number, el: El) => {
+    const nome = pagina.$(el).attr('name') ?? '';
+    if (/curso/i.test(nome)) valores[nome] = String(pagina.$(el).attr('value') ?? 'on');
+  });
+  const botao = form
+    .find('input[type="submit"], button[name]')
+    .filter((_: number, b: El) => /buscar|pesquisar|consultar/i.test(`${pagina.$(b).val() ?? ''} ${pagina.$(b).text()}`))
+    .first();
+  if (botao.attr('name')) valores[botao.attr('name')!] = String(botao.val() ?? 'Buscar');
+  const nomeForm = form.attr('name') ?? form.attr('id');
+  if (nomeForm && !(nomeForm in valores)) valores[nomeForm] = nomeForm;
+  return nav.post(new URL(form.attr('action') ?? pagina.url.toString(), pagina.url).toString(), valores);
+}
+
+/** Opção do curso: a que contém o nome do curso (ou é contida nele), senão a com mais palavras em comum. */
+export function melhorOpcao<T extends { texto: string }>(opcoes: T[], curso: string): T | null {
+  const norm = (s: string) =>
+    semAcento(s)
+      .toUpperCase()
+      .replace(/[^A-Z ]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  const alvo = norm(curso);
+  const exata =
+    opcoes.find((o) => norm(o.texto) === alvo) ??
+    opcoes.find((o) => norm(o.texto).includes(alvo) || (norm(o.texto).length > 10 && alvo.includes(norm(o.texto))));
+  if (exata) return exata;
+  const palavras = new Set(alvo.split(' ').filter((p) => p.length > 3));
+  let melhor: T | null = null;
+  let pontos = 0;
+  for (const o of opcoes) {
+    const p = norm(o.texto)
+      .split(' ')
+      .filter((w) => palavras.has(w)).length;
+    if (p > pontos) [melhor, pontos] = [o, p];
+  }
+  return pontos >= 2 ? melhor : null;
+}
+
+/** Nomes dos campos e botões de uma página com formulário (sem valores), para o log. */
+function formatoDoFormulario(pagina: Page): Record<string, string | number | boolean | null> {
+  const campos = pagina
+    .$('input[name], select[name], button[name]')
+    .toArray()
+    .map(
+      (el: El) =>
+        `${el.tagName}${pagina.$(el).attr('type') ? `:${pagina.$(el).attr('type')}` : ''} ${pagina.$(el).attr('name')}${el.tagName === 'select' ? ` (${pagina.$(el).find('option').length} opções)` : ''}`
+    )
+    .filter((c: string) => !/ViewState/i.test(c));
+  return {
+    pagina: new URL(pagina.url).pathname,
+    titulo: texto(pagina, pagina.$('h2, .titulo, legend').first()).slice(0, 60),
+    campos: campos.slice(0, 40).join(' | '),
+    aviso: (avisoDaPagina(pagina) ?? '').slice(0, 120)
+  };
 }
 
 /** A do curso do aluno, em vigor no ano em que ele entrou (a mais nova que não é posterior). */
@@ -230,7 +326,15 @@ export interface NavegadorComArquivo extends Navegador {
  * "Emitir"/"Gerar", aperta o botão uma vez.
  */
 export async function emitirDeclaracao(nav: NavegadorComArquivo): Promise<Documento> {
-  let pagina = await abrirDoMenu(nav, /declaracao de vinculo|atestado de matricula/i);
+  const MENU = /declaracao de vinculo|atestado de matricula/i;
+  const passo = await prepararDoMenu(nav, MENU);
+  if (!passo) throw erros.naoEncontrado('Não achei a declaração de vínculo no menu do SIGAA.');
+  // No CEFET-MG o item do menu já devolve o PDF: baixa direto, como arquivo (o texto de uma página estraga o PDF).
+  if (passo.tipo === 'post') {
+    const pdf = await tentarPdf(nav, passo.url, passo.valores);
+    if (pdf) return pdf;
+  }
+  let pagina = passo.tipo === 'link' ? await nav.get(passo.url) : await abrirDoMenu(nav, MENU);
   if (!pagina) throw erros.naoEncontrado('Não achei a declaração de vínculo no menu do SIGAA.');
   if (!ehPdf(pagina) && !pareceDeclaracao(pagina)) {
     const botao = pagina
@@ -246,9 +350,9 @@ export async function emitirDeclaracao(nav: NavegadorComArquivo): Promise<Docume
       const nome = botao.attr('name');
       if (nome) valores[nome] = String(botao.val() ?? '');
       const acao = new URL(form.attr('action') ?? pagina.url.toString(), pagina.url).toString();
-      const seguinte = await nav.post(acao, valores);
-      if (ehPdf(seguinte)) return baixarPdf(nav, acao, valores);
-      pagina = seguinte;
+      const pdf = await tentarPdf(nav, acao, valores);
+      if (pdf) return pdf;
+      pagina = await nav.post(acao, valores);
     }
   }
   if (ehPdf(pagina)) throw new ErroApi(502, 'sigaa_indisponivel', 'O SIGAA mandou a declaração em PDF por um caminho que o app ainda não sabe baixar.');
@@ -265,11 +369,21 @@ function pareceDeclaracao(pagina: Page): boolean {
   return /declara|atesta/i.test(pagina.body) && /c[oó]digo de (verifica|autentica)|autenticidade|v[ií]nculo/i.test(pagina.body);
 }
 
-async function baixarPdf(nav: NavegadorComArquivo, acao: string, valores: Record<string, string>): Promise<Documento> {
+/**
+ * Envia o formulário e guarda a resposta num arquivo. Se for um PDF, devolve; senão, null (era
+ * uma página, que o chamador abre do jeito normal).
+ */
+async function tentarPdf(nav: NavegadorComArquivo, acao: string, valores: Record<string, string>): Promise<Documento | null> {
   const pasta = await mkdtemp(join(tmpdir(), 'declaracao-'));
   try {
-    const arquivo = await nav.baixarPorPost(acao, valores, pasta);
-    return { tipo: 'pdf', conteudo: await readFile(arquivo) };
+    // Um caminho de arquivo (e não uma pasta): assim não depende do SIGAA mandar o nome do arquivo.
+    const arquivo = join(pasta, 'declaracao.pdf');
+    await writeFile(arquivo, '');
+    await nav.baixarPorPost(acao, valores, arquivo);
+    const conteudo = await readFile(arquivo);
+    return conteudo.subarray(0, 5).toString('latin1') === '%PDF-' ? { tipo: 'pdf', conteudo } : null;
+  } catch {
+    return null;
   } finally {
     await rm(pasta, { recursive: true, force: true });
   }
