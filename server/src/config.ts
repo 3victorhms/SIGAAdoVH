@@ -13,6 +13,8 @@ export interface Config {
   cargaHorariaEm: 'aulas' | 'horas' | null;
   /** Pasta com a interface já compilada (web/dist), servida em produção. */
   pastaWeb: string | null;
+  /** Quadro de horários do campus (PDF); null = desligado. */
+  quadro: { pagina: string | null; pdf: string | null; validadeMs: number } | null;
 }
 
 export function lerConfig(env: NodeJS.ProcessEnv = process.env): Config {
@@ -27,6 +29,15 @@ export function lerConfig(env: NodeJS.ProcessEnv = process.env): Config {
     proxiesConfiaveis: Number(env.PROXIES_CONFIAVEIS ?? 0),
     cargaHorariaEm: carga === 'aulas' || carga === 'horas' ? carga : null, // vazio = desligado
     // Em produção, por padrão serve a interface compilada (o "npm start" roda dentro de server/).
-    pastaWeb: env.PASTA_WEB ?? (env.NODE_ENV === 'production' ? '../web/dist' : null)
+    pastaWeb: env.PASTA_WEB ?? (env.NODE_ENV === 'production' ? '../web/dist' : null),
+    // Ligado por padrão com o SIGAA real; HORARIOS_QUADRO=0 desliga.
+    quadro:
+      env.HORARIOS_QUADRO === '0' || (env.SIGAA_FICTICIO === '1' && env.HORARIOS_QUADRO !== '1')
+        ? null
+        : {
+            pagina: env.HORARIOS_PAGINA === '' ? null : (env.HORARIOS_PAGINA ?? 'https://www.timoteo.cefetmg.br/horarios/'),
+            pdf: env.HORARIOS_PDF || 'https://www.timoteo.cefetmg.br/wp-content/uploads/sites/10/2026/08/diurno-1.pdf',
+            validadeMs: Number(env.HORARIOS_HORAS ?? 12) * 3_600_000
+          }
   };
 }

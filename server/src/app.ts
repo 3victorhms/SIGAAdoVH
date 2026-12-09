@@ -8,6 +8,8 @@ import type { Config } from './config.js';
 import { ErroApi, erros, mensagemDeSecao, traduzirErro } from './erros.js';
 import type { FonteSigaa } from './fonte/tipos.js';
 import { log } from './log.js';
+import { aplicarQuadro } from './quadro/casar.js';
+import type { Quadro } from './quadro/ler-pdf.js';
 import { Sessoes, type Sessao } from './sessoes.js';
 
 const COOKIE = 'sigaadovh_sessao';
@@ -25,9 +27,11 @@ export interface Dependencias {
   config: Config;
   fonte: FonteSigaa;
   sessoes: Sessoes;
+  /** Quadro de horários do campus (PDF). Sem ele, vale o horário do SIGAA. */
+  quadro?: { obter(): Promise<Quadro | null> };
 }
 
-export function criarApp({ config, fonte, sessoes }: Dependencias) {
+export function criarApp({ config, fonte, sessoes, quadro }: Dependencias) {
   const app = express();
   app.disable('x-powered-by');
   if (config.proxiesConfiaveis > 0) app.set('trust proxy', config.proxiesConfiaveis);
@@ -135,9 +139,16 @@ export function criarApp({ config, fonte, sessoes }: Dependencias) {
 
   // ---------- dados
 
+  /** Turmas do ano, com o horário do quadro do campus quando ele casar (sala e grupo certos). */
+  const turmasAtuais = async (sessao: Sessao) => {
+    const turmas = await sessao.emCache('turmas', VALIDADE.turmas, (c) => c.turmas());
+    const doCampus = quadro ? await quadro.obter().catch(() => null) : null;
+    return aplicarQuadro(turmas, doCampus);
+  };
+
   api.get('/inicio', exigirSessao, async (req, res) => {
     const sessao = req.sessao!;
-    const turmas = await sessao.emCache('turmas', VALIDADE.turmas, (c) => c.turmas());
+    const turmas = await turmasAtuais(sessao);
     const atividades = await secao(() => sessao.emCache('atividades', VALIDADE.atividades, (c) => c.atividades()));
     const corpo: RespostaInicio = { aluno: sessao.aluno, turmas, atividades };
     res.json(corpo);
@@ -146,7 +157,7 @@ export function criarApp({ config, fonte, sessoes }: Dependencias) {
   api.get('/turmas/:id', exigirSessao, async (req, res) => {
     const sessao = req.sessao!;
     const id = String(req.params.id);
-    const turmas = await sessao.emCache('turmas', VALIDADE.turmas, (c) => c.turmas());
+    const turmas = await turmasAtuais(sessao);
     const turma = turmas.find((t) => t.id === id);
     if (!turma) throw erros.naoEncontrado('Turma não encontrada.');
     const corpo: RespostaTurma = {
@@ -186,7 +197,7 @@ export function criarApp({ config, fonte, sessoes }: Dependencias) {
     const pedido = typeof req.query.ano === 'string' ? req.query.ano.trim() : '';
     if (pedido && !/^\d{4}(\.\d)?$/.test(pedido)) throw erros.invalido('Ano inválido.');
 
-    const atuais = await sessao.emCache('turmas', VALIDADE.turmas, (c) => c.turmas());
+    const atuais = await turmasAtuais(sessao);
     // A lista de todos os anos é só um extra: se falhar, o boletim do ano atual continua funcionando.
     const todas = await sessao
       .emCache('turmas-todas', VALIDADE.turmas, (c) => c.turmasDeTodosOsAnos())

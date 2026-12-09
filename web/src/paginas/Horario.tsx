@@ -1,3 +1,4 @@
+import { Fragment } from 'react';
 import { Link } from 'react-router';
 import {
   HORARIOS_TIMOTEO,
@@ -18,21 +19,18 @@ import { ErroCarregar, Esqueleto, Migalhas, corDaArea, textoTurma } from '../com
 
 const DIAS: DiaSigaa[] = [2, 3, 4, 5, 6];
 
-/** Linhas da grade: blocos de duas aulas, como no quadro de horários do campus. */
-const LINHAS: { codigos: string[] }[] = [
-  { codigos: ['M1', 'M2'] },
-  { codigos: ['M3', 'M4'] },
-  { codigos: ['M5', 'M6'] },
-  { codigos: ['T2', 'T3'] },
-  { codigos: ['T4', 'T5'] }
-];
+/** Horários que sempre aparecem na grade (o diurno do campus); outros entram se alguma turma usar. */
+const PADRAO = ['M1', 'M2', 'M3', 'M4', 'M5', 'M6', 'T2', 'T3', 'T4', 'T5'];
+const ALTURA_AULA = 56;
+const ALTURA_PAUSA = 24;
 
 export function Horario() {
   const { dados, erro, recarregar } = useDados<RespostaInicio>('/inicio');
   const hoje = diaSigaa(useAgora());
   const turmas = dados?.turmas ?? [];
   const semHorario = turmas.filter((t) => t.faixas.length === 0);
-  const linhas = linhasDaGrade(turmas);
+  const grade = montarGrade(turmas);
+  const quadro = turmas.find((t) => t.fonteHorario === 'campus')?.quadro;
 
   return (
     <main className="pagina pagina-horario">
@@ -50,7 +48,10 @@ export function Horario() {
       <div className="pagina-cabecalho">
         <div>
           <h1 className="titulo">Horário da semana</h1>
-          <p className="subtitulo">{dados?.turmas[0] ? `Ano letivo ${dados.turmas[0].periodo}` : ' '}</p>
+          <p className="subtitulo">
+            {dados?.turmas[0] ? `Ano letivo ${dados.turmas[0].periodo}` : ' '}
+            {quadro && ` · horário do quadro do campus (${quadro})`}
+          </p>
         </div>
         <button type="button" className="botao nao-imprimir so-largo" onClick={() => window.print()}>
           <Icone nome="imprimir" tamanho={18} />
@@ -66,44 +67,58 @@ export function Horario() {
           {/* Laptop: grade */}
           <section className="cartao so-largo">
             <div className="rolagem-x">
-              <div className="grade-semana" role="table" aria-label="Horário da semana">
-                <div className="grade-linha" role="row">
-                  <span role="columnheader" />
-                  {DIAS.map((d) => (
-                    <span key={d} role="columnheader" className={`grade-dia ${d === hoje ? 'hoje' : ''}`}>
-                      {SIGLA_DIA[d]}
-                      {d === hoje && <span className="nao-imprimir"> · hoje</span>}
-                    </span>
-                  ))}
-                </div>
-                {linhas.map((linha) => (
-                  <div className="grade-linha" role="row" key={linha.codigos.join()}>
-                    <span role="rowheader" className="grade-hora">
-                      <strong className="numeros">
-                        {rotuloHorario({
-                          dia: 2,
-                          codigos: linha.codigos,
-                          inicio: HORARIOS_TIMOTEO[linha.codigos[0]!]?.[0] ?? null,
-                          fim: HORARIOS_TIMOTEO[linha.codigos[linha.codigos.length - 1]!]?.[1] ?? null
-                        })}
-                      </strong>
-                      {linha.codigos.length > 1 ? `${linha.codigos[0]}–${linha.codigos[linha.codigos.length - 1]}` : linha.codigos[0]}
-                    </span>
-                    {DIAS.map((d) => (
-                      <span role="cell" className="grade-celula" key={d}>
-                        {aulasNaLinha(turmas, d, linha.codigos).map(({ turma, faixa }) => (
-                          <Link key={turma.id} to={`/turmas/${turma.id}`} className={`grade-aula ${turma.area}`}>
-                            <strong>{turma.nome}</strong>
-                            <span className="apagado pequeno">
-                              {grupoTexto(turma)}
-                              {faixa.codigos.join() !== linha.codigos.join() ? ` · ${rotuloCodigos(faixa)}` : ''}
-                            </span>
-                          </Link>
-                        ))}
-                      </span>
-                    ))}
-                  </div>
+              <div
+                className="grade-semana"
+                role="table"
+                aria-label="Horário da semana"
+                style={{ gridTemplateRows: `auto ${grade.linhas.map((l) => (l.tipo === 'aula' ? `${ALTURA_AULA}px` : `${ALTURA_PAUSA}px`)).join(' ')}` }}
+              >
+                <span role="columnheader" style={{ gridRow: 1, gridColumn: 1 }} />
+                {DIAS.map((d, i) => (
+                  <span key={d} role="columnheader" className={`grade-dia ${d === hoje ? 'hoje' : ''}`} style={{ gridRow: 1, gridColumn: i + 2 }}>
+                    {SIGLA_DIA[d]}
+                    {d === hoje && <span className="nao-imprimir"> · hoje</span>}
+                  </span>
                 ))}
+                {grade.linhas.map((linha, i) =>
+                  linha.tipo === 'pausa' ? (
+                    <span key={`p${i}`} className="grade-pausa" style={{ gridRow: i + 2, gridColumn: '1 / -1' }}>
+                      <span>{linha.texto}</span>
+                    </span>
+                  ) : (
+                    <Fragment key={linha.codigo}>
+                      <span role="rowheader" className="grade-hora" style={{ gridRow: i + 2, gridColumn: 1 }}>
+                        <strong className="numeros">{HORARIOS_TIMOTEO[linha.codigo]?.join('–').replace(/^0/, '').replace(/–0/, '–') ?? linha.codigo}</strong>
+                        {linha.codigo}
+                      </span>
+                      {DIAS.map((d, j) => (
+                        <span key={d} className="grade-vazio" style={{ gridRow: i + 2, gridColumn: j + 2 }} aria-hidden="true" />
+                      ))}
+                    </Fragment>
+                  )
+                )}
+                {grade.cartoes.map(({ turma, faixa, coluna, linhaInicio, linhaFim, faixaLado, lados }) => {
+                  const curta = faixa.codigos.length === 1;
+                  const extra = [faixa.sala, grupoTexto(turma)].filter(Boolean).join(' · ');
+                  return (
+                    <Link
+                      key={turma.id + faixa.dia + faixa.codigos.join()}
+                      to={`/turmas/${turma.id}`}
+                      role="cell"
+                      className={`grade-aula ${turma.area} ${curta ? 'curta' : ''}`}
+                      title={`${turma.nome} · ${rotuloHorario(faixa)}${faixa.sala ? ` · ${faixa.sala}` : ''}${faixa.professor ? ` · ${faixa.professor}` : ''}`}
+                      style={{
+                        gridRow: `${linhaInicio + 2} / ${linhaFim + 3}`,
+                        gridColumn: coluna + 2,
+                        width: lados > 1 ? `calc(${100 / lados}% - ${((lados - 1) * 4) / lados}px)` : undefined,
+                        marginLeft: lados > 1 ? `calc(${(100 / lados) * faixaLado}% + ${(faixaLado * 4) / lados}px)` : undefined
+                      }}
+                    >
+                      <strong>{turma.nome}</strong>
+                      {extra && <span className="apagado pequeno">{extra}</span>}
+                    </Link>
+                  );
+                })}
               </div>
             </div>
             <div className="legenda">
@@ -143,7 +158,9 @@ export function Horario() {
                             <span className="item-titulo" style={{ display: 'block' }}>
                               {turma.nome}
                             </span>
-                            {grupoTexto(turma) && <span className="item-sub">{grupoTexto(turma)}</span>}
+                            {(faixa.sala || grupoTexto(turma)) && (
+                              <span className="item-sub">{[faixa.sala, grupoTexto(turma)].filter(Boolean).join(' · ')}</span>
+                            )}
                           </span>
                         </Link>
                       ))
@@ -165,21 +182,64 @@ function grupoTexto(turma: Turma): string {
   return turma.area === 'tecnica' ? (textoTurma(turma.numeroTurma) ?? '') : '';
 }
 
-/** Aulas que caem (ao menos em parte) numa linha da grade. */
-function aulasNaLinha(turmas: Turma[], dia: DiaSigaa, codigos: string[]): { turma: Turma; faixa: Faixa }[] {
-  return aulasDoDia(turmas, dia).filter(({ faixa }) => faixa.codigos.some((c) => codigos.includes(c)));
+type LinhaGrade = { tipo: 'aula'; codigo: string } | { tipo: 'pausa'; texto: string };
+interface Cartao {
+  turma: Turma;
+  faixa: Faixa;
+  coluna: number;
+  linhaInicio: number;
+  linhaFim: number;
+  /** Quando duas aulas caem no mesmo horário, ficam lado a lado. */
+  faixaLado: number;
+  lados: number;
 }
 
-/** Usa as linhas padrão; se alguma turma tiver um código fora delas (ex.: T1, N1), acrescenta a linha. */
-function linhasDaGrade(turmas: Turma[]): { codigos: string[] }[] {
-  const cobertos = new Set(LINHAS.flatMap((l) => l.codigos));
-  const extras = new Set<string>();
-  for (const t of turmas) for (const f of t.faixas) for (const c of f.codigos) if (!cobertos.has(c)) extras.add(c);
+const minutos = (h: string) => Number(h.slice(0, 2)) * 60 + Number(h.slice(3, 5));
+
+/**
+ * Uma linha por horário (M1, M2…): aula de um horário só ocupa uma linha e a geminada, duas.
+ * Entre horários com folga aparece uma linha de intervalo (ou de almoço).
+ */
+function montarGrade(turmas: Turma[]): { linhas: LinhaGrade[]; cartoes: Cartao[] } {
+  const usados = new Set(PADRAO);
+  for (const t of turmas) for (const f of t.faixas) for (const c of f.codigos) usados.add(c);
   const ordem = ['M', 'T', 'N'];
-  const todas = [...LINHAS, ...[...extras].map((c) => ({ codigos: [c] }))];
-  return todas.sort((a, b) => {
-    const x = a.codigos[0]!;
-    const y = b.codigos[0]!;
-    return ordem.indexOf(x[0]!) - ordem.indexOf(y[0]!) || Number(x.slice(1)) - Number(y.slice(1));
+  const codigos = [...usados].sort((x, y) => ordem.indexOf(x[0]!) - ordem.indexOf(y[0]!) || Number(x.slice(1)) - Number(y.slice(1)));
+
+  const linhas: LinhaGrade[] = [];
+  const indice = new Map<string, number>();
+  codigos.forEach((codigo, i) => {
+    const anterior = codigos[i - 1];
+    const fim = anterior ? HORARIOS_TIMOTEO[anterior]?.[1] : undefined;
+    const inicio = HORARIOS_TIMOTEO[codigo]?.[0];
+    if (fim && inicio && minutos(inicio) > minutos(fim)) {
+      const folga = minutos(inicio) - minutos(fim);
+      linhas.push({ tipo: 'pausa', texto: folga >= 60 ? `Almoço · ${fim.replace(/^0/, '')}–${inicio}` : `Intervalo · ${folga} min` });
+    }
+    indice.set(codigo, linhas.length);
+    linhas.push({ tipo: 'aula', codigo });
   });
+
+  const cartoes: Cartao[] = [];
+  DIAS.forEach((dia, coluna) => {
+    const doDia = aulasDoDia(turmas, dia)
+      .map(({ turma, faixa }) => ({
+        turma,
+        faixa,
+        coluna,
+        linhaInicio: indice.get(faixa.codigos[0]!) ?? 0,
+        linhaFim: indice.get(faixa.codigos[faixa.codigos.length - 1]!) ?? 0,
+        faixaLado: 0,
+        lados: 1
+      }))
+      .sort((a, b) => a.linhaInicio - b.linhaInicio);
+    // Aulas que se sobrepõem (ex.: o SIGAA e o quadro discordam) dividem a largura.
+    for (const c of doDia) {
+      const juntas = doDia.filter((o) => o.linhaInicio <= c.linhaFim && o.linhaFim >= c.linhaInicio);
+      c.lados = Math.max(c.lados, juntas.length);
+      c.faixaLado = juntas.indexOf(c);
+    }
+    cartoes.push(...doDia);
+  });
+  return { linhas, cartoes };
 }

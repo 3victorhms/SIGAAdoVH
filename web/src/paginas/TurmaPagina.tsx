@@ -85,7 +85,7 @@ export function TurmaPagina() {
             </h1>
             <p className="subtitulo">
               {turma.faixas.length
-                ? turma.faixas.map((f) => `${NOME_DIA[f.dia]}, ${rotuloHorario(f)}`).join(' · ')
+                ? turma.faixas.map((f) => `${NOME_DIA[f.dia]}, ${rotuloHorario(f)}${f.sala ? ` (${f.sala})` : ''}`).join(' · ')
                 : turma.horarioOriginal || 'Sem horário no SIGAA'}
             </p>
           </>

@@ -22,6 +22,9 @@ lê as páginas (técnica chamada web scraping ou raspagem) e entrega só o que 
   (plano de curso). Abas sem conteúdo não aparecem.
 - **Estrutura curricular** por ano, com as disciplinas que você está cursando marcadas.
 - **Impressão** do horário (folha deitada) e do boletim no mesmo estilo do app, em fundo claro.
+- **Horário pelo quadro do campus**: o servidor baixa sozinho o PDF de horários do técnico diurno
+  (página de horários do campus Timóteo), lê a página da turma do aluno e usa o horário certo do grupo
+  (G1/G2, T1/T2/T3), com sala e professor. Se o PDF não puder ser lido, vale o horário do SIGAA.
 - **App instalável** (PWA): dá para adicionar à tela inicial do celular ou instalar no computador.
 - **Sobre**: aviso de que o app não é oficial, créditos e como os dados são tratados.
 - Laptop e celular com layouts próprios (barra de abas no celular).
@@ -70,7 +73,8 @@ npm run build
 npm start              # porta 3001 (mude com PORT)
 ```
 
-As opções ficam em [.env.example](.env.example).
+As opções ficam em [.env.example](.env.example). `HORARIOS_QUADRO=0` desliga o quadro do campus;
+`HORARIOS_PDF=file:///caminho/horarios.pdf` usa um PDF local (útil sem internet).
 
 ```bash
 npm test               # testes da biblioteca, das regras, do servidor e da interface

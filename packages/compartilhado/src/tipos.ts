@@ -27,6 +27,9 @@ export interface Faixa {
   /** "HH:MM", ou null se o horário desse código não estiver na tabela do campus. */
   inicio: string | null;
   fim: string | null;
+  /** Sala e professor, quando o horário veio do quadro de horários do campus (PDF). */
+  sala?: string | null;
+  professor?: string | null;
 }
 
 export interface Turma {
@@ -44,6 +47,13 @@ export interface Turma {
   /** Texto original da coluna "Horário", para conferência. */
   horarioOriginal: string;
   faixas: Faixa[];
+  /**
+   * De onde veio o horário: "campus" = quadro de horários publicado pelo campus (PDF),
+   * mais confiável nas turmas divididas; "sigaa" = coluna Horário do SIGAA.
+   */
+  fonteHorario?: 'campus' | 'sigaa';
+  /** Turma no quadro do campus (ex.: "DSD3"), quando o horário veio de lá. */
+  quadro?: string;
 }
 
 export type TipoAtividade = 'tarefa' | 'avaliacao' | 'questionario';

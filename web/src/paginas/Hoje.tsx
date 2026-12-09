@@ -141,7 +141,7 @@ export function Hoje() {
                         >
                           {turma.nome}
                         </Link>
-                        <span className="apagado pequeno">{turma.codigo}</span>
+                        <span className="apagado pequeno">{faixa.sala ? `${faixa.sala}${faixa.professor ? ` · ${faixa.professor}` : ''}` : turma.codigo}</span>
                       </span>
                       {estado === 'agora' && (
                         <span className="etiqueta azul" style={{ alignSelf: 'center' }}>

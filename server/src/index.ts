@@ -4,6 +4,7 @@ import { completarCadeia } from './fonte/certificado.js';
 import { FonteFicticia } from './fonte/ficticia.js';
 import { FonteReal } from './fonte/real.js';
 import { log } from './log.js';
+import { FonteQuadro } from './quadro/baixar.js';
 import { Sessoes } from './sessoes.js';
 
 const config = lerConfig();
@@ -22,7 +23,10 @@ if (!config.ficticio) {
 const sessoes = new Sessoes(config.minutosInatividade);
 sessoes.iniciarVarredura();
 const fonte = config.ficticio ? new FonteFicticia() : new FonteReal(config.urlSigaa);
-const app = criarApp({ config, fonte, sessoes });
+const quadro = config.quadro ? new FonteQuadro(config.quadro) : undefined;
+// Já busca o quadro de horários ao subir, para o primeiro aluno não esperar.
+void quadro?.obter();
+const app = criarApp({ config, fonte, sessoes, quadro });
 
 const servidor = app.listen(config.porta, () => {
   log('info', 'iniciado', { porta: config.porta, ficticio: config.ficticio });
