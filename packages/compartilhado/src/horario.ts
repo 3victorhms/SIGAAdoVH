@@ -14,9 +14,12 @@ export const HORARIOS_TIMOTEO: Record<string, [string, string]> = {
   M4: ['09:45', '10:35'],
   M5: ['10:50', '11:40'],
   M6: ['11:40', '12:30'],
+  // 12:30–13:50 é almoço no diurno; T1 só aparece se alguma turma usar.
   T1: ['13:00', '13:50'],
   T2: ['13:50', '14:40'],
-  T3: ['14:55', '15:45'],
+  // Intervalo de 15 min depois de cada par de aulas (M2, M4 e T3). O PDF do campus imprime
+  // T3 como 14:55–15:45, mas na prática T2 e T3 são seguidas e o intervalo vem antes de T4.
+  T3: ['14:40', '15:30'],
   T4: ['15:45', '16:35'],
   T5: ['16:35', '17:25'],
   T6: ['17:25', '18:15']

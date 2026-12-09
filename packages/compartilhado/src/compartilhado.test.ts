@@ -21,8 +21,8 @@ function turma(nome: string, horario: string): Turma {
 describe('lerHorario', () => {
   it('junta aulas seguidas e calcula a faixa', () => {
     const f = lerHorario('2T23');
-    expect(f).toEqual([{ dia: 2, codigos: ['T2', 'T3'], inicio: '13:50', fim: '15:45' }]);
-    expect(rotuloHorario(f[0]!)).toBe('13:50–15:45');
+    expect(f).toEqual([{ dia: 2, codigos: ['T2', 'T3'], inicio: '13:50', fim: '15:30' }]);
+    expect(rotuloHorario(f[0]!)).toBe('13:50–15:30');
   });
   it('aceita vários dias, vários blocos e período entre parênteses', () => {
     const f = lerHorario('35M12 6T45 (03/08/2026 - 18/12/2026)');
@@ -47,15 +47,19 @@ describe('lerHorario', () => {
 describe('situacaoAgora', () => {
   const turmas = [turma('Empreendedorismo', '2T23'), turma('DBF', '2T45'), turma('Redação', '2M34'), turma('IHS', '3M12')];
   // 7/12/2026 é uma segunda-feira
-  it('detecta o intervalo e a próxima aula do dia', () => {
-    const s = situacaoAgora(turmas, new Date(2026, 11, 7, 14, 46));
-    expect(s.agora?.aula.turma.nome).toBe('Empreendedorismo');
-    expect(s.agora?.voltaAs).toBe('14:55');
+  it('detecta o intervalo no meio de uma aula que atravessa o recreio', () => {
+    const s = situacaoAgora([turma('Química', '3M23')], new Date(2026, 11, 8, 8, 46));
+    expect(s.agora?.aula.turma.nome).toBe('Química');
+    expect(s.agora?.voltaAs).toBe('08:55');
+  });
+  it('entre duas aulas (no intervalo de 15 min), mostra a próxima do dia', () => {
+    const s = situacaoAgora(turmas, new Date(2026, 11, 7, 15, 35));
+    expect(s.agora).toBeNull();
     expect(s.proxima).toMatchObject({ emDias: 0 });
     expect(s.proxima?.aula.turma.nome).toBe('DBF');
   });
   it('durante a aula não há intervalo', () => {
-    expect(situacaoAgora(turmas, new Date(2026, 11, 7, 15, 0)).agora?.voltaAs).toBeNull();
+    expect(situacaoAgora(turmas, new Date(2026, 11, 7, 14, 46)).agora?.voltaAs).toBeNull();
   });
   it('depois da última aula, a próxima é no dia seguinte', () => {
     const s = situacaoAgora(turmas, new Date(2026, 11, 7, 18, 0));
@@ -67,6 +71,7 @@ describe('situacaoAgora', () => {
     const dia = aulasDoDia(turmas, 2);
     expect(dia.map((a) => a.turma.nome)).toEqual(['Redação', 'Empreendedorismo', 'DBF']);
     expect(estadoDaAula(dia[0]!.faixa, new Date(2026, 11, 7, 14, 46))).toBe('concluida');
+    expect(estadoDaAula(dia[1]!.faixa, new Date(2026, 11, 7, 15, 31))).toBe('concluida');
   });
 });
 
