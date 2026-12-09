@@ -2,14 +2,18 @@ import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { Turma } from 'compartilhado';
 import { aplicarQuadro, combina } from './casar.js';
-import { escolherPdf } from './baixar.js';
-import { lerQuadroPdf, limparSala, type Quadro } from './ler-pdf.js';
+import { escolherPdfs } from './baixar.js';
+import { lerQuadroPdf, limparSala, type PaginaQuadro, type Quadro } from './ler-pdf.js';
 
 // PDF público do campus Timóteo (técnico diurno, em vigor a partir de 03/08/2026).
-const PDF = new URL('../../testes/horarios-diurno-2026-08.pdf', import.meta.url);
+const ler = (nome: string) => lerQuadroPdf(new Uint8Array(readFileSync(new URL(`../../testes/${nome}`, import.meta.url))));
 let quadro: Quadro;
+let todas: PaginaQuadro[];
+const outros: Record<string, Quadro> = {};
 beforeAll(async () => {
-  quadro = await lerQuadroPdf(new Uint8Array(readFileSync(PDF)));
+  quadro = await ler('horarios-diurno-2026-08.pdf');
+  for (const nome of ['noturno', 'eng-computacao', 'eng-metalurgica', 'arquitetura']) outros[nome] = await ler(`horarios-${nome}-2026-08.pdf`);
+  todas = [quadro, ...Object.values(outros)].flatMap((q) => q.paginas);
 });
 
 const pagina = (nome: string) => quadro.paginas.find((p) => p.turma === nome)!;
@@ -64,6 +68,33 @@ describe('leitura do PDF de horários', () => {
     expect(limparSala('B - SALA 28 - LAB QA')).toBe('Sala 28 · Lab QA');
     expect(limparSala('QUADRA,B - SALA 33')).toBe('Quadra · Sala 33');
     expect(limparSala('B - SALA 40 - INF III B - SALA 17')).toBe('Sala 40 · INF III · Sala 17');
+    expect(limparSala('A - SALA 13')).toBe('Bloco A · Sala 13');
+    expect(limparSala('B - SALA 07,B SALA 01 - Lab EM')).toBe('Sala 07 · Sala 01 · Lab EM');
+  });
+
+  it('lê a hora de cada linha', () => {
+    expect(pagina('DSD3').horarios.map((h) => h[0])).toEqual(['M1', 'M2', 'M3', 'M4', 'M5', 'M6', 'T2', 'T3', 'T4', 'T5']);
+    expect(outros['noturno']!.paginas[0]!.horarios).toEqual([
+      ['N1', '18:10', '19:00'],
+      ['N2', '19:00', '19:50'],
+      ['N3', '20:05', '20:55'],
+      ['N4', '20:55', '21:45'],
+      ['N5', '21:45', '22:35']
+    ]);
+    const ec4 = outros['eng-computacao']!.paginas.find((p) => p.turma === 'EC4 - 2023')!;
+    expect(ec4.horarios.map((h) => h[0])).toEqual(['M1', 'M2', 'M3', 'M4', 'M5', 'M6', 'T1', 'T2', 'T3', 'T4', 'T5', 'T6']);
+  });
+
+  it('noturno e graduação: aulas longas, "Grupo 1/2" e disciplinas que começam com "Lab."', () => {
+    const nomes = (q: Quadro) => q.paginas.map((p) => p.turma);
+    expect(nomes(outros['noturno']!)).toEqual(['MetN2', 'MetN4']);
+    expect(nomes(outros['arquitetura']!)).toEqual(['ARQ2', 'ARQ4', 'ARQ6', 'ARQ8']);
+    expect(nomes(outros['eng-metalurgica']!)).toContain('EM - OPT');
+    const res = (q: Quadro, t: string) =>
+      q.paginas.find((p) => p.turma === t)!.aulas.map((a) => `${a.dia}${a.codigos.join('')} ${a.sigla}${a.grupo ? `[${a.grupo}]` : ''}`);
+    expect(res(outros['noturno']!, 'MetN2')).toContain('2N1N2N3 TM');
+    expect(res(outros['arquitetura']!, 'ARQ2')).toEqual(expect.arrayContaining(['3T2T3T4T5 MAQ[G1]', '5M1M2M3M4 Lab. PAI']));
+    expect(res(outros['eng-computacao']!, 'EC8 - 2023')).toEqual(expect.arrayContaining(['2T3T4 CD II[G1]', '2T5T6 CD II[G2]', '3T1T2 Otimi. I']));
   });
 });
 
@@ -123,8 +154,10 @@ describe('aplicar o quadro às turmas do aluno', () => {
   const horario = (turmas: Turma[], id: string) =>
     turmas.find((x) => x.id === id)!.faixas.map((f) => `${f.dia}${f.codigos.join('')} ${f.inicio}–${f.fim}${f.sala ? ` ${f.sala}` : ''}`);
 
-  it('acha a página DSD3 e corrige DBF (G2) e Empreendedorismo', () => {
-    const r = aplicarQuadro(ds3(), quadro, hoje);
+  it('acha a página DSD3 e corrige DBF (G2) e Empreendedorismo, mesmo com todos os PDFs juntos', () => {
+    const { turmas: r, grade, horarios } = aplicarQuadro(ds3(), todas, hoje);
+    expect(grade).toEqual(['M1', 'M2', 'M3', 'M4', 'M5', 'M6', 'T2', 'T3', 'T4', 'T5']);
+    expect(horarios['T3']).toEqual(['14:40', '15:30']);
     expect(r.every((x) => x.fonteHorario === 'campus' && x.quadro === 'DSD3')).toBe(true);
     expect(horario(r, '1')).toEqual(['2T4T5 15:45–17:25 Sala 23 · ENGSOFT']);
     expect(horario(r, '2')).toEqual(['2T2T3 13:50–15:30 Sala 34']);
@@ -137,34 +170,56 @@ describe('aplicar o quadro às turmas do aluno', () => {
 
   it('um aluno do G1 fica com as aulas do G1', () => {
     const turmas = ds3().map((x) => (x.area === 'tecnica' && x.numeroTurma === '02' ? { ...x, numeroTurma: '01' } : x));
-    const r = aplicarQuadro(turmas, quadro, hoje);
+    const r = aplicarQuadro(turmas, quadro.paginas, hoje).turmas;
     expect(horario(r, '1')).toEqual(['2M1M2 07:00–08:40 Sala 23 · ENGSOFT']);
   });
 
   it('não usa o quadro antes da vigência, em outro ano ou sem turmas que casem', () => {
-    expect(aplicarQuadro(ds3(), quadro, new Date(2026, 6, 20))[0]!.fonteHorario).toBeUndefined();
+    expect(aplicarQuadro(ds3(), quadro.paginas, new Date(2026, 6, 20)).turmas[0]!.fonteHorario).toBeUndefined();
     expect(
       aplicarQuadro(
         ds3().map((x) => ({ ...x, periodo: '2027' })),
-        quadro,
+        quadro.paginas,
         new Date(2027, 2, 1)
-      )[0]!.fonteHorario
+      ).turmas[0]!.fonteHorario
     ).toBeUndefined();
     const outras = [t('1', 'X', 'Alquimia', '01', '2M12', 'geral'), t('2', 'Y', 'Astrologia', '01', '3M12', 'geral')];
-    expect(aplicarQuadro(outras, quadro, hoje)).toEqual(outras);
+    expect(aplicarQuadro(outras, todas, hoje)).toEqual({ turmas: outras, horarios: expect.any(Object), grade: null });
+  });
+
+  it('técnico noturno: acha a MetN2 e usa a hora da noite do PDF', () => {
+    const metn2 = [
+      t('1', 'M.1', 'Tecnologia dos Materiais', '01', '2N123', 'tecnica'),
+      t('2', 'M.2', 'Ensaios Mecânicos 2', '01', '3N123', 'tecnica'),
+      t('3', 'M.3', 'Metrologia', '01', '4N45', 'tecnica'),
+      t('4', 'M.4', 'Mecânica dos Fluidos', '01', '2N45 5N23', 'tecnica')
+    ];
+    const r = aplicarQuadro(metn2, todas, hoje);
+    expect(r.grade).toEqual(['N1', 'N2', 'N3', 'N4', 'N5']);
+    expect(horario(r.turmas, '1')).toEqual(['2N1N2N3 18:10–20:55 Sala 07 · Sala 11']);
+    expect(r.turmas[2]!.faixas[0]!.sala).toContain('Lab min / metro');
+  });
+
+  it('fora do técnico diurno, a T3 fica como no PDF (14:55)', () => {
+    const arq = [t('1', 'A.1', 'Modelagem e Maquetes', '01', '3T2345', 'tecnica'), t('2', 'A.2', 'Fundamentos de Arte e Arquitetura', '01', '2M34', 'tecnica')];
+    const r = aplicarQuadro(arq, outros['arquitetura']!.paginas, hoje);
+    expect(r.horarios['T3']).toEqual(['14:55', '15:45']);
   });
 });
 
-describe('achar o PDF na página de horários', () => {
-  it('pega o diurno mais recente', () => {
+describe('achar os PDFs na página de horários', () => {
+  it('fica com o mais recente de cada quadro', () => {
     const html = `
       <a href="/wp-content/uploads/sites/10/2026/02/diurno.pdf">Técnico diurno (1º sem.)</a>
       <a href="https://www.timoteo.cefetmg.br/wp-content/uploads/sites/10/2026/08/diurno-1.pdf">Técnico diurno</a>
       <a href="/wp-content/uploads/sites/10/2026/08/noturno.pdf">Noturno</a>
-      <a href="/wp-content/uploads/sites/10/2026/09/graduacao-diurno.pdf">Graduação</a>`;
-    expect(escolherPdf(html, 'https://www.timoteo.cefetmg.br/horarios/')).toBe(
-      'https://www.timoteo.cefetmg.br/wp-content/uploads/sites/10/2026/08/diurno-1.pdf'
-    );
-    expect(escolherPdf('<p>nada</p>', 'https://x/')).toBeNull();
+      <a href="/wp-content/uploads/sites/10/2026/08/Engenharia-de-Computacao-2.pdf">EC</a>
+      <a href="/wp-content/uploads/sites/10/2026/02/Engenharia-de-Computacao-1.pdf">EC antigo</a>`;
+    expect(escolherPdfs(html, 'https://www.timoteo.cefetmg.br/horarios/')).toEqual([
+      'https://www.timoteo.cefetmg.br/wp-content/uploads/sites/10/2026/08/diurno-1.pdf',
+      'https://www.timoteo.cefetmg.br/wp-content/uploads/sites/10/2026/08/noturno.pdf',
+      'https://www.timoteo.cefetmg.br/wp-content/uploads/sites/10/2026/08/Engenharia-de-Computacao-2.pdf'
+    ]);
+    expect(escolherPdfs('<p>nada</p>', 'https://x/')).toEqual([]);
   });
 });

@@ -14,8 +14,14 @@ export interface Config {
   /** Pasta com a interface já compilada (web/dist), servida em produção. */
   pastaWeb: string | null;
   /** Quadro de horários do campus (PDF); null = desligado. */
-  quadro: { pagina: string | null; pdf: string | null; validadeMs: number } | null;
+  quadro: { pagina: string | null; pdfs: string[]; validadeMs: number } | null;
 }
+
+const PASTA_PDFS = 'https://www.timoteo.cefetmg.br/wp-content/uploads/sites/10/2026/08/';
+/** Quadros de 2026/2 (técnico diurno e noturno, Eng. de Computação, Eng. Metalúrgica, Arquitetura). */
+const PDFS_PADRAO = ['diurno-1.pdf', 'noturno.pdf', 'Engenharia-de-Computacao-2.pdf', 'Engenharia-Metalurgica-1.pdf', 'Arquitetura-e-Urbanismo-26.pdf'].map(
+  (n) => PASTA_PDFS + n
+);
 
 export function lerConfig(env: NodeJS.ProcessEnv = process.env): Config {
   // No CEFET-MG a "CH" é contada em aulas de 50 min (ex.: DBF, 80 h = 2 aulas por semana no ano).
@@ -36,7 +42,11 @@ export function lerConfig(env: NodeJS.ProcessEnv = process.env): Config {
         ? null
         : {
             pagina: env.HORARIOS_PAGINA === '' ? null : (env.HORARIOS_PAGINA ?? 'https://www.timoteo.cefetmg.br/horarios/'),
-            pdf: env.HORARIOS_PDF || 'https://www.timoteo.cefetmg.br/wp-content/uploads/sites/10/2026/08/diurno-1.pdf',
+            // Reserva, se a página não abrir (separados por vírgula).
+            pdfs: (env.HORARIOS_PDF || PDFS_PADRAO.join(','))
+              .split(',')
+              .map((u) => u.trim())
+              .filter(Boolean),
             validadeMs: Number(env.HORARIOS_HORAS ?? 12) * 3_600_000
           }
   };

@@ -1,5 +1,19 @@
-import { HORARIOS_TIMOTEO, type Faixa, type Turma } from 'compartilhado';
-import type { AulaQuadro, PaginaQuadro, Quadro } from './ler-pdf.js';
+import { HORARIOS_TIMOTEO, type Faixa, type TabelaHorarios, type Turma } from 'compartilhado';
+import type { AulaQuadro, PaginaQuadro } from './ler-pdf.js';
+
+export interface ResultadoQuadro {
+  turmas: Turma[];
+  /** Horário de cada código para este aluno (do PDF, com os ajustes abaixo; ou o padrão). */
+  horarios: TabelaHorarios;
+  /** Linhas da grade como na página do aluno no PDF; null se o quadro não foi usado. */
+  grade: string[] | null;
+}
+
+/**
+ * O PDF imprime a mesma hora para cada código em todos os cursos, mas no técnico integrado
+ * diurno (páginas DSD1, EdiD2, QuiD3…) a T3 é seguida da T2 e o intervalo da tarde vem depois dela.
+ */
+const AJUSTES: { pagina: RegExp; codigo: string; horario: [string, string] }[] = [{ pagina: /^[A-Za-z]+D\d+$/, codigo: 'T3', horario: ['14:40', '15:30'] }];
 
 /**
  * Junta o quadro de horários do campus às turmas do SIGAA:
@@ -9,15 +23,18 @@ import type { AulaQuadro, PaginaQuadro, Quadro } from './ler-pdf.js';
  *    turma no SIGAA (turma 02 = G2 ou T2).
  * Turmas que não casarem continuam com o horário do SIGAA.
  */
-export function aplicarQuadro(turmas: Turma[], quadro: Quadro | null, hoje: Date = new Date()): Turma[] {
-  if (!quadro || turmas.length === 0 || !valeAgora(quadro, turmas, hoje)) return turmas;
+export function aplicarQuadro(turmas: Turma[], paginas: PaginaQuadro[], hoje: Date = new Date()): ResultadoQuadro {
+  const semQuadro: ResultadoQuadro = { turmas, horarios: HORARIOS_TIMOTEO, grade: null };
+  const validas = paginas.filter((p) => valeAgora(p, turmas, hoje));
+  if (validas.length === 0 || turmas.length === 0) return semQuadro;
 
-  const escolhida = escolherPagina(turmas, quadro.paginas);
-  if (!escolhida) return turmas;
+  const escolhida = escolherPagina(turmas, validas);
+  if (!escolhida) return semQuadro;
   const { pagina, ligacoes } = escolhida;
+  const horarios = tabelaDaPagina(pagina);
 
   const grupoGeral = grupoDoAluno(turmas, ligacoes);
-  return turmas.map((turma) => {
+  const resultado = turmas.map((turma): Turma => {
     const aulas = ligacoes.get(turma.id);
     if (!aulas?.length) return { ...turma, fonteHorario: 'sigaa' };
     const numero = Number(turma.numeroTurma ?? '1') || 1;
@@ -29,16 +46,31 @@ export function aplicarQuadro(turmas: Turma[], quadro: Quadro | null, hoje: Date
       return digito === numero;
     });
     if (minhas.length === 0) return { ...turma, fonteHorario: 'sigaa' };
-    return { ...turma, faixas: minhas.map(paraFaixa), fonteHorario: 'campus' as const, quadro: pagina.turma };
+    return { ...turma, faixas: minhas.map((a) => paraFaixa(a, horarios)), fonteHorario: 'campus', quadro: pagina.turma };
   });
+
+  // Linhas da grade: as da página do PDF, mais algum código que uma turma do SIGAA use fora dela.
+  const grade = pagina.horarios.map(([codigo]) => codigo);
+  for (const t of resultado) for (const f of t.faixas) for (const c of f.codigos) if (!grade.includes(c)) grade.push(c);
+  const ordem = ['M', 'T', 'N'];
+  grade.sort((a, b) => ordem.indexOf(a[0]!) - ordem.indexOf(b[0]!) || Number(a.slice(1)) - Number(b.slice(1)));
+  return { turmas: resultado, horarios, grade };
 }
 
-/** O quadro vale para o ano das turmas e a partir da data de vigência. */
-function valeAgora(quadro: Quadro, turmas: Turma[], hoje: Date): boolean {
-  if (!quadro.vigencia) return true;
-  const ano = quadro.vigencia.slice(0, 4);
+/** Horas da página (o PDF traz a hora de cada código), com os ajustes do técnico diurno. */
+function tabelaDaPagina(pagina: PaginaQuadro): TabelaHorarios {
+  const tabela: TabelaHorarios = { ...HORARIOS_TIMOTEO };
+  for (const [codigo, inicio, fim] of pagina.horarios) tabela[codigo] = [inicio, fim];
+  for (const ajuste of AJUSTES) if (ajuste.pagina.test(pagina.turma)) tabela[ajuste.codigo] = ajuste.horario;
+  return tabela;
+}
+
+/** A página vale para o ano das turmas e a partir da data de vigência do PDF. */
+function valeAgora(pagina: PaginaQuadro, turmas: Turma[], hoje: Date): boolean {
+  if (!pagina.vigencia) return true;
+  const ano = pagina.vigencia.slice(0, 4);
   if (!turmas.some((t) => t.periodo.startsWith(ano))) return false;
-  const [a, m, d] = quadro.vigencia.split('-').map(Number);
+  const [a, m, d] = pagina.vigencia.split('-').map(Number);
   return hoje >= new Date(a!, m! - 1, d!);
 }
 
@@ -125,12 +157,12 @@ function grupoDoAluno(turmas: Turma[], ligacoes: Map<string, AulaQuadro[]>): num
   return [...votos].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
 }
 
-function paraFaixa(a: AulaQuadro): Faixa {
+function paraFaixa(a: AulaQuadro, horarios: TabelaHorarios): Faixa {
   return {
     dia: a.dia,
     codigos: a.codigos,
-    inicio: HORARIOS_TIMOTEO[a.codigos[0]!]?.[0] ?? null,
-    fim: HORARIOS_TIMOTEO[a.codigos[a.codigos.length - 1]!]?.[1] ?? null,
+    inicio: horarios[a.codigos[0]!]?.[0] ?? null,
+    fim: horarios[a.codigos[a.codigos.length - 1]!]?.[1] ?? null,
     sala: a.sala,
     professor: a.professor
   };

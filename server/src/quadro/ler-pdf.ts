@@ -23,9 +23,15 @@ export interface AulaQuadro {
 }
 
 export interface PaginaQuadro {
-  /** Nome da turma no PDF, ex.: "DSD3". */
+  /** Nome da turma no PDF, ex.: "DSD3", "MetN2", "EC4 - 2023". */
   turma: string;
+  /** Horários na ordem em que aparecem na página, com hora de início e fim (ex.: M1 → 07:00–07:50). */
+  horarios: [codigo: string, inicio: string, fim: string][];
   aulas: AulaQuadro[];
+  /** Data "em vigor a partir de" do PDF desta página (AAAA-MM-DD). */
+  vigencia?: string | null;
+  /** Endereço do PDF de onde a página veio. */
+  documento?: string;
 }
 
 export interface Quadro {
@@ -66,6 +72,7 @@ export async function lerQuadroPdf(dados: Uint8Array): Promise<Quadro> {
       const lida = lerPagina(textos);
       if (lida) paginas.push(lida);
     }
+    for (const p of paginas) p.vigencia = vigencia;
     return { vigencia, paginas };
   } finally {
     await tarefa.destroy();
@@ -107,6 +114,13 @@ export function lerPagina(textos: Texto[]): PaginaQuadro | null {
       .filter((d) => d > 5)
   );
   const linhas: Linha[] = daEsquerda.map((r) => ({ codigo: r.s, topo: r.y - passo * 0.57, base: r.y + passo * 0.43 }));
+  // Abaixo de cada rótulo vem a hora ("7:00 - 7:50").
+  const horarios: PaginaQuadro['horarios'] = [];
+  for (const r of daEsquerda) {
+    const hora = textos.find((t) => t.x < esquerda + 20 && t.y > r.y && t.y - r.y < passo * 0.5 && /^\d{1,2}:\d{2}\s*-\s*\d{1,2}:\d{2}$/.test(t.s));
+    const [ini, fim] = hora ? hora.s.split(/\s*-\s*/).map((h) => h.padStart(5, '0')) : [];
+    if (ini && fim) horarios.push([r.s, ini, fim]);
+  }
 
   // Colunas: cabeçalhos "Seg", "Ter"… acima da primeira linha (a sigla "Qui", de Química, não conta).
   const cabecalhos = textos
@@ -119,9 +133,7 @@ export function lerPagina(textos: Texto[]): PaginaQuadro | null {
   const inicioGrade = colunas[0]!.esq;
 
   // Título: o maior texto acima dos dias, fora a faixa "CAMPUS … EM VIGOR" (ex.: "DSD3", "EC1 - 2023", "EM - OPT").
-  const titulo = textos
-    .filter((t) => t.y < cabecalhos[0]!.y - 10 && !/CAMPUS|VIGOR|CEFET/i.test(t.s))
-    .sort((a, b) => b.h - a.h)[0];
+  const titulo = textos.filter((t) => t.y < cabecalhos[0]!.y - 10 && !/CAMPUS|VIGOR|CEFET/i.test(t.s)).sort((a, b) => b.h - a.h)[0];
   if (!titulo) return null;
 
   const naGrade = textos.filter((t) => t.x >= inicioGrade - 2 && t.y > linhas[0]!.topo && t.y < linhas[linhas.length - 1]!.base + 2);
@@ -131,7 +143,7 @@ export function lerPagina(textos: Texto[]): PaginaQuadro | null {
     aulas.push(...lerColuna(daColuna, coluna, linhas));
   }
   aulas.sort((a, b) => a.dia - b.dia || linhas.findIndex((l) => l.codigo === a.codigos[0]) - linhas.findIndex((l) => l.codigo === b.codigos[0]));
-  return { turma: titulo.s, aulas };
+  return { turma: titulo.s.replace(/\s+/g, ' '), horarios, aulas };
 }
 
 type Tipo = 'professor' | 'sigla' | 'sala' | 'grupo';
@@ -140,7 +152,7 @@ interface Classificado extends Texto {
   linha: number;
 }
 
-const SALA = /\bSALA\b|QUADRA|^LAB\b|AUDIT|GIN[AÁ]SIO|^B\s*-/i;
+const SALA = /\bSALA\b|QUADRA|AUDIT|GIN[AÁ]SIO|^[A-Z]\s*-\s/i;
 
 function lerColuna(textos: Texto[], coluna: Coluna, linhas: Linha[]): AulaQuadro[] {
   const linhaDe = (y: number) => {
@@ -157,9 +169,11 @@ function lerColuna(textos: Texto[], coluna: Coluna, linhas: Linha[]): AulaQuadro
     const linha = linhaDe(t.y);
     const deslocamento = (t.y - linhas[linha]!.topo) / altura;
     let tipo: Tipo;
-    if (/^[GT]\d$/.test(t.s)) tipo = 'grupo';
+    if (/^[GT]\d$|^Grupo\s*\d$/i.test(t.s)) tipo = 'grupo';
     else if (SALA.test(t.s)) tipo = 'sala';
     else if (continuacao(t, itens, 'sala')) tipo = 'sala';
+    // "LAB DESENHO" na mesma linha de "B - SALA 08 -" é sala; "Lab. PAI" sozinho no meio do cartão é disciplina.
+    else if (/^LAB\b/i.test(t.s) && itens.some((i) => i.tipo === 'sala' && Math.abs(i.y - t.y) < 1.5)) tipo = 'sala';
     else if (continuacao(t, itens, 'professor')) tipo = 'professor';
     else tipo = deslocamento >= 0.12 && deslocamento < 0.4 ? 'professor' : 'sigla';
     itens.push({ ...t, tipo, linha });
@@ -218,7 +232,8 @@ function lerColuna(textos: Texto[], coluna: Coluna, linhas: Linha[]): AulaQuadro
       rodape.push(i);
     }
     const salas = rodape.filter((r) => r.tipo === 'sala');
-    const grupo = rodape.find((r) => r.tipo === 'grupo')?.s ?? null;
+    // "Grupo 1" (graduação) vira "G1", como no técnico.
+    const grupo = rodape.find((r) => r.tipo === 'grupo')?.s.replace(/^grupo\s*/i, 'G') ?? null;
 
     const primeiro = professores.length ? Math.min(...professores.map((p) => p.linha)) : sigla.linha;
     const ultimo = Math.max(...rodape.map((r) => r.linha), sigla.linha);
@@ -255,14 +270,18 @@ function juntar(partes: Texto[]): string {
     .trim();
 }
 
-/** "B - SALA 28 - LAB QA" → "Sala 28 · Lab QA"; "QUADRA,B - SALA 33" → "Quadra · Sala 33". */
+/**
+ * "B - SALA 28 - LAB QA" → "Sala 28 · Lab QA"; "QUADRA,B - SALA 33" → "Quadra · Sala 33";
+ * "A - SALA 13" → "Bloco A · Sala 13" (o bloco B, onde fica quase tudo, fica implícito).
+ */
 export function limparSala(texto: string): string {
   return texto
-    .replace(/\s+(?=B\s*-\s)/g, ',')
+    .replace(/\s+(?=[A-Z]\s*-?\s*SALA\b)/g, ',')
     .split(',')
-    .map((parte) =>
-      parte
-        .replace(/^\s*B\s*-\s*/i, '')
+    .map((parte) => {
+      const bloco = parte.match(/^\s*([A-Z])\s*-?\s*(?=SALA\b)/i)?.[1]?.toUpperCase();
+      const resto = parte
+        .replace(/^\s*[A-Z]\s*-?\s*(?=SALA\b)/i, '')
         .replace(/\s*-\s*$/, '')
         .split(/\s+-\s+/)
         .map((p) => p.trim())
@@ -273,11 +292,12 @@ export function limparSala(texto: string): string {
               p
                 .slice(1)
                 .toLowerCase()
-                .replace(/\b(qa|qi|fq|inf|iv|iii|ii|i)\b/g, (s) => s.toUpperCase())
+                .replace(/\b(qa|qi|fq|em|inf|iv|iii|ii|i)\b/g, (s) => s.toUpperCase())
             : p
         )
-        .join(' · ')
-    )
+        .join(' · ');
+      return bloco && bloco !== 'B' && resto ? `Bloco ${bloco} · ${resto}` : resto;
+    })
     .filter(Boolean)
     .join(' · ');
 }

@@ -22,8 +22,17 @@ export const HORARIOS_TIMOTEO: Record<string, [string, string]> = {
   T3: ['14:40', '15:30'],
   T4: ['15:45', '16:35'],
   T5: ['16:35', '17:25'],
-  T6: ['17:25', '18:15']
+  T6: ['17:25', '18:15'],
+  // Noite (técnico noturno e graduação): intervalo de 15 min depois de N2.
+  N1: ['18:10', '19:00'],
+  N2: ['19:00', '19:50'],
+  N3: ['20:05', '20:55'],
+  N4: ['20:55', '21:45'],
+  N5: ['21:45', '22:35']
 };
+
+/** Tabela de horários: código → [início, fim] ("HH:MM"). */
+export type TabelaHorarios = Record<string, [string, string]>;
 
 export const NOME_DIA: Record<DiaSigaa, string> = {
   2: 'Segunda',
@@ -184,7 +193,7 @@ export interface Proxima {
   emDias: number;
 }
 
-export function situacaoAgora(turmas: Turma[], agora: Date, tabela = HORARIOS_TIMOTEO): { agora: Agora | null; proxima: Proxima | null } {
+export function situacaoAgora(turmas: Turma[], agora: Date, tabela: TabelaHorarios = HORARIOS_TIMOTEO): { agora: Agora | null; proxima: Proxima | null } {
   const hoje = diaSigaa(agora);
   const m = agora.getHours() * 60 + agora.getMinutes();
   let atual: Agora | null = null;

@@ -10,7 +10,7 @@ export function Inicio() {
   const agora = useAgora();
 
   const data = dataPorExtenso(agora);
-  const situacao = dados ? situacaoAgora(dados.turmas, agora) : null;
+  const situacao = dados ? situacaoAgora(dados.turmas, agora, dados.horarios) : null;
 
   if (dados && !dados.aluno.vinculoAtivo) {
     return (

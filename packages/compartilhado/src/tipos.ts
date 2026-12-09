@@ -196,6 +196,10 @@ export interface RespostaInicio {
   aluno: Aluno;
   turmas: Turma[];
   atividades: Secao<Atividade[]>;
+  /** Horário de cada código (M1, T3, N2…) para este aluno: do quadro do campus, ou o padrão. */
+  horarios: Record<string, [string, string]>;
+  /** Linhas da grade do Horário como no quadro do campus (ex.: M1…M6, T2…T5); null = calcular. */
+  grade: string[] | null;
 }
 
 export interface RespostaTurma {

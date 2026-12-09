@@ -11,6 +11,7 @@ import {
   type DiaSigaa,
   type Faixa,
   type RespostaInicio,
+  type TabelaHorarios,
   type Turma
 } from 'compartilhado';
 import { useAgora, useDados } from '../dados';
@@ -19,8 +20,8 @@ import { ErroCarregar, Esqueleto, Migalhas, corDaArea, textoTurma } from '../com
 
 const DIAS: DiaSigaa[] = [2, 3, 4, 5, 6];
 
-/** Horários que sempre aparecem na grade (o diurno do campus); outros entram se alguma turma usar. */
-const PADRAO = ['M1', 'M2', 'M3', 'M4', 'M5', 'M6', 'T2', 'T3', 'T4', 'T5'];
+/** Sem o quadro do campus: em cada turno que o aluno usa, mostra pelo menos estes horários. */
+const TURNOS: Record<string, [number, number]> = { M: [1, 6], T: [2, 5], N: [1, 5] };
 const ALTURA_AULA = 56;
 const ALTURA_PAUSA = 24;
 
@@ -29,7 +30,8 @@ export function Horario() {
   const hoje = diaSigaa(useAgora());
   const turmas = dados?.turmas ?? [];
   const semHorario = turmas.filter((t) => t.faixas.length === 0);
-  const grade = montarGrade(turmas);
+  const tabela = dados?.horarios ?? HORARIOS_TIMOTEO;
+  const grade = montarGrade(turmas, tabela, dados?.grade ?? null);
   const quadro = turmas.find((t) => t.fonteHorario === 'campus')?.quadro;
 
   return (
@@ -88,7 +90,7 @@ export function Horario() {
                   ) : (
                     <Fragment key={linha.codigo}>
                       <span role="rowheader" className="grade-hora" style={{ gridRow: i + 2, gridColumn: 1 }}>
-                        <strong className="numeros">{HORARIOS_TIMOTEO[linha.codigo]?.join('–').replace(/^0/, '').replace(/–0/, '–') ?? linha.codigo}</strong>
+                        <strong className="numeros">{tabela[linha.codigo]?.map((h) => h.replace(/^0/, '')).join('–') ?? linha.codigo}</strong>
                         {linha.codigo}
                       </span>
                       {DIAS.map((d, j) => (
@@ -198,23 +200,38 @@ const minutos = (h: string) => Number(h.slice(0, 2)) * 60 + Number(h.slice(3, 5)
 
 /**
  * Uma linha por horário (M1, M2…): aula de um horário só ocupa uma linha e a geminada, duas.
- * Entre horários com folga aparece uma linha de intervalo (ou de almoço).
+ * As linhas são as da página do aluno no quadro do campus; sem ele, os turnos que o aluno usa.
+ * Entre horários com folga aparece uma linha de intervalo (ou de almoço, entre manhã e tarde).
  */
-function montarGrade(turmas: Turma[]): { linhas: LinhaGrade[]; cartoes: Cartao[] } {
-  const usados = new Set(PADRAO);
-  for (const t of turmas) for (const f of t.faixas) for (const c of f.codigos) usados.add(c);
+function montarGrade(turmas: Turma[], tabela: TabelaHorarios, doQuadro: string[] | null): { linhas: LinhaGrade[]; cartoes: Cartao[] } {
   const ordem = ['M', 'T', 'N'];
+  const usados = new Set<string>(doQuadro ?? []);
+  for (const t of turmas) for (const f of t.faixas) for (const c of f.codigos) usados.add(c);
+  if (!doQuadro) {
+    for (const turno of new Set([...usados].map((c) => c[0]!))) {
+      const numeros = [...usados].filter((c) => c[0] === turno).map((c) => Number(c.slice(1)));
+      const [de, ate] = TURNOS[turno] ?? [Math.min(...numeros), Math.max(...numeros)];
+      for (let n = Math.min(de, ...numeros); n <= Math.max(ate, ...numeros); n++) usados.add(`${turno}${n}`);
+    }
+  }
   const codigos = [...usados].sort((x, y) => ordem.indexOf(x[0]!) - ordem.indexOf(y[0]!) || Number(x.slice(1)) - Number(y.slice(1)));
 
   const linhas: LinhaGrade[] = [];
   const indice = new Map<string, number>();
   codigos.forEach((codigo, i) => {
     const anterior = codigos[i - 1];
-    const fim = anterior ? HORARIOS_TIMOTEO[anterior]?.[1] : undefined;
-    const inicio = HORARIOS_TIMOTEO[codigo]?.[0];
-    if (fim && inicio && minutos(inicio) > minutos(fim)) {
+    const fim = anterior ? tabela[anterior]?.[1] : undefined;
+    const inicio = tabela[codigo]?.[0];
+    if (anterior && fim && inicio && minutos(inicio) > minutos(fim)) {
       const folga = minutos(inicio) - minutos(fim);
-      linhas.push({ tipo: 'pausa', texto: folga >= 60 ? `Almoço · ${fim.replace(/^0/, '')}–${inicio}` : `Intervalo · ${folga} min` });
+      const sem0 = (h: string) => h.replace(/^0/, '');
+      const texto =
+        anterior[0] === 'M' && codigo[0] === 'T'
+          ? `Almoço · ${sem0(fim)}–${sem0(inicio)}`
+          : anterior[0] !== codigo[0]
+            ? `Intervalo · ${sem0(fim)}–${sem0(inicio)}`
+            : `Intervalo · ${folga} min`;
+      linhas.push({ tipo: 'pausa', texto });
     }
     indice.set(codigo, linhas.length);
     linhas.push({ tipo: 'aula', codigo });

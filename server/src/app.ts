@@ -9,7 +9,7 @@ import { ErroApi, erros, mensagemDeSecao, traduzirErro } from './erros.js';
 import type { FonteSigaa } from './fonte/tipos.js';
 import { log } from './log.js';
 import { aplicarQuadro } from './quadro/casar.js';
-import type { Quadro } from './quadro/ler-pdf.js';
+import type { PaginaQuadro } from './quadro/ler-pdf.js';
 import { Sessoes, type Sessao } from './sessoes.js';
 
 const COOKIE = 'sigaadovh_sessao';
@@ -28,7 +28,7 @@ export interface Dependencias {
   fonte: FonteSigaa;
   sessoes: Sessoes;
   /** Quadro de horários do campus (PDF). Sem ele, vale o horário do SIGAA. */
-  quadro?: { obter(): Promise<Quadro | null> };
+  quadro?: { obter(): Promise<PaginaQuadro[]> };
 }
 
 export function criarApp({ config, fonte, sessoes, quadro }: Dependencias) {
@@ -140,17 +140,18 @@ export function criarApp({ config, fonte, sessoes, quadro }: Dependencias) {
   // ---------- dados
 
   /** Turmas do ano, com o horário do quadro do campus quando ele casar (sala e grupo certos). */
-  const turmasAtuais = async (sessao: Sessao) => {
+  const comQuadro = async (sessao: Sessao) => {
     const turmas = await sessao.emCache('turmas', VALIDADE.turmas, (c) => c.turmas());
-    const doCampus = quadro ? await quadro.obter().catch(() => null) : null;
-    return aplicarQuadro(turmas, doCampus);
+    const paginas = quadro ? await quadro.obter().catch(() => []) : [];
+    return aplicarQuadro(turmas, paginas);
   };
+  const turmasAtuais = async (sessao: Sessao) => (await comQuadro(sessao)).turmas;
 
   api.get('/inicio', exigirSessao, async (req, res) => {
     const sessao = req.sessao!;
-    const turmas = await turmasAtuais(sessao);
+    const { turmas, horarios, grade } = await comQuadro(sessao);
     const atividades = await secao(() => sessao.emCache('atividades', VALIDADE.atividades, (c) => c.atividades()));
-    const corpo: RespostaInicio = { aluno: sessao.aluno, turmas, atividades };
+    const corpo: RespostaInicio = { aluno: sessao.aluno, turmas, atividades, horarios, grade };
     res.json(corpo);
   });
 

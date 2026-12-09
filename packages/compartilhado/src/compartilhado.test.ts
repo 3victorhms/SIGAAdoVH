@@ -40,7 +40,8 @@ describe('lerHorario', () => {
     expect(lerHorario('A definir')).toEqual([]);
   });
   it('códigos sem horário conhecido ficam sem hora', () => {
-    expect(lerHorario('2N12')[0]).toMatchObject({ inicio: null, fim: null });
+    expect(lerHorario('2N89')[0]).toMatchObject({ inicio: null, fim: null });
+    expect(lerHorario('3N34')[0]).toMatchObject({ inicio: '20:05', fim: '21:45' });
   });
 });
 

@@ -2,69 +2,80 @@ import { readFile } from 'node:fs/promises';
 import https from 'node:https';
 import { completarCadeia } from '../fonte/certificado.js';
 import { log } from '../log.js';
-import { lerQuadroPdf, type Quadro } from './ler-pdf.js';
+import { lerQuadroPdf, type PaginaQuadro } from './ler-pdf.js';
 
 export interface OpcoesQuadro {
   /** Página do campus que lista os PDFs de horários. */
   pagina: string | null;
-  /** PDF usado se a página não puder ser lida (ou fixo, se a página for null). */
-  pdf: string | null;
+  /** PDFs usados se a página não puder ser lida (ou fixos, se a página for null). */
+  pdfs: string[];
   /** Quanto tempo um quadro lido vale antes de procurar de novo. */
   validadeMs: number;
 }
 
 /**
- * Busca o quadro de horários do campus sozinho: lê a página de horários, acha o PDF do
- * ensino técnico diurno mais recente e o lê. Guarda o resultado por algumas horas e, se a
- * busca falhar, continua usando o último quadro bom.
+ * Busca sozinho os quadros de horários do campus: lê a página de horários, acha os PDFs
+ * (técnico diurno, noturno e um por curso de graduação), lê todos e junta as páginas. Guarda o
+ * resultado por algumas horas e, se a busca falhar, continua usando o último quadro bom.
  */
 export class FonteQuadro {
-  private atual: { quadro: Quadro; url: string; em: number } | null = null;
-  private emAndamento: Promise<Quadro | null> | null = null;
+  private atual: { paginas: PaginaQuadro[]; em: number } | null = null;
+  private emAndamento: Promise<PaginaQuadro[]> | null = null;
   private ultimaFalha = 0;
 
   constructor(private readonly opcoes: OpcoesQuadro) {}
 
-  async obter(): Promise<Quadro | null> {
+  async obter(): Promise<PaginaQuadro[]> {
     const agora = Date.now();
-    if (this.atual && agora - this.atual.em < this.opcoes.validadeMs) return this.atual.quadro;
+    if (this.atual && agora - this.atual.em < this.opcoes.validadeMs) return this.atual.paginas;
     // Depois de uma falha, espera 10 minutos antes de tentar de novo (e usa o último bom).
-    if (agora - this.ultimaFalha < 10 * 60_000) return this.atual?.quadro ?? null;
+    if (agora - this.ultimaFalha < 10 * 60_000) return this.atual?.paginas ?? [];
     this.emAndamento ??= this.atualizar().finally(() => (this.emAndamento = null));
     return this.emAndamento;
   }
 
-  private async atualizar(): Promise<Quadro | null> {
+  private async atualizar(): Promise<PaginaQuadro[]> {
     const inicio = Date.now();
-    try {
-      const url = (await this.acharPdf()) ?? this.opcoes.pdf;
-      if (!url) throw new Error('nenhum PDF de horários encontrado');
-      const quadro = await lerQuadroPdf(await baixar(url, 10 * 1024 * 1024));
-      if (quadro.paginas.length === 0) throw new Error('o PDF não tem páginas de horário reconhecíveis');
-      this.atual = { quadro, url, em: Date.now() };
-      log('info', 'quadro_lido', { ms: Date.now() - inicio, paginas: quadro.paginas.length, vigencia: quadro.vigencia, url });
-      return quadro;
-    } catch (erro) {
-      this.ultimaFalha = Date.now();
-      log('aviso', 'quadro_falhou', { motivo: erro instanceof Error ? erro.message : String(erro) });
-      return this.atual?.quadro ?? null;
+    const achados = await this.acharPdfs();
+    const urls = achados.length ? achados : this.opcoes.pdfs;
+    const paginas: PaginaQuadro[] = [];
+    for (const url of urls) {
+      try {
+        const quadro = await lerQuadroPdf(await baixar(url, 10 * 1024 * 1024));
+        for (const p of quadro.paginas) paginas.push({ ...p, documento: url });
+        log('info', 'quadro_lido', { url, paginas: quadro.paginas.length, vigencia: quadro.vigencia });
+      } catch (erro) {
+        log('aviso', 'quadro_pdf_falhou', { url, motivo: erro instanceof Error ? erro.message : String(erro) });
+      }
     }
+    if (paginas.length === 0) {
+      this.ultimaFalha = Date.now();
+      log('aviso', 'quadro_falhou', { pdfs: urls.length });
+      return this.atual?.paginas ?? [];
+    }
+    this.atual = { paginas, em: Date.now() };
+    log('info', 'quadro_pronto', { ms: Date.now() - inicio, pdfs: urls.length, paginas: paginas.length });
+    return paginas;
   }
 
-  /** Procura na página de horários o PDF do diurno mais recente (pelo /AAAA/MM/ do endereço). */
-  private async acharPdf(): Promise<string | null> {
-    if (!this.opcoes.pagina) return null;
+  /** Procura na página de horários os PDFs mais recentes de cada tipo. */
+  private async acharPdfs(): Promise<string[]> {
+    if (!this.opcoes.pagina) return [];
     try {
       const html = new TextDecoder().decode(await baixar(this.opcoes.pagina, 2 * 1024 * 1024));
-      return escolherPdf(html, this.opcoes.pagina);
+      return escolherPdfs(html, this.opcoes.pagina);
     } catch (erro) {
       log('aviso', 'quadro_pagina_falhou', { motivo: erro instanceof Error ? erro.message : String(erro) });
-      return null;
+      return [];
     }
   }
 }
 
-export function escolherPdf(html: string, base: string): string | null {
+/**
+ * Todos os PDFs da página, ficando só com o mais recente de cada nome
+ * ("diurno.pdf" e "diurno-1.pdf" são o mesmo quadro; vale a pasta /AAAA/MM/ mais nova e, nela, o maior número).
+ */
+export function escolherPdfs(html: string, base: string, maximo = 12): string[] {
   const links = [...html.matchAll(/href\s*=\s*["']([^"']+\.pdf)(?:\?[^"']*)?["']/gi)]
     .map((m) => {
       try {
@@ -73,15 +84,24 @@ export function escolherPdf(html: string, base: string): string | null {
         return null;
       }
     })
-    .filter((u): u is string => !!u && /diurno/i.test(decodeURIComponent(u)) && !/noturno|gradua|superior/i.test(decodeURIComponent(u)));
-  if (links.length === 0) return null;
-  const data = (u: string) =>
-    u
-      .match(/\/(\d{4})\/(\d{2})\//)
-      ?.slice(1)
-      .join('') ?? '000000';
-  // Mais recente pela pasta /AAAA/MM/; empate: o que aparece primeiro na página.
-  return [...links].sort((a, b) => data(b).localeCompare(data(a)))[0]!;
+    .filter((u): u is string => !!u);
+  const chave = (u: string) => {
+    const nome = decodeURIComponent(u.split('/').pop() ?? '').replace(/\.pdf$/i, '');
+    const [, raiz = nome, numero = '0'] = nome.match(/^(.*?)(?:-(\d+))?$/) ?? [];
+    const data =
+      u
+        .match(/\/(\d{4})\/(\d{2})\//)
+        ?.slice(1)
+        .join('') ?? '000000';
+    return { raiz: raiz.toLowerCase(), ordem: `${data}${numero.padStart(4, '0')}` };
+  };
+  const porNome = new Map<string, { url: string; ordem: string }>();
+  for (const url of links) {
+    const { raiz, ordem } = chave(url);
+    const atual = porNome.get(raiz);
+    if (!atual || ordem > atual.ordem) porNome.set(raiz, { url, ordem });
+  }
+  return [...porNome.values()].map((v) => v.url).slice(0, maximo);
 }
 
 /** GET simples com limite de tamanho, até 3 redirecionamentos e o mesmo ajuste de certificado do SIGAA. */

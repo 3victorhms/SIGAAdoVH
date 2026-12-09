@@ -32,7 +32,7 @@ export function Hoje() {
   const [mostrarConcluidas, setMostrarConcluidas] = useState(false);
 
   const turmas = inicio.dados?.turmas ?? [];
-  const situacao = situacaoAgora(turmas, agora);
+  const situacao = situacaoAgora(turmas, agora, inicio.dados?.horarios);
   const ehHoje = dia === hoje;
   const aulas = aulasDoDia(turmas, dia).map((a) => ({ ...a, estado: ehHoje ? estadoDaAula(a.faixa, agora) : ('futura' as const) }));
   const concluidas = aulas.filter((a) => a.estado === 'concluida').length;
