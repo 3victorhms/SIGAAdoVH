@@ -1,17 +1,35 @@
-import { randomBytes } from 'node:crypto';
-import { createHash } from 'node:crypto';
-import { existsSync } from 'node:fs';
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import { createReadStream, existsSync } from 'node:fs';
+import { mkdtemp, rm } from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import { rateLimit, ipKeyGenerator } from 'express-rate-limit';
-import type { NotasEFaltas, RespostaErro, RespostaInicio, RespostaNotas, RespostaSessao, RespostaTurma, Secao } from 'compartilhado';
+import {
+  aplicarAjustes,
+  gerarAgenda,
+  validarAjustes,
+  type NotasEFaltas,
+  type RespostaAgenda,
+  type RespostaDownload,
+  type RespostaErro,
+  type RespostaInicio,
+  type RespostaNotas,
+  type RespostaRelato,
+  type RespostaSessao,
+  type RespostaTurma,
+  type Secao
+} from 'compartilhado';
 import type { Config } from './config.js';
 import { ErroApi, erros, mensagemDeSecao, traduzirErro } from './erros.js';
 import type { FonteSigaa } from './fonte/tipos.js';
 import { log } from './log.js';
 import { aplicarQuadro } from './quadro/casar.js';
 import type { PaginaQuadro } from './quadro/ler-pdf.js';
+import { Entregas } from './entregas.js';
 import { Sessoes, type Sessao } from './sessoes.js';
+import { ContagemUso, type Dispositivo } from './uso.js';
+import { EscritorZip } from './zip.js';
 
 const COOKIE = 'sigaadovh_sessao';
 const MINUTO = 60_000;
@@ -30,9 +48,26 @@ export interface Dependencias {
   sessoes: Sessoes;
   /** Quadro de horários do campus (PDF). Sem ele, vale o horário do SIGAA. */
   quadro?: { obter(): Promise<PaginaQuadro[]> };
+  uso?: ContagemUso;
+  /** Envia um relato de problema (issue no GitHub); devolve false se não deu. */
+  enviarRelato?: (titulo: string, corpo: string) => Promise<boolean>;
 }
 
-export function criarApp({ config, fonte, sessoes, quadro }: Dependencias) {
+/** Limites do "baixar materiais": o plano grátis do Render tem pouca memória e o SIGAA é lento. */
+const MAX_ARQUIVOS = 60;
+const MAX_BYTES_ZIP = 150 * 1024 * 1024;
+const TIPOS_RELATO = ['horario', 'nota', 'abre', 'lento', 'outro'] as const;
+const NOMES_RELATO: Record<(typeof TIPOS_RELATO)[number], string> = {
+  horario: 'Horário errado',
+  nota: 'Nota ou falta diferente do SIGAA',
+  abre: 'Tela não abre',
+  lento: 'Muito lento',
+  outro: 'Outra coisa'
+};
+
+export function criarApp({ config, fonte, sessoes, quadro, uso = new ContagemUso(null), enviarRelato }: Dependencias) {
+  const entregas = new Entregas();
+  const relatar = enviarRelato ?? ((titulo: string, corpo: string) => criarIssue(config, titulo, corpo));
   const app = express();
   app.disable('x-powered-by');
   if (config.proxiesConfiaveis > 0) app.set('trust proxy', config.proxiesConfiaveis);
@@ -276,6 +311,195 @@ export function criarApp({ config, fonte, sessoes, quadro }: Dependencias) {
     res.status(204).end();
   });
 
+  // ---------- agenda do celular (.ics)
+
+  /**
+   * Monta o arquivo da agenda e devolve um link de uso rápido. A interface manda os ajustes de
+   * horário feitos à mão (eles ficam só no aparelho) e as opções escolhidas.
+   */
+  api.post('/agenda', exigirSessao, async (req, res) => {
+    const sessao = req.sessao!;
+    const corpo = req.body ?? {};
+    const ajustes = validarAjustes(corpo.ajustes);
+    if (!ajustes) throw erros.invalido('Ajustes de horário inválidos.');
+    const lembrete = Number(corpo.lembrete);
+    const opcoes = {
+      aulas: corpo.aulas === true,
+      datas: corpo.datas === true,
+      atividades: corpo.atividades === true,
+      lembreteMin: [5, 10, 15, 30, 60].includes(lembrete) ? lembrete : null
+    };
+    if (!opcoes.aulas && !opcoes.datas && !opcoes.atividades) throw erros.invalido('Escolha o que vai para a agenda.');
+
+    const { turmas, horarios } = await comQuadro(sessao);
+    const atividades = opcoes.atividades ? await sessao.emCache('atividades', VALIDADE.atividades, (c) => c.atividades()) : [];
+    // O calendário diz quando há aula (bimestres, feriados); se não abrir, as aulas vão até o fim do período.
+    const calendario =
+      opcoes.aulas || opcoes.datas ? await sessao.emCache('calendario:atual', 6 * 60 * MINUTO, (c) => c.calendario(null)).catch(() => null) : null;
+    const { ics, eventos } = gerarAgenda({ turmas: aplicarAjustes(turmas, ajustes, horarios), atividades, calendario, agora: new Date() }, opcoes);
+    const token = entregas.criar({
+      tipo: 'pronto',
+      nome: 'horario-sigaadovh.ics',
+      mime: 'text/calendar; charset=utf-8',
+      // No iPhone, o calendário abre direto quando o arquivo é mostrado (e não baixado).
+      abrirNoNavegador: corpo.abrir === 'ios',
+      corpo: Buffer.from(ics, 'utf8')
+    });
+    const resposta: RespostaAgenda = { url: `/api/baixar/${token}`, eventos, semCalendario: (opcoes.aulas || opcoes.datas) && !calendario };
+    res.status(201).json(resposta);
+  });
+
+  // ---------- materiais das aulas
+
+  /** Prepara o download de arquivos da turma: um arquivo vai como está; vários, num .zip. */
+  api.post('/turmas/:id/arquivos', exigirSessao, async (req, res) => {
+    const sessao = req.sessao!;
+    const id = String(req.params.id);
+    const ids = req.body?.ids;
+    if (!Array.isArray(ids) || ids.length === 0 || ids.length > MAX_ARQUIVOS || !ids.every((x) => typeof x === 'string' && /^[\w.-]{1,40}$/.test(x))) {
+      throw erros.invalido(`Escolha de 1 a ${MAX_ARQUIVOS} arquivos.`);
+    }
+    const turmas = await turmasAtuais(sessao);
+    const turma = turmas.find((t) => t.id === id);
+    if (!turma) throw erros.naoEncontrado('Turma não encontrada.');
+    const token = entregas.criar({ tipo: 'arquivos', sessaoId: sessao.id, turmaId: id, turmaNome: turma.nome, ids: [...new Set(ids as string[])] });
+    const resposta: RespostaDownload = { url: `/api/baixar/${token}` };
+    res.status(201).json(resposta);
+  });
+
+  /** Entrega um arquivo preparado (agenda ou materiais). O link vale por 5 minutos. */
+  api.get('/baixar/:token', async (req, res) => {
+    const entrega = entregas.usar(String(req.params.token));
+    res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
+    if (!entrega) return textoSimples(res, 410, 'Este link expirou. Volte ao app e peça o arquivo de novo.');
+
+    if (entrega.tipo === 'pronto') {
+      res.setHeader('Content-Type', entrega.mime);
+      res.setHeader('Content-Disposition', disposicao(entrega.abrirNoNavegador ? 'inline' : 'attachment', entrega.nome));
+      return res.send(entrega.corpo);
+    }
+
+    const sessao = sessoes.obter(entrega.sessaoId);
+    if (!sessao) return textoSimples(res, 410, 'Sua sessão acabou. Volte ao app, entre de novo e peça os arquivos outra vez.');
+    const pasta = await mkdtemp(path.join(os.tmpdir(), 'sigaadovh-'));
+    try {
+      if (entrega.ids.length === 1) {
+        let enviado = false;
+        await sessao.executar((c) =>
+          c.baixarArquivos(entrega.turmaId, entrega.ids, pasta, async (a) => {
+            if (!a.caminho) return;
+            const nome = path.basename(a.caminho);
+            res.setHeader('Content-Type', /\.pdf$/i.test(nome) ? 'application/pdf' : 'application/octet-stream');
+            res.setHeader('Content-Disposition', disposicao('attachment', nome));
+            await new Promise<void>((ok, falha) => createReadStream(a.caminho!).on('error', falha).pipe(res).on('finish', ok).on('close', ok));
+            enviado = true;
+          })
+        );
+        if (!enviado) textoSimples(res, 502, 'O SIGAA não entregou este arquivo agora. Tente de novo daqui a pouco.');
+        return;
+      }
+
+      res.setHeader('Content-Type', 'application/zip');
+      res.setHeader('Content-Disposition', disposicao('attachment', `${entrega.turmaNome} - materiais.zip`));
+      const zip = new EscritorZip(res);
+      const faltaram: string[] = [];
+      await sessao.executar((c) =>
+        c.baixarArquivos(entrega.turmaId, entrega.ids, pasta, async (a) => {
+          if (!a.caminho) return void faltaram.push(`${a.titulo}: ${a.erro ?? 'não baixou'}`);
+          if (zip.bytes > MAX_BYTES_ZIP) return void faltaram.push(`${a.titulo}: passou do limite de 150 MB por download`);
+          await zip.adicionarArquivo(path.basename(a.caminho), a.caminho);
+        })
+      );
+      if (faltaram.length) {
+        await zip.adicionarTexto(
+          'LEIA-ME - arquivos que faltaram.txt',
+          `Estes arquivos não vieram:\r\n\r\n${faltaram.join('\r\n')}\r\n\r\nBaixe-os pelo SIGAA ou tente de novo pelo app.\r\n`
+        );
+      }
+      await zip.finalizar();
+      log('info', 'zip', { arquivos: entrega.ids.length, faltaram: faltaram.length, mb: Math.round(zip.bytes / 1e5) / 10 });
+    } catch (erro) {
+      if (erro instanceof Error && erro.message === 'download cancelado') return;
+      log('aviso', 'download_falhou', { mensagem: erro instanceof Error ? erro.message.slice(0, 200) : 'desconhecido' });
+      if (!res.headersSent) textoSimples(res, 502, 'Não deu para baixar agora. Tente de novo daqui a pouco.');
+      else res.destroy();
+    } finally {
+      await rm(pasta, { recursive: true, force: true });
+    }
+  });
+
+  // ---------- relatar problema
+
+  const limiteRelatos = rateLimit({
+    windowMs: 60 * MINUTO,
+    limit: 5,
+    standardHeaders: false,
+    legacyHeaders: false,
+    handler: (_req, res) => enviarErro(res, 429, { codigo: 'muitas_tentativas', mensagem: 'Você já mandou vários relatos agora. Tente de novo mais tarde.' })
+  });
+
+  /** Não exige estar logado: "a tela de entrar não abre" também é um problema. */
+  api.post('/relato', limiteRelatos, async (req, res) => {
+    const { tipo, texto, tela, versao, plataforma } = req.body ?? {};
+    if (!TIPOS_RELATO.includes(tipo)) throw erros.invalido('Escolha o tipo de problema.');
+    if (typeof texto !== 'string' || texto.trim().length < 5) throw erros.invalido('Conte um pouco mais sobre o problema.');
+    const limpar = (v: unknown, max: number) => (typeof v === 'string' ? v.replace(/[^\w\s/:?=&.,()·-]/g, '').slice(0, max) : '');
+    const descricao = semDadosPessoais(texto.trim().slice(0, 2000));
+    const titulo = `[${NOMES_RELATO[tipo as (typeof TIPOS_RELATO)[number]]}] ${descricao.split('\n')[0]!.slice(0, 70)}`;
+    const corpo = [
+      descricao,
+      '',
+      '---',
+      `Tela: \`${limpar(tela, 80) || '?'}\``,
+      `Versão do app: ${limpar(versao, 40) || '?'}`,
+      `Aparelho: ${limpar(plataforma, 80) || '?'}`,
+      '',
+      '_Enviado pelo botão "Relatar problema" do app. Sem nome, matrícula, notas ou senha._'
+    ].join('\n');
+    const resposta: RespostaRelato = (await relatar(titulo, corpo).catch(() => false))
+      ? { enviado: true, link: null }
+      : {
+          enviado: false,
+          link: `https://github.com/${config.relatos.repo}/issues/new?${new URLSearchParams({ title: titulo, body: corpo }).toString()}`
+        };
+    res.status(resposta.enviado ? 201 : 200).json(resposta);
+  });
+
+  // ---------- contagem anônima de uso
+
+  const limiteUso = rateLimit({
+    windowMs: 10 * MINUTO,
+    limit: 300,
+    standardHeaders: false,
+    legacyHeaders: false,
+    handler: (_req, res) => res.status(204).end()
+  });
+
+  api.post('/uso', limiteUso, (req, res) => {
+    const { tela, dispositivo, erro } = req.body ?? {};
+    if (config.uso.ligado && typeof tela === 'string' && /^\/[\w/:-]{0,60}$/.test(tela) && (dispositivo === 'celular' || dispositivo === 'computador')) {
+      uso.registrar(tela, dispositivo as Dispositivo, erro === true);
+    }
+    res.status(204).end();
+  });
+
+  /** Os números, para quem tem a chave (USO_CHAVE). Sem chave configurada, não existe. */
+  api.get('/uso', async (req, res) => {
+    const chave = typeof req.query.chave === 'string' ? req.query.chave : '';
+    const certa = config.uso.chave;
+    if (!certa || chave.length !== certa.length || !timingSafeEqual(Buffer.from(chave), Buffer.from(certa)))
+      throw erros.naoEncontrado('Endereço não encontrado.');
+    const linhas = await uso.resumo(30);
+    const porTela = new Map<string, { tela: string; visitas: number; erros: number }>();
+    for (const l of linhas) {
+      const t = porTela.get(l.tela) ?? { tela: l.tela, visitas: 0, erros: 0 };
+      t.visitas += l.visitas;
+      t.erros += l.erros;
+      porTela.set(l.tela, t);
+    }
+    res.json({ dias: 30, porTela: [...porTela.values()].sort((a, b) => b.visitas - a.visitas), porDia: linhas });
+  });
+
   api.use((_req, _res, next) => next(erros.naoEncontrado('Endereço não encontrado.')));
 
   // Erros: mensagem em português para a interface; detalhes só no log.
@@ -324,6 +548,42 @@ export function criarApp({ config, fonte, sessoes, quadro }: Dependencias) {
   }
 
   return app;
+}
+
+function textoSimples(res: Response, status: number, mensagem: string) {
+  res.status(status).type('text/plain; charset=utf-8').send(mensagem);
+}
+
+/** Content-Disposition com o nome em UTF-8 (acentos) e uma versão sem acentos para navegadores antigos. */
+function disposicao(tipo: 'inline' | 'attachment', nome: string): string {
+  const seguro = nome.replace(/[\r\n"\\]/g, '').slice(0, 150);
+  const ascii = seguro.normalize('NFD').replace(/[^\x20-\x7e]/g, '');
+  return `${tipo}; filename="${ascii || 'arquivo'}"; filename*=UTF-8''${encodeURIComponent(seguro)}`;
+}
+
+/** Tira do relato o que parece matrícula, CPF, telefone ou e-mail (o relato vira uma issue pública). */
+export function semDadosPessoais(texto: string): string {
+  return texto
+    .replace(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g, '[e-mail removido]')
+    .replace(/\d[\d.\-\s]{6,}\d/g, (m) => (m.replace(/\D/g, '').length >= 8 ? '[número removido]' : m));
+}
+
+async function criarIssue(config: Config, titulo: string, corpo: string): Promise<boolean> {
+  if (!config.relatos.token) return false;
+  const resposta = await fetch(`https://api.github.com/repos/${config.relatos.repo}/issues`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${config.relatos.token}`,
+      Accept: 'application/vnd.github+json',
+      'X-GitHub-Api-Version': '2022-11-28',
+      'User-Agent': 'sigaadovh',
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({ title: titulo, body: corpo }),
+    signal: AbortSignal.timeout(10_000)
+  });
+  if (!resposta.ok) log('aviso', 'relato_github', { status: resposta.status });
+  return resposta.ok;
 }
 
 async function secao<T>(operacao: () => Promise<T>): Promise<Secao<T>> {

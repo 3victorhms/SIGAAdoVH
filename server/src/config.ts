@@ -15,6 +15,13 @@ export interface Config {
   pastaWeb: string | null;
   /** Quadro de horários do campus (PDF); null = desligado. */
   quadro: { pagina: string | null; pdfs: string[]; validadeMs: number } | null;
+  /**
+   * "Relatar problema": vira uma issue no GitHub do projeto. Sem token, a interface recebe
+   * um link para a pessoa abrir a issue (precisa de conta no GitHub).
+   */
+  relatos: { repo: string; token: string | null };
+  /** Contagem anônima de uso; o banco (Postgres) guarda os números quando o servidor dorme. */
+  uso: { ligado: boolean; bancoUrl: string | null; chave: string | null };
 }
 
 const PASTA_PDFS = 'https://www.timoteo.cefetmg.br/wp-content/uploads/sites/10/2026/08/';
@@ -48,6 +55,8 @@ export function lerConfig(env: NodeJS.ProcessEnv = process.env): Config {
               .map((u) => u.trim())
               .filter(Boolean),
             validadeMs: Number(env.HORARIOS_HORAS ?? 12) * 3_600_000
-          }
+          },
+    relatos: { repo: env.RELATOS_REPO || '3victorhms/SIGAAdoVH', token: env.RELATOS_GITHUB_TOKEN || null },
+    uso: { ligado: env.USO_CONTAGEM !== '0', bancoUrl: env.DATABASE_URL || null, chave: env.USO_CHAVE || null }
   };
 }

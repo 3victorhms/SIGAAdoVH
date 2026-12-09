@@ -12,7 +12,9 @@ import {
   type Turma
 } from 'compartilhado';
 import { ErroApi, erros } from '../erros.js';
-import type { ContaSigaa, FonteSigaa } from './tipos.js';
+import { writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import type { ArquivoBaixado, ContaSigaa, FonteSigaa } from './tipos.js';
 
 /**
  * Dados de exemplo (turma DSD3, 2026) para desenvolver e testar a interface sem entrar no SIGAA.
@@ -370,7 +372,11 @@ class ContaFicticia implements ContaSigaa {
         texto: 'Entrega do projeto final pelo SIGAA até as 23h59.',
         inicio: data(16, 11, 0, 0),
         fim: data(23, 11),
-        anexos: [{ tipo: 'tarefa' as const, titulo: 'Prova Prática III — Envio do projeto' }]
+        anexos: [
+          { tipo: 'tarefa' as const, titulo: 'Prova Prática III — Envio do projeto' },
+          { tipo: 'arquivo' as const, titulo: 'Prova Prática III — enunciado.pdf', id: 'f3' },
+          { tipo: 'arquivo' as const, titulo: 'Projeto base.zip', id: 'f4' }
+        ]
       },
       {
         id: 't2',
@@ -378,7 +384,7 @@ class ContaFicticia implements ContaSigaa {
         texto: 'Mapeamento @OneToMany e @ManyToOne, consultas derivadas.',
         inicio: data(9, 11, 0, 0),
         fim: data(9, 11),
-        anexos: [{ tipo: 'arquivo' as const, titulo: 'Slides — Relacionamentos.pdf' }]
+        anexos: [{ tipo: 'arquivo' as const, titulo: 'Slides — Relacionamentos.pdf', id: 'f2' }]
       },
       {
         id: 't1',
@@ -386,9 +392,29 @@ class ContaFicticia implements ContaSigaa {
         texto: 'Controladores REST, @GetMapping, @PostMapping e validação.',
         inicio: data(25, 3, 0, 0),
         fim: data(25, 3),
-        anexos: []
+        anexos: [{ tipo: 'arquivo' as const, titulo: 'Introdução ao Spring Boot.pdf', id: 'f1' }]
       }
     ]);
+  }
+
+  async baixarArquivos(turmaId: string, ids: string[], pasta: string, aoBaixar: (a: ArquivoBaixado) => Promise<void>) {
+    this.existe(turmaId);
+    const nomes: Record<string, string> = {
+      f1: 'Introdução ao Spring Boot.pdf',
+      f2: 'Slides — Relacionamentos.pdf',
+      f3: 'Prova Prática III — enunciado.pdf',
+      f4: 'Projeto base.zip'
+    };
+    for (const id of ids) {
+      const nome = nomes[id];
+      if (!nome) {
+        await aoBaixar({ id, titulo: id, caminho: null, erro: 'não está mais na turma' });
+        continue;
+      }
+      const caminho = path.join(pasta, nome);
+      await writeFile(caminho, `Arquivo de exemplo: ${nome}\n`);
+      await aoBaixar({ id, titulo: nome, caminho, erro: null });
+    }
   }
 
   async tarefas(turmaId: string): Promise<Tarefa[]> {

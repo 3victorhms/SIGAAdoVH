@@ -1,8 +1,9 @@
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import type { Area, Secao } from 'compartilhado';
 import { Icone } from './Icone';
 import { useAgora } from '../dados';
+import { avisarErroDeTela } from '../uso';
 
 export function Migalhas({ itens }: { itens: [string, string | null][] }) {
   return (
@@ -28,6 +29,7 @@ export function Esqueleto({ linhas = 3, altura = 18 }: { linhas?: number; altura
 }
 
 export function ErroCarregar({ erro, tentarDeNovo }: { erro: Error; tentarDeNovo?: () => void }) {
+  useEffect(() => avisarErroDeTela(), []);
   return (
     <div className="aviso erro" role="alert">
       {erro.message}{' '}

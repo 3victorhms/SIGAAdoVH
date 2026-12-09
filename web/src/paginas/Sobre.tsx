@@ -1,11 +1,15 @@
+import { useState } from 'react';
 import { SIGAA_ORIGINAL } from '../componentes/Layout';
 import { Link } from 'react-router';
+import { reverBoasVindas } from '../componentes/BoasVindas';
 import { useSessao } from '../sessao';
+import { definirUso, usoLigado } from '../uso';
 
 const REPOSITORIO = 'https://github.com/3victorhms/sigaadovh';
 
 export function Sobre() {
   const { aluno } = useSessao();
+  const [contagem, setContagem] = useState(usoLigado);
   return (
     <main className="pagina" style={{ maxWidth: 760 }}>
       <Link to={aluno ? '/' : '/entrar'} style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44 }}>
@@ -60,7 +64,70 @@ export function Sobre() {
           </li>
           <li>Notas, faltas e o resto não são salvos no servidor: são buscados no SIGAA e mostrados para você.</li>
           <li>Para mostrar as novidades desde o último acesso, o seu navegador guarda as notas que você já viu. Isso fica só no seu aparelho.</li>
+          <li>
+            Ao sair da conta, o app apaga deste aparelho as notas vistas e os ajustes de horário. Ficam só esta escolha abaixo e a marca de que a apresentação
+            já foi vista.
+          </li>
         </ul>
+      </section>
+
+      <section className="cartao">
+        <h2 style={{ fontSize: 18, marginBottom: 8 }}>Ajudar a melhorar</h2>
+        <label className="item clicavel interruptor">
+          <span className="item-corpo">
+            <span className="item-titulo" style={{ display: 'block' }}>
+              Contagem anônima de uso
+            </span>
+            <span className="item-sub">{contagem ? 'Ligada. Pode desligar quando quiser.' : 'Desligada neste aparelho.'}</span>
+          </span>
+          <input
+            type="checkbox"
+            role="switch"
+            checked={contagem}
+            onChange={(e) => {
+              definirUso(e.target.checked);
+              setContagem(e.target.checked);
+            }}
+          />
+        </label>
+        <div className="grade-dupla" style={{ marginTop: 10 }}>
+          <div>
+            <p className="rotulo-secao" style={{ color: 'var(--verde)' }}>
+              É contado
+            </p>
+            <p style={{ color: 'var(--texto-suave)' }}>Quantas vezes cada tela abre por dia, telas que não carregaram e se foi no celular ou no computador.</p>
+          </div>
+          <div>
+            <p className="rotulo-secao" style={{ color: 'var(--vermelho-texto)' }}>
+              Nunca é contado
+            </p>
+            <p style={{ color: 'var(--texto-suave)' }}>Nome, matrícula, notas, faltas, curso, turma e endereço de IP.</p>
+          </div>
+        </div>
+        <p className="apagado pequeno" style={{ marginTop: 10 }}>
+          Os números servem para saber o que mais se usa e o que quebra. Não dá para saber quem fez o quê.
+        </p>
+      </section>
+
+      <section className="cartao lista-mapa">
+        <Link to="/relatar" state={{ de: '/sobre' }} className="item clicavel">
+          <span className="item-corpo item-titulo">Relatar problema</span>
+        </Link>
+        {aluno && (
+          <button
+            type="button"
+            className="item clicavel"
+            onClick={() => {
+              reverBoasVindas();
+              window.location.assign('/');
+            }}
+          >
+            <span className="item-corpo item-titulo">Ver a apresentação de novo</span>
+          </button>
+        )}
+        <p className="apagado pequeno" style={{ margin: '8px 10px 0' }}>
+          Versão de {__VERSAO__.split('-').reverse().join('/')}
+        </p>
       </section>
     </main>
   );

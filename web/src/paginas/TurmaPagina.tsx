@@ -23,6 +23,9 @@ import { AjustarHorario } from '../componentes/AjustarHorario';
 import { Icone } from '../componentes/Icone';
 import { ErroCarregar, Esqueleto, EtiquetaArea, Migalhas, MostrarSecao, dataCurta, dataHora } from '../componentes/Partes';
 import { Simulacao } from '../componentes/Simulacao';
+import { baixarArquivos } from '../baixar';
+import { GraficoNotas } from '../componentes/GraficoNotas';
+import { LinkSala } from './Mapa';
 
 type Aba = 'geral' | 'aulas' | 'desempenho' | 'atividades' | 'turma' | 'sobre';
 
@@ -92,7 +95,18 @@ export function TurmaPagina() {
             </h1>
             <p className="subtitulo">
               {turma.faixas.length
-                ? turma.faixas.map((f) => `${NOME_DIA[f.dia]}, ${rotuloHorario(f)}${f.sala ? ` (${f.sala})` : ''}`).join(' · ')
+                ? turma.faixas.map((f, i) => (
+                    <span key={i}>
+                      {i > 0 && ' · '}
+                      {NOME_DIA[f.dia]}, {rotuloHorario(f)}
+                      {f.sala && (
+                        <>
+                          {' · '}
+                          <LinkSala sala={f.sala} aula={turma.nome} />
+                        </>
+                      )}
+                    </span>
+                  ))
                 : turma.horarioOriginal || 'Sem horário no SIGAA'}
               {turma.fonteHorario === 'manual' && (
                 <span className="etiqueta azul" style={{ marginLeft: 8 }}>
@@ -133,7 +147,7 @@ export function TurmaPagina() {
       </nav>
 
       {aba === 'geral' && <AbaGeral id={id} dados={dados} abrir={abrir} />}
-      {aba === 'aulas' && <AbaAulas dados={dados} />}
+      {aba === 'aulas' && <AbaAulas id={id} dados={dados} />}
       {aba === 'desempenho' && <AbaDesempenho id={id} />}
       {aba === 'atividades' && <MostrarSecao secao={dados?.tarefas}>{(lista) => <AbaAtividades lista={lista} />}</MostrarSecao>}
       {aba === 'turma' && <AbaParticipantes id={id} />}
@@ -321,8 +335,10 @@ function AbaGeral({ id, dados, abrir }: { id: string; dados?: RespostaTurma; abr
 
 // ---------------------------------------------------------------- Aulas e materiais
 
-function AbaAulas({ dados }: { dados?: RespostaTurma }) {
-  const [termo, setTermo] = useState('');
+function AbaAulas({ id, dados }: { id: string; dados?: RespostaTurma }) {
+  const [busca] = useSearchParams();
+  const [termo, setTermo] = useState(() => busca.get('q') ?? '');
+  const [escolhendo, setEscolhendo] = useState(false);
   return (
     <section className="cartao">
       <MostrarSecao secao={dados?.topicos}>
@@ -332,6 +348,10 @@ function AbaAulas({ dados }: { dados?: RespostaTurma }) {
             .sort((a, b) => b.inicio.localeCompare(a.inicio))
             .filter((x) => !t || [x.titulo, x.texto, ...x.anexos.map((a) => a.titulo)].join(' ').toLocaleLowerCase('pt-BR').includes(t));
           const arquivos = lista.reduce((n, x) => n + x.anexos.filter((a) => a.tipo === 'arquivo').length, 0);
+          const baixaveis = [...lista]
+            .sort((a, b) => b.inicio.localeCompare(a.inicio))
+            .flatMap((x) => x.anexos.filter((a) => a.tipo === 'arquivo' && a.id).map((a) => ({ ...a, id: a.id!, aula: x })));
+          if (escolhendo) return <EscolherArquivos turmaId={id} arquivos={baixaveis} aoFechar={() => setEscolhendo(false)} />;
           return (
             <>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', marginBottom: 12 }}>
@@ -342,6 +362,11 @@ function AbaAulas({ dados }: { dados?: RespostaTurma }) {
                 <span className="apagado pequeno">
                   {lista.length} aulas · {arquivos} arquivos
                 </span>
+                {baixaveis.length > 1 && (
+                  <button type="button" className="botao secundario" onClick={() => setEscolhendo(true)}>
+                    <Icone nome="baixar" tamanho={18} /> Baixar materiais
+                  </button>
+                )}
               </div>
               {filtrados.length === 0 ? (
                 <p className="vazio">Nada encontrado.</p>
@@ -364,12 +389,16 @@ function AbaAulas({ dados }: { dados?: RespostaTurma }) {
                         )}
                         {x.anexos.length > 0 && (
                           <span style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
-                            {x.anexos.map((a, i) => (
-                              <span key={i} className="etiqueta" style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                                <Icone nome={a.tipo === 'tarefa' ? 'tarefa' : 'arquivo'} tamanho={12} />
-                                {a.titulo || a.tipo}
-                              </span>
-                            ))}
+                            {x.anexos.map((a, i) =>
+                              a.tipo === 'arquivo' && a.id ? (
+                                <BotaoArquivo key={i} turmaId={id} id={a.id} titulo={a.titulo} />
+                              ) : (
+                                <span key={i} className="etiqueta" style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                                  <Icone nome={a.tipo === 'tarefa' ? 'tarefa' : 'arquivo'} tamanho={12} />
+                                  {a.titulo || a.tipo}
+                                </span>
+                              )
+                            )}
                           </span>
                         )}
                       </span>
@@ -382,6 +411,119 @@ function AbaAulas({ dados }: { dados?: RespostaTurma }) {
         }}
       </MostrarSecao>
     </section>
+  );
+}
+
+/** Um arquivo da aula: toque para baixar. */
+function BotaoArquivo({ turmaId, id, titulo }: { turmaId: string; id: string; titulo: string }) {
+  const [estado, setEstado] = useState<'parado' | 'pedindo' | 'erro'>('parado');
+  async function baixar() {
+    setEstado('pedindo');
+    try {
+      await baixarArquivos(turmaId, [id]);
+      setTimeout(() => setEstado('parado'), 3000);
+    } catch {
+      setEstado('erro');
+    }
+  }
+  return (
+    <button type="button" className="etiqueta arquivo-baixar" onClick={baixar} disabled={estado === 'pedindo'} title="Baixar">
+      <Icone nome={estado === 'pedindo' ? 'atualizar' : 'baixar'} tamanho={12} espessura={2} />
+      {titulo || 'Arquivo'}
+      {estado === 'erro' && <span style={{ color: 'var(--vermelho-texto)' }}> · não baixou, toque de novo</span>}
+    </button>
+  );
+}
+
+/** Marcar vários arquivos da turma e baixar num .zip. */
+function EscolherArquivos({
+  turmaId,
+  arquivos,
+  aoFechar
+}: {
+  turmaId: string;
+  arquivos: { id: string; titulo: string; aula: { titulo: string; inicio: string } }[];
+  aoFechar: () => void;
+}) {
+  const [marcados, setMarcados] = useState(() => new Set(arquivos.map((a) => a.id)));
+  const [estado, setEstado] = useState<'parado' | 'pedindo' | 'baixando' | 'erro'>('parado');
+  const [erro, setErro] = useState('');
+  const todos = marcados.size === arquivos.length;
+  const alternar = (id: string) => {
+    const novo = new Set(marcados);
+    if (novo.has(id)) novo.delete(id);
+    else novo.add(id);
+    setMarcados(novo);
+  };
+  async function baixar() {
+    setEstado('pedindo');
+    try {
+      await baixarArquivos(
+        turmaId,
+        arquivos.filter((a) => marcados.has(a.id)).map((a) => a.id)
+      );
+      setEstado('baixando');
+    } catch (e) {
+      setErro(e instanceof Error ? e.message : 'Não deu para baixar agora.');
+      setEstado('erro');
+    }
+  }
+  const qtd = marcados.size;
+  return (
+    <div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, marginBottom: 10 }}>
+        <button type="button" className="link-botao" onClick={aoFechar} style={{ minHeight: 44 }}>
+          <Icone nome="esquerda" /> Voltar às aulas
+        </button>
+        <button
+          type="button"
+          className="link-botao"
+          onClick={() => setMarcados(todos ? new Set() : new Set(arquivos.map((a) => a.id)))}
+          style={{ minHeight: 44 }}
+        >
+          {todos ? 'Desmarcar todos' : 'Marcar todos'}
+        </button>
+      </div>
+      <p className="apagado pequeno" style={{ marginBottom: 8 }}>
+        {qtd} de {arquivos.length} selecionados
+      </p>
+      <ul className="lista lista-escolha">
+        {arquivos.map((a) => (
+          <li key={a.id}>
+            <label className="item clicavel">
+              <input type="checkbox" checked={marcados.has(a.id)} onChange={() => alternar(a.id)} />
+              <span className="item-corpo">
+                <span className="item-titulo" style={{ display: 'block' }}>
+                  {a.titulo || 'Arquivo'}
+                </span>
+                <span className="item-sub">
+                  Aula de {dataCurta(a.aula.inicio)} · {a.aula.titulo}
+                </span>
+              </span>
+            </label>
+          </li>
+        ))}
+      </ul>
+      <div className="barra-acao">
+        {estado === 'baixando' ? (
+          <p role="status" style={{ margin: 0 }}>
+            O download começou: o SIGAA entrega um arquivo de cada vez, então pode demorar um pouco. Pode sair desta tela.
+          </p>
+        ) : (
+          <>
+            {estado === 'erro' && (
+              <p className="aviso erro" role="alert" style={{ marginBottom: 8 }}>
+                {erro}
+              </p>
+            )}
+            <button type="button" className="botao" style={{ width: '100%' }} disabled={qtd === 0 || estado === 'pedindo'} onClick={baixar}>
+              <Icone nome="baixar" tamanho={18} />
+              {estado === 'pedindo' ? 'Preparando…' : qtd === 0 ? 'Escolha os arquivos' : qtd === 1 ? 'Baixar 1 arquivo' : `Baixar ${qtd} arquivos (.zip)`}
+            </button>
+          </>
+        )}
+      </div>
+    </div>
   );
 }
 
@@ -402,7 +544,10 @@ function AbaDesempenho({ id }: { id: string }) {
         ) : !daTurma.notas.ok ? (
           <p className="aviso">{daTurma.notas.erro}</p>
         ) : (
-          <Simulacao grupos={daTurma.notas.dados} detalhes />
+          <>
+            <GraficoNotas grupos={daTurma.notas.dados} />
+            <Simulacao grupos={daTurma.notas.dados} detalhes />
+          </>
         )}
       </section>
       <aside className="lateral">

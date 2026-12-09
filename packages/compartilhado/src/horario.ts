@@ -104,6 +104,10 @@ interface Trecho {
  * antes do começo, o primeiro. Sem datas, vale o texto todo.
  */
 function trechoValido(texto: string, hoje: Date): string {
+  return escolherTrecho(texto, hoje)?.codigos ?? texto;
+}
+
+function escolherTrecho(texto: string, hoje: Date): Trecho | null {
   const trechos: Trecho[] = [];
   const regex = /([^()]*?)\(\s*(\d{2})\/(\d{2})\/(\d{4})\s*-\s*(\d{2})\/(\d{2})\/(\d{4})\s*\)/g;
   let m: RegExpExecArray | null;
@@ -114,11 +118,18 @@ function trechoValido(texto: string, hoje: Date): string {
       fim: Date.UTC(Number(m[7]), Number(m[6]) - 1, Number(m[5]))
     });
   }
-  if (trechos.length === 0) return texto;
+  if (trechos.length === 0) return null;
   const dia = Date.UTC(hoje.getFullYear(), hoje.getMonth(), hoje.getDate());
   const ordenados = [...trechos].sort((a, b) => a.inicio - b.inicio);
-  const escolhido = ordenados.find((t) => t.inicio <= dia && dia <= t.fim) ?? ordenados.find((t) => t.inicio > dia) ?? ordenados[ordenados.length - 1]!;
-  return escolhido.codigos;
+  return ordenados.find((t) => t.inicio <= dia && dia <= t.fim) ?? ordenados.find((t) => t.inicio > dia) ?? ordenados[ordenados.length - 1]!;
+}
+
+/** Datas (AAAA-MM-DD) do período do horário que vale hoje, quando o SIGAA informa ("(03/08/2026 - 04/12/2026)"). */
+export function periodoDoHorario(texto: string, hoje: Date = new Date()): { inicio: string; fim: string } | null {
+  const t = escolherTrecho(texto, hoje);
+  if (!t) return null;
+  const iso = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+  return { inicio: iso(t.inicio), fim: iso(t.fim) };
 }
 
 function compararCodigos(a: string, b: string): number {

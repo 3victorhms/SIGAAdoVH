@@ -224,3 +224,112 @@ describe('calendário acadêmico', () => {
     expect(proximasDatas(cal, new Date(2026, 11, 1)).map((d) => d.data)).toEqual(['2026-12-04', '2026-12-09']);
   });
 });
+
+// ---------------------------------------------------------------- agenda, salas e ajustes
+
+import { gerarAgenda } from './agenda.js';
+import { lugarDaSala } from './sala.js';
+import { aplicarAjustes, validarAjustes } from './ajustes.js';
+import { periodoDoHorario } from './horario.js';
+
+describe('periodoDoHorario', () => {
+  it('devolve as datas do período que vale hoje', () => {
+    const t = '4M56 (23/02/2026 - 15/08/2026), 2M12 (16/08/2026 - 04/12/2026)';
+    expect(periodoDoHorario(t, new Date(2026, 8, 1))).toEqual({ inicio: '2026-08-16', fim: '2026-12-04' });
+    expect(periodoDoHorario('2T23', new Date(2026, 8, 1))).toBeNull();
+  });
+});
+
+describe('lugarDaSala', () => {
+  it('acha o bloco pelo texto da sala', () => {
+    expect(lugarDaSala('Sala 23 · ENGSOFT')).toBe('B');
+    expect(lugarDaSala('Bloco A · Sala 13')).toBe('A');
+    expect(lugarDaSala('Quadra · Sala 33')).toBe('B');
+    expect(lugarDaSala('Quadra')).toBe('quadra');
+    expect(lugarDaSala('Lab min / metro')).toBeNull();
+    expect(lugarDaSala(null)).toBeNull();
+  });
+});
+
+describe('validarAjustes e aplicarAjustes', () => {
+  it('aceita só dias e códigos válidos', () => {
+    expect(validarAjustes({ 'X|2026': { faixas: [{ dia: 2, codigos: ['T4', 'T5'] }] } })).toEqual({
+      'X|2026': { faixas: [{ dia: 2, codigos: ['T4', 'T5'] }] }
+    });
+    expect(validarAjustes({ 'X|2026': { faixas: [{ dia: 9, codigos: ['T4'] }] } })).toBeNull();
+    expect(validarAjustes({ 'X|2026': { faixas: [{ dia: 2, codigos: ['<b>'] }] } })).toBeNull();
+    expect(validarAjustes(undefined)).toEqual({});
+  });
+  it('troca o horário e mantém a sala quando o horário bate', () => {
+    const t = { ...turma('DBF', '2T45'), codigo: 'X' };
+    t.faixas[0]!.sala = 'Sala 47 · INF I';
+    const [a] = aplicarAjustes([t], { 'X|2026': { faixas: [{ dia: 2, codigos: ['T4'] }] } });
+    expect(a!.fonteHorario).toBe('manual');
+    expect(a!.faixas).toEqual([{ dia: 2, codigos: ['T4'], inicio: '15:45', fim: '16:35', sala: 'Sala 47 · INF I', professor: null }]);
+  });
+});
+
+describe('gerarAgenda', () => {
+  const calendario: CalendarioAcademico = {
+    ano: '2026',
+    nivel: null,
+    unidade: null,
+    periodos: [{ nome: 'Recesso escolar', inicio: '2026-10-12', fim: '2026-10-16' }],
+    etapas: [
+      { nome: '3º bimestre', inicio: '2026-08-03', fim: '2026-10-03', eventos: [{ nome: 'Feriado — Independência', data: '2026-09-07' }] },
+      { nome: '4º bimestre', inicio: '2026-10-05', fim: '2026-12-04', eventos: [] }
+    ],
+    anos: ['2026']
+  };
+  const dbf = { ...turma('Desenvolvimento Baseado em Frameworks', '2T45'), area: 'tecnica' as const, numeroTurma: '02' };
+  dbf.faixas[0]!.sala = 'Sala 47 · INF I';
+  const agora = new Date('2026-09-01T12:00:00Z');
+
+  it('repete as aulas dentro de cada bimestre e pula feriados e recessos', () => {
+    const { ics, eventos } = gerarAgenda(
+      { turmas: [dbf], atividades: [], calendario, agora },
+      { aulas: true, datas: false, atividades: false, lembreteMin: 10 }
+    );
+    expect(eventos).toBe(2);
+    expect(ics.startsWith('BEGIN:VCALENDAR\r\n')).toBe(true);
+    expect(ics).toContain('DTSTART;TZID=America/Sao_Paulo:20260907T154500');
+    expect(ics).toContain('RRULE:FREQ=WEEKLY;BYDAY=MO;UNTIL=20261004T025959Z');
+    expect(ics).toContain('EXDATE;TZID=America/Sao_Paulo:20260907T154500');
+    expect(ics).toContain('EXDATE;TZID=America/Sao_Paulo:20261012T154500');
+    expect(ics).toContain('LOCATION:Sala 47 · INF I · CEFET-MG Timóteo');
+    expect(ics).toContain('TRIGGER:-PT10M');
+    expect(ics).toContain('DESCRIPTION:Turma 02\\nAulas T4\\, T5');
+    // Nenhuma linha passa de 75 bytes.
+    expect(ics.split('\r\n').every((l) => new TextEncoder().encode(l).length <= 75)).toBe(true);
+  });
+
+  it('com o ano letivo encerrado, não põe aulas', () => {
+    const { eventos } = gerarAgenda(
+      { turmas: [dbf], atividades: [], calendario, agora: new Date('2026-12-09T12:00:00Z') },
+      { aulas: true, datas: false, atividades: false, lembreteMin: null }
+    );
+    expect(eventos).toBe(0);
+  });
+
+  it('inclui prazos futuros e datas do calendário como dia inteiro', () => {
+    const { ics, eventos } = gerarAgenda(
+      {
+        turmas: [],
+        atividades: [
+          { tipo: 'avaliacao', titulo: 'Prova; parte 1', turmaNome: 'Química', turmaId: '1', data: '2026-09-10T14:00:00Z', concluida: false },
+          { tipo: 'tarefa', titulo: 'Antiga', turmaNome: 'Química', turmaId: '1', data: '2026-08-10T14:00:00Z', concluida: false }
+        ],
+        calendario,
+        agora
+      },
+      { aulas: false, datas: true, atividades: true, lembreteMin: null }
+    );
+    expect(ics).toContain('SUMMARY:Avaliação: Prova\\; parte 1');
+    expect(ics).toContain('DTSTART;VALUE=DATE:20260910');
+    expect(ics).not.toContain('Antiga');
+    expect(ics).toContain('SUMMARY:Recesso escolar');
+    expect(ics).toContain('DTEND;VALUE=DATE:20261017');
+    expect(ics).not.toContain('Início do 3º bimestre'); // já passou
+    expect(eventos).toBeGreaterThan(3);
+  });
+});

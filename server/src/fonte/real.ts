@@ -1,3 +1,5 @@
+import { mkdtemp, rm } from 'node:fs/promises';
+import path from 'node:path';
 import { Sigaa } from 'sigaa-api-cefet';
 import type { Account, Activity, CourseStudent, GradeGroup, Lesson, StudentBond } from 'sigaa-api-cefet';
 import {
@@ -22,7 +24,7 @@ import {
 import { ErroApi, erros, traduzirErro } from '../erros.js';
 import { PORTAL, itensDoMenu } from './portal.js';
 import { emitirDeclaracao, lerCalendario, lerEstrutura, type Documento, type NavegadorComArquivo } from './telas.js';
-import type { ContaSigaa, FonteSigaa } from './tipos.js';
+import type { ArquivoBaixado, ContaSigaa, FonteSigaa } from './tipos.js';
 
 /** Disciplinas da formação geral têm código "7FG.*"; as demais (7DSIS.*, 7EDF.*…) são técnicas. */
 const CODIGO_GERAL = /^\d*FG\./i;
@@ -218,6 +220,36 @@ class ContaReal implements ContaSigaa {
     };
   }
 
+  async baixarArquivos(turmaId: string, ids: string[], pasta: string, aoBaixar: (a: ArquivoBaixado) => Promise<void>): Promise<void> {
+    const aulas = await (await this.curso(turmaId)).getLessons();
+    const arquivos = new Map<string, { titulo: string; baixar(destino: string): Promise<string> }>();
+    for (const aula of aulas)
+      for (const a of aula.attachments)
+        if (a.type === 'file') {
+          const arquivo = a as unknown as { id: string; title?: string; download(destino: string): Promise<string> };
+          arquivos.set(String(arquivo.id), { titulo: arquivo.title ?? 'arquivo', baixar: (d) => arquivo.download(d) });
+        }
+    for (const id of ids) {
+      const arquivo = arquivos.get(id);
+      if (!arquivo) {
+        await aoBaixar({ id, titulo: id, caminho: null, erro: 'não está mais na turma' });
+        continue;
+      }
+      // Uma pasta por arquivo: o nome vem do SIGAA e não pode sair dela.
+      const sub = await mkdtemp(path.join(pasta, 'a-'));
+      try {
+        const caminho = path.resolve(await arquivo.baixar(sub));
+        if (!caminho.startsWith(path.resolve(sub) + path.sep)) throw new Error('nome de arquivo inválido');
+        await aoBaixar({ id, titulo: arquivo.titulo, caminho, erro: null });
+      } catch (erro) {
+        if (erro instanceof Error && erro.message === 'download cancelado') throw erro;
+        await aoBaixar({ id, titulo: arquivo.titulo, caminho: null, erro: 'o SIGAA não entregou o arquivo' });
+      } finally {
+        await rm(sub, { recursive: true, force: true });
+      }
+    }
+  }
+
   /** Navegação direta no portal (menu do SIGAA), para telas que a biblioteca não cobre. */
   private navegador(): NavegadorComArquivo {
     // Com mais de um vínculo, o SIGAA precisa saber qual está em uso.
@@ -302,7 +334,8 @@ function paraTopico(l: Lesson): Topico {
     fim: l.endDate.toISOString(),
     anexos: l.attachments.map((a) => ({
       tipo: TIPOS_ANEXO[a.type] ?? 'conteudo',
-      titulo: ('title' in a && a.title) || ''
+      titulo: ('title' in a && a.title) || '',
+      ...(a.type === 'file' && 'id' in a && a.id ? { id: String(a.id) } : {})
     }))
   };
 }

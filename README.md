@@ -32,6 +32,16 @@ lê as páginas (técnica chamada web scraping ou raspagem) e entrega só o que 
 - **Ajustar horário**: o aluno corrige à mão o horário de uma turma (fica salvo só no aparelho) e o app avisa
   se o horário oficial mudar depois.
 - **Tela inicial com resumos**: aulas de hoje, boletim, calendário e atividades, cada um levando à tela completa.
+- **Busca** em turmas, prazos, calendário acadêmico e nas aulas e arquivos das turmas abertas (tudo no próprio aparelho).
+- **Onde fica**: mapa do campus (prédios da planta de implantação) com o bloco da sala em destaque e o caminho
+  desde a portaria. O andar e a posição das salas dentro dos blocos ainda não estão no mapa.
+- **Pôr na agenda**: um arquivo `.ics` com as aulas (repetindo dentro dos bimestres, sem feriados e recessos),
+  as datas do calendário acadêmico e os prazos, para o Calendário do iPhone, o Google Agenda e o Outlook.
+- **Baixar materiais**: cada arquivo das aulas baixa com um toque, e vários de uma vez saem num `.zip`.
+- **Gráfico de notas** na turma: por bimestre (com a linha dos 60%) ou somando os pontos, com o que falta tracejado.
+- **Primeira visita**: três telas curtas de apresentação, uma vez por aparelho.
+- **Relatar problema**: vira uma issue no GitHub do projeto, sem nome, matrícula ou notas.
+- **Contagem anônima de uso**: quantas vezes cada tela abre e quantas falham; dá para desligar em Sobre.
 - **App instalável** (PWA): dá para adicionar à tela inicial do celular ou instalar no computador.
 - **Sobre**: aviso de que o app não é oficial, créditos e como os dados são tratados.
 - Laptop e celular com layouts próprios (barra de abas no celular).
@@ -112,6 +122,12 @@ npm test               # testes da biblioteca, das regras, do servidor e da inte
 | `GET /api/estrutura` | Estrutura curricular (por enquanto só no modo fictício) |
 | `GET /api/notas` | Notas e faltas de todas as turmas do ano |
 | `POST /api/atualizar` | Esquece o cache e busca de novo no SIGAA |
+| `POST /api/agenda` | Monta o `.ics` (`{ aulas, datas, atividades, lembrete, ajustes }`) e devolve um link de 5 minutos |
+| `POST /api/turmas/:id/arquivos` | Prepara o download de arquivos das aulas (`{ ids }`): um vai como está, vários num `.zip` |
+| `GET /api/baixar/:token` | Entrega o arquivo preparado (o link vale 5 minutos e não precisa do cookie) |
+| `POST /api/relato` | Relato de problema (vira issue no GitHub; sem token, devolve o link para abrir à mão) |
+| `POST /api/uso` | Contagem anônima (`{ tela, dispositivo, erro }`) |
+| `GET /api/uso?chave=` | Os números dos últimos 30 dias (só com `USO_CHAVE`) |
 | `GET /api/saude` | Se o servidor está no ar |
 
 Pedidos que mudam algo (`POST`, `DELETE`) precisam do cabeçalho `X-Requested-With: sigaadovh` por questões de segurança.
@@ -127,6 +143,11 @@ Pedidos que mudam algo (`POST`, `DELETE`) precisam do cabeçalho `X-Requested-Wi
   sobrecarregar o SIGAA.
 - Os logs não têm usuário, nome, matrícula, notas nem o identificador da sessão.
 - As **novidades** são calculadas no navegador: o que você já viu fica no `localStorage` do aparelho, não no servidor.
+- Os **links de download** (agenda e materiais) valem 5 minutos; os de arquivos do SIGAA valem uma vez só.
+  Arquivos vêm com `Content-Disposition: attachment` e CSP `sandbox`, para nada do SIGAA rodar no domínio do app.
+- **Relatos** viram issues públicas: o servidor apaga do texto números longos (matrícula, CPF, telefone) e e-mails.
+- A **contagem de uso** guarda só tela, dia, celular/computador e erro. Sem matrícula, IP, cookie ou hora.
+  Quem tem "Não rastrear" (GPC/DNT) no navegador começa com ela desligada.
 - O SIGAA do CEFET-MG não envia o certificado intermediário; o servidor baixa e **confere** esse certificado
   (como o navegador faz) em vez de desligar a verificação de HTTPS.
 

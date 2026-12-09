@@ -6,6 +6,7 @@ import { FonteReal } from './fonte/real.js';
 import { log } from './log.js';
 import { FonteQuadro } from './quadro/baixar.js';
 import { Sessoes } from './sessoes.js';
+import { ContagemUso } from './uso.js';
 
 const config = lerConfig();
 
@@ -26,7 +27,8 @@ const fonte = config.ficticio ? new FonteFicticia() : new FonteReal(config.urlSi
 const quadro = config.quadro ? new FonteQuadro(config.quadro) : undefined;
 // Já busca o quadro de horários ao subir, para o primeiro aluno não esperar.
 void quadro?.obter();
-const app = criarApp({ config, fonte, sessoes, quadro });
+const uso = new ContagemUso(config.uso.ligado ? config.uso.bancoUrl : null);
+const app = criarApp({ config, fonte, sessoes, quadro, uso });
 
 const servidor = app.listen(config.porta, () => {
   log('info', 'iniciado', { porta: config.porta, ficticio: config.ficticio });
@@ -35,7 +37,7 @@ const servidor = app.listen(config.porta, () => {
 async function desligar() {
   log('info', 'desligando', { sessoes: sessoes.total });
   servidor.close();
-  await sessoes.encerrarTodas();
+  await Promise.all([sessoes.encerrarTodas(), uso.encerrar()]);
   process.exit(0);
 }
 process.on('SIGINT', desligar);

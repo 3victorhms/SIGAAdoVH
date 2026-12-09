@@ -1,4 +1,4 @@
-import { Fragment } from 'react';
+import { Fragment, useState } from 'react';
 import { Link } from 'react-router';
 import {
   HORARIOS_TIMOTEO,
@@ -17,6 +17,7 @@ import {
 import { useAgora, useDados } from '../dados';
 import { aplicarAjustes, useAjustes } from '../ajustes';
 import { Icone } from '../componentes/Icone';
+import { PorNaAgenda } from '../componentes/PorNaAgenda';
 import { ErroCarregar, Esqueleto, Migalhas, corDaArea, textoTurma } from '../componentes/Partes';
 
 const DIAS: DiaSigaa[] = [2, 3, 4, 5, 6];
@@ -35,6 +36,7 @@ export function Horario() {
   const tabela = dados?.horarios ?? HORARIOS_TIMOTEO;
   const grade = montarGrade(turmas, tabela, dados?.grade ?? null);
   const quadro = turmas.find((t) => t.fonteHorario === 'campus')?.quadro;
+  const [agenda, setAgenda] = useState(false);
 
   return (
     <main className="pagina pagina-horario">
@@ -57,11 +59,18 @@ export function Horario() {
             {quadro && ` · horário do quadro do campus (${quadro})`}
           </p>
         </div>
-        <button type="button" className="botao nao-imprimir so-largo" onClick={() => window.print()}>
-          <Icone nome="imprimir" tamanho={18} />
-          Imprimir
-        </button>
+        <div className="nao-imprimir" style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+          <button type="button" className="botao secundario" onClick={() => setAgenda(true)} disabled={!dados}>
+            <Icone nome="agenda" tamanho={18} />
+            Pôr na agenda
+          </button>
+          <button type="button" className="botao so-largo" onClick={() => window.print()}>
+            <Icone nome="imprimir" tamanho={18} />
+            Imprimir
+          </button>
+        </div>
       </div>
+      {agenda && <PorNaAgenda aoFechar={() => setAgenda(false)} />}
 
       {erro && !dados && <ErroCarregar erro={erro} tentarDeNovo={recarregar} />}
       {!dados ? (

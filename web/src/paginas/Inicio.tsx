@@ -77,6 +77,11 @@ export function Inicio() {
         </div>
       </div>
 
+      <Link to="/busca" className="campo-busca falso so-celular-flex" aria-label="Buscar turmas, aulas, arquivos e datas">
+        <Icone nome="busca" tamanho={18} />
+        <span className="apagado">Buscar turmas, aulas, arquivos e datas</span>
+      </Link>
+
       {erro && !dados && <ErroCarregar erro={erro} tentarDeNovo={recarregar} />}
 
       {situacao?.agora ? (

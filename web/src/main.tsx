@@ -7,6 +7,10 @@ import { Esqueleto } from './componentes/Partes';
 import { useDemora } from './demora';
 import { AvisoVersao } from './componentes/AvisoVersao';
 import { Boletim } from './paginas/Boletim';
+import { Busca } from './paginas/Busca';
+import { Mapa } from './paginas/Mapa';
+import { Relatar } from './paginas/Relatar';
+import { ContagemDeUso } from './uso';
 import { Calendario } from './paginas/Calendario';
 import { Entrar } from './paginas/Entrar';
 import { Estrutura } from './paginas/Estrutura';
@@ -54,6 +58,7 @@ createRoot(document.getElementById('raiz')!).render(
         <Routes>
           <Route path="/entrar" element={<Entrar />} />
           <Route path="/sobre" element={<Sobre />} />
+          <Route path="/relatar" element={<Relatar />} />
           <Route
             element={
               <Protegida>
@@ -89,10 +94,13 @@ createRoot(document.getElementById('raiz')!).render(
             />
             <Route path="estrutura" element={<Estrutura />} />
             <Route path="calendario" element={<Calendario />} />
+            <Route path="busca" element={<Busca />} />
+            <Route path="mapa" element={<Mapa />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Route>
         </Routes>
         <AvisoVersao />
+        <ContagemDeUso />
       </ProvedorSessao>
     </BrowserRouter>
   </StrictMode>

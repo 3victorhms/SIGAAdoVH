@@ -80,6 +80,8 @@ export interface Noticia {
 export interface Anexo {
   tipo: 'arquivo' | 'tarefa' | 'questionario' | 'forum' | 'conteudo' | 'enquete' | 'link' | 'video';
   titulo: string;
+  /** Só em arquivos: identificador no SIGAA, para baixar pelo app. */
+  id?: string;
 }
 
 export interface Topico {
@@ -268,6 +270,25 @@ export interface RespostaNotas {
    * a interface mostra só o total de faltas, sem estimar o limite).
    */
   cargaHorariaEm: 'aulas' | 'horas' | null;
+}
+
+export interface RespostaAgenda {
+  /** Link de uso rápido (5 minutos) para o arquivo .ics. */
+  url: string;
+  eventos: number;
+  /** O calendário acadêmico não abriu: as aulas vão até o fim do período, sem pular feriados. */
+  semCalendario: boolean;
+}
+
+export interface RespostaDownload {
+  /** Link de uso único (5 minutos) para o arquivo ou o .zip. */
+  url: string;
+}
+
+export interface RespostaRelato {
+  enviado: boolean;
+  /** Sem envio automático: link para abrir o relato no GitHub. */
+  link: string | null;
 }
 
 export interface RespostaErro {

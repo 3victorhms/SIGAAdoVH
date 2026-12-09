@@ -65,13 +65,16 @@ export function useSessao(): EstadoSessao {
   return c;
 }
 
+/** Preferências do aparelho que não dizem nada sobre a pessoa: ficam depois de sair. */
+const FICAM = new Set(['sigaadovh:boas-vindas', 'sigaadovh:uso']);
+
 /**
  * Ao sair de propósito, apaga deste aparelho tudo o que o app guardou (novidades, ajustes de horário),
  * para o próximo a usar o computador (ex.: laboratório) não ver nada.
  */
 function apagarDoAparelho() {
   try {
-    for (const chave of Object.keys(localStorage)) if (chave.startsWith('sigaadovh:')) localStorage.removeItem(chave);
+    for (const chave of Object.keys(localStorage)) if (chave.startsWith('sigaadovh:') && !FICAM.has(chave)) localStorage.removeItem(chave);
     sessionStorage.clear();
   } catch {
     // Sem acesso ao armazenamento: não havia nada guardado.

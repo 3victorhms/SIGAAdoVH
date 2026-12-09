@@ -4,6 +4,8 @@ import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig({
+  // Data da compilação: aparece em "Sobre" e vai junto num relato de problema.
+  define: { __VERSAO__: JSON.stringify(new Date().toISOString().slice(0, 10)) },
   plugins: [
     react(),
     // App instalável (tela inicial do celular, janela própria no computador).

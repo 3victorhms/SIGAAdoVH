@@ -20,6 +20,7 @@ import { useAgora, useDados } from '../dados';
 import { aplicarAjustes, useAjustes } from '../ajustes';
 import { Icone } from '../componentes/Icone';
 import { ErroCarregar, Esqueleto, Migalhas, corDaArea, dataHora, dataPorExtenso } from '../componentes/Partes';
+import { LinkSala } from './Mapa';
 import { calcularNovidades, lerFoto, salvarFoto, tirarFoto, type Foto } from '../novidades';
 
 const DIAS_UTEIS: DiaSigaa[] = [2, 3, 4, 5, 6];
@@ -78,6 +79,11 @@ export function Hoje() {
                       <>Até {tirarZero(situacao.agora.aula.faixa.fim ?? '')}</>
                     )}
                   </p>
+                  {situacao.agora.aula.faixa.sala && (
+                    <p style={{ marginTop: 6 }}>
+                      <LinkSala sala={situacao.agora.aula.faixa.sala} aula={situacao.agora.aula.turma.nome} />
+                    </p>
+                  )}
                 </div>
               )}
               {situacao.proxima && (
@@ -92,6 +98,11 @@ export function Hoje() {
                     {situacao.proxima.emDias === 0 ? 'Hoje' : situacao.proxima.emDias === 1 ? 'Amanhã' : NOME_DIA[situacao.proxima.aula.faixa.dia]},{' '}
                     {tirarZero(situacao.proxima.aula.faixa.inicio ?? '')}
                   </p>
+                  {situacao.proxima.aula.faixa.sala && (
+                    <p style={{ marginTop: 4 }}>
+                      <LinkSala sala={situacao.proxima.aula.faixa.sala} aula={situacao.proxima.aula.turma.nome} />
+                    </p>
+                  )}
                 </div>
               )}
             </section>
@@ -143,7 +154,16 @@ export function Hoje() {
                         >
                           {turma.nome}
                         </Link>
-                        <span className="apagado pequeno">{faixa.sala ? `${faixa.sala}${faixa.professor ? ` · ${faixa.professor}` : ''}` : turma.codigo}</span>
+                        <span className="apagado pequeno">
+                          {faixa.sala ? (
+                            <>
+                              <LinkSala sala={faixa.sala} aula={turma.nome} />
+                              {faixa.professor ? ` · ${faixa.professor}` : ''}
+                            </>
+                          ) : (
+                            turma.codigo
+                          )}
+                        </span>
                       </span>
                       {estado === 'agora' && (
                         <span className="etiqueta azul" style={{ alignSelf: 'center' }}>

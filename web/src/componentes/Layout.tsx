@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { iniciais } from 'compartilhado';
 import { useSessao } from '../sessao';
+import { BoasVindas, jaViuBoasVindas } from './BoasVindas';
 import { Icone, type NomeIcone } from './Icone';
 
 /** Endereço do SIGAA original, para o que esta interface ainda não faz. */
@@ -20,6 +21,7 @@ export function Layout() {
   const ativo = aluno?.vinculoAtivo !== false;
   const abas = ativo ? ABAS : ABAS.filter(([href]) => href !== '/hoje');
   const [menuAberto, setMenuAberto] = useState(false);
+  const [boasVindas, setBoasVindas] = useState(() => !jaViuBoasVindas());
   const navegar = useNavigate();
   const local = useLocation();
 
@@ -54,6 +56,9 @@ export function Layout() {
           ))}
         </nav>
         <div className="topo-direita">
+          <NavLink to="/busca" className="botao secundario so-largo" aria-label="Buscar" style={{ padding: '0 12px' }}>
+            <Icone nome="busca" tamanho={18} />
+          </NavLink>
           <a className="sessao" href={SIGAA_ORIGINAL} target="_blank" rel="noreferrer">
             SIGAA original
           </a>
@@ -81,6 +86,7 @@ export function Layout() {
       </div>
 
       <Outlet />
+      {boasVindas && ativo && <BoasVindas aoFechar={() => setBoasVindas(false)} />}
 
       <nav className="abas" aria-label="Principal">
         {abas.map(([href, rotulo, icone]) => (
@@ -127,6 +133,7 @@ export function Layout() {
             )}
             <h3>Ensino</h3>
             <ItemMenu href="/" icone="inicio" rotulo="Início" />
+            <ItemMenu href="/busca" icone="busca" rotulo="Buscar" />
             {ativo && (
               <>
                 <ItemMenu href="/hoje" icone="hoje" rotulo="Hoje" />
@@ -137,7 +144,13 @@ export function Layout() {
             <ItemMenu href="/calendario" icone="calendario" rotulo="Calendário acadêmico" />
             <ItemMenu href="/estrutura" icone="arquivo" rotulo="Estrutura curricular" />
             {ativo && <ItemDocumento />}
-            <ItemMenu href="/sobre" icone="aviso" rotulo="Sobre este app" />
+            {ativo && <ItemMenu href="/mapa" icone="mapa" rotulo="Mapa do campus" />}
+            <h3>Este app</h3>
+            <ItemMenu href="/sobre" icone="aviso" rotulo="Sobre e privacidade" />
+            <NavLink to="/relatar" state={{ de: local.pathname + local.search }} className="item clicavel">
+              <Icone nome="relatar" />
+              <span className="item-corpo item-titulo">Relatar problema</span>
+            </NavLink>
             <h3>No SIGAA original</h3>
             <p className="pequeno apagado" style={{ margin: '0 8px 4px' }}>
               Histórico, alterar senha e chamados ainda abrem o SIGAA (é preciso entrar lá também).

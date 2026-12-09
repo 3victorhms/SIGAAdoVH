@@ -31,6 +31,30 @@ function buscar(caminho: string): Promise<void> {
   return p;
 }
 
+/** Busca (ou atualiza) um endereço no cache, sem precisar de uma tela aberta nele. */
+export function carregar(caminho: string): Promise<void> {
+  return buscar(caminho);
+}
+
+/** O que já está no cache para este endereço (sem buscar). */
+export function lerDoCache<T>(caminho: string): T | undefined {
+  return cache.get(caminho)?.dados as T | undefined;
+}
+
+let versaoCache = 0;
+ouvintes.add(() => versaoCache++);
+
+/** Re-renderiza quando qualquer coisa no cache muda (para a busca). */
+export function useVersaoDoCache(): number {
+  return useSyncExternalStore(
+    (f) => {
+      ouvintes.add(f);
+      return () => ouvintes.delete(f);
+    },
+    () => versaoCache
+  );
+}
+
 /** Apaga tudo (ao sair da conta). */
 export function limparDados() {
   cache.clear();

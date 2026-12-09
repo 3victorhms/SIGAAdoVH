@@ -55,4 +55,17 @@ export interface ContaSigaa {
   turmasDeTodosOsAnos(): Promise<Turma[]>;
   /** Situação final da turma no SIGAA (coluna "Sit."), lida junto com as notas. Chamar depois de notas(). */
   situacaoFinal(turmaId: string): Promise<string | null>;
+  /**
+   * Baixa arquivos das aulas da turma, um de cada vez, numa pasta temporária. Para cada um chama
+   * aoBaixar (o arquivo é apagado logo depois). Se aoBaixar lançar "download cancelado", para.
+   */
+  baixarArquivos(turmaId: string, ids: string[], pasta: string, aoBaixar: (a: ArquivoBaixado) => Promise<void>): Promise<void>;
+}
+
+export interface ArquivoBaixado {
+  id: string;
+  titulo: string;
+  /** Caminho do arquivo baixado, ou null se não deu para baixar. */
+  caminho: string | null;
+  erro: string | null;
 }

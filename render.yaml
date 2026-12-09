@@ -19,3 +19,10 @@ services:
         value: https://sig.cefetmg.br
       - key: CARGA_HORARIA_EM
         value: aulas
+      # Relatar problema e contagem de uso: preencha no painel do Render (não ficam no repositório).
+      - key: RELATOS_GITHUB_TOKEN
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: USO_CHAVE
+        sync: false
