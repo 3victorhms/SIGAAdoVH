@@ -183,3 +183,24 @@ cmDraw ('menu_form_menu_discente_j_id_jsp_1_98_menu', menu_form_menu_discente_j_
     expect(resumo.titulo).toBe('SIGAA - Portal do Discente');
   });
 });
+
+describe('menu desenhado a partir de HTML', () => {
+  it('acha o item pelo texto com acento em entidade e usa a ação do próprio link', () => {
+    const body = `<html><body><form id="menu:form_menu_discente" name="menu:form_menu_discente"></form>
+<div id="menu_form_menu_discente_j_id_jsp_1_98_menu" style="display:none"><ul>
+<li><span></span><a href="#">Ensino</a><ul>
+  <li><span></span><a href="menu_form_menu_discente_j_id_jsp_1_98_menu:A]#{calendario.iniciarBusca}">Calend&#225;rio Acad&#234;mico</a></li>
+  <li><span></span><a href="menu_form_menu_discente_j_id_jsp_1_98_menu:A]#{curriculo.popularBuscaDiscente}">Estrutura Curricular</a></li>
+  <li><span></span><a href="menu_form_menu_discente_j_id_jsp_1_98_menu:A]#{cursoBusca.buscar}">Consultar Curso</a></li>
+  <li><span></span><a href="menu_form_menu_discente_j_id_jsp_1_98_menu:A]#{declaracaoVinculo.emitir}">Declara&#231;&#227;o de V&#237;nculo</a></li>
+</ul></li></ul></div>
+<script>cmDrawFromText('menu_form_menu_discente_j_id_jsp_1_98_menu', 'hbr', cmThemeOffice, 'ThemeOffice');</script></body></html>`;
+    const p = pagina(body);
+    expect(itensDoMenu(p, /calendario academico/i)[0]!.acao).toBe('menu_form_menu_discente_j_id_jsp_1_98_menu:A]#{calendario.iniciarBusca}');
+    expect(itensDoMenu(p, /estruturas? curricular/i)[0]!.acao).toBe('menu_form_menu_discente_j_id_jsp_1_98_menu:A]#{curriculo.popularBuscaDiscente}');
+    expect(itensDoMenu(p, /declaracao de vinculo|atestado de matricula/i)[0]!.acao).toBe(
+      'menu_form_menu_discente_j_id_jsp_1_98_menu:A]#{declaracaoVinculo.emitir}'
+    );
+    expect(resumoDoMenu(p).itensHtml).toContain('Calendário Acadêmico → #{calendario.iniciarBusca}');
+  });
+});

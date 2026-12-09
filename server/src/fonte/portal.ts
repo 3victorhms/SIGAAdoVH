@@ -138,22 +138,49 @@ export function itensDoMenu(portal: Page, padrao: RegExp): ItemMenu[] {
     }
   };
   visitar(lerMenus(html));
-  // 2. Ação logo depois do texto, se o formato do script for outro.
+  // 2. Menu desenhado a partir de HTML escondido (cmDrawFromText): <a href="…:A]#{…}">Texto</a>.
+  //    O cheerio já decodifica as entidades ("Calend&#225;rio" → "Calendário").
   if (itens.length === 0) {
-    const texto = semAcento(html);
+    for (const item of acoesEmHtml(portal)) if (padrao.test(semAcento(item.rotulo))) itens.push(item);
+  }
+  // 3. Ação logo depois do texto, se o formato for outro.
+  if (itens.length === 0) {
+    const texto = semAcento(decodificar(html));
     for (const m of texto.matchAll(new RegExp(padrao.source, padrao.flags.includes('g') ? padrao.flags : padrao.flags + 'g'))) {
-      const depois = html.slice(m.index!, m.index! + 800);
+      const depois = decodificar(html).slice(m.index!, m.index! + 800);
       const acao = depois.match(ACAO)?.[0] ?? null;
       if (acao) itens.push({ rotulo: m[0], acao, link: null });
     }
   }
-  // 3. Links comuns (<a href>) com o texto.
+  // 4. Links comuns (<a href>) com o texto.
   portal.$('a[href]').each((_: number, el: El) => {
     const rotulo = limparRotulo(portal.$(el).text());
     const href = portal.$(el).attr('href') ?? '';
     if (rotulo && padrao.test(semAcento(rotulo)) && href.startsWith('/sigaa/')) itens.push({ rotulo, acao: null, link: href });
   });
   return itens;
+}
+
+/** Elementos com uma ação do menu no href ou no onclick, com o texto de cada um. */
+function acoesEmHtml(portal: Page): ItemMenu[] {
+  const itens: ItemMenu[] = [];
+  portal.$('a, span, td, li, div').each((_: number, el: El) => {
+    const e = portal.$(el);
+    const attrs = `${e.attr('href') ?? ''} ${e.attr('onclick') ?? ''}`;
+    if (!/:A\]#\{/.test(attrs)) return;
+    const acao = attrs.match(ACAO)?.[0] ?? attrs.match(/[\w:-]+:A\]#\{[^}]+\}/)?.[0] ?? null;
+    // O texto do próprio elemento, sem o dos submenus que ele tiver dentro.
+    const rotulo = limparRotulo(e.clone().children('ul, div, table').remove().end().text());
+    if (acao && rotulo) itens.push({ rotulo, acao, link: null });
+  });
+  return itens;
+}
+
+function decodificar(html: string): string {
+  return html
+    .replace(/&#(\d+);/g, (_, n: string) => String.fromCharCode(Number(n)))
+    .replace(/&#x([\da-f]+);/gi, (_, n: string) => String.fromCharCode(parseInt(n, 16)))
+    .replace(/&(\w+);/g, (m, nome: string) => ENTIDADES[nome] ?? m);
 }
 
 /**
@@ -175,6 +202,14 @@ export function resumoDoMenu(portal: Page): Record<string, string | number | boo
     formMenu: /form_menu_discente/.test(portal.body),
     scriptsDoMenu: scripts.length,
     itens: nomes(menus, 0).slice(0, 120).join(' | '),
+    itensHtml: acoesEmHtml(portal)
+      .map((i) => `${i.rotulo.replace(/\d{4,}/g, '#').slice(0, 50)} → ${i.acao?.replace(/^.*?:A\]/, '') ?? ''}`)
+      .slice(0, 120)
+      .join(' | '),
+    trechoAcao: (() => {
+      const i = portal.body.search(/:A\]#\{/);
+      return i >= 0 && menus.length === 0 ? portal.body.slice(Math.max(0, i - 300), i + 200).replace(/\d{5,}/g, '#') : null;
+    })(),
     // Sem árvore lida: um pedaço do script do menu (só código e nomes de itens), para ver o formato.
     trecho:
       menus.length === 0 && ensino >= 0
