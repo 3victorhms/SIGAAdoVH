@@ -55,17 +55,6 @@ export function Inicio() {
               </span>
             </span>
           </Link>
-          <a href={SIGAA_ORIGINAL} target="_blank" rel="noreferrer" className="atalho">
-            <span className="item-icone" style={{ background: 'var(--laranja-fundo)', color: 'var(--laranja-texto)' }}>
-              <Icone nome="externo" />
-            </span>
-            <span>
-              <strong>SIGAA original</strong>
-              <span className="item-sub" style={{ display: 'block' }}>
-                Histórico e outros documentos
-              </span>
-            </span>
-          </a>
         </div>
       </main>
     );
@@ -137,17 +126,6 @@ export function Inicio() {
             </span>
           </span>
         </Link>
-        <a href={SIGAA_ORIGINAL} target="_blank" rel="noreferrer" className="atalho">
-          <span className="item-icone" style={{ background: 'var(--laranja-fundo)', color: 'var(--laranja-texto)' }}>
-            <Icone nome="externo" />
-          </span>
-          <span>
-            <strong>SIGAA original</strong>
-            <span className="item-sub" style={{ display: 'block' }}>
-              Declaração, calendário e mais
-            </span>
-          </span>
-        </a>
       </div>
 
       <div className="colunas lateral-primeiro">
