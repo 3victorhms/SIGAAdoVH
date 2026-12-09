@@ -12,6 +12,65 @@ export function Inicio() {
   const data = dataPorExtenso(agora);
   const situacao = dados ? situacaoAgora(dados.turmas, agora) : null;
 
+  if (dados && !dados.aluno.vinculoAtivo) {
+    return (
+      <main className="pagina">
+        <div className="pagina-cabecalho">
+          <div>
+            <p className="apagado">{data}</p>
+            <h1 className="titulo">Olá{dados ? `, ${dados.aluno.primeiroNome}` : ''}</h1>
+          </div>
+          <div className="nao-imprimir" style={{ display: 'flex', gap: 10 }}>
+            <Link to="/sobre" className="botao secundario">
+              Sobre
+            </Link>
+            <button type="button" className="botao secundario" onClick={recarregar} disabled={carregando}>
+              <Icone nome="atualizar" tamanho={18} />
+              {carregando ? 'Atualizando…' : 'Atualizar'}
+            </button>
+          </div>
+        </div>
+        {dados && !dados.aluno.vinculoAtivo && (
+          <section className="cartao" style={{ marginBottom: 16 }}>
+            <strong>Seu vínculo de aluno não está mais ativo</strong>
+            <p style={{ marginTop: 6, color: 'var(--texto-suave)' }}>
+              O SIGAA mostra {dados.aluno.curso ? <>o curso {dados.aluno.curso}</> : 'o seu curso'} como encerrado (por exemplo, concluído). Por isso não há
+              turmas nem horário do ano atual. Os boletins dos anos em que você estudou estão em <Link to="/boletim">Boletim</Link>. O histórico continua no{' '}
+              <a href={SIGAA_ORIGINAL} target="_blank" rel="noreferrer">
+                SIGAA original
+              </a>
+              .
+            </p>
+          </section>
+        )}
+        <div className="atalhos">
+          <Link to="/boletim" className="atalho">
+            <span className="item-icone" style={{ background: 'var(--azul-fundo)', color: 'var(--azul-claro)' }}>
+              <Icone nome="boletim" />
+            </span>
+            <span>
+              <strong>Boletim</strong>
+              <span className="item-sub" style={{ display: 'block' }}>
+                Notas e faltas de cada ano
+              </span>
+            </span>
+          </Link>
+          <a href={SIGAA_ORIGINAL} target="_blank" rel="noreferrer" className="atalho">
+            <span className="item-icone" style={{ background: 'var(--laranja-fundo)', color: 'var(--laranja-texto)' }}>
+              <Icone nome="externo" />
+            </span>
+            <span>
+              <strong>SIGAA original</strong>
+              <span className="item-sub" style={{ display: 'block' }}>
+                Histórico e outros documentos
+              </span>
+            </span>
+          </a>
+        </div>
+      </main>
+    );
+  }
+
   return (
     <main className="pagina">
       <div className="pagina-cabecalho">
@@ -31,21 +90,6 @@ export function Inicio() {
       </div>
 
       {erro && !dados && <ErroCarregar erro={erro} tentarDeNovo={recarregar} />}
-
-      {dados && !dados.aluno.vinculoAtivo && (
-        <section className="cartao" style={{ marginBottom: 16 }}>
-          <strong>Seu vínculo de aluno não está mais ativo</strong>
-          <p style={{ marginTop: 6, color: 'var(--texto-suave)' }}>
-            O SIGAA mostra {dados.aluno.curso ? <>o curso {dados.aluno.curso}</> : 'o seu curso'} como encerrado (por exemplo, concluído). Por isso não há
-            turmas nem horário do ano atual. Os boletins dos anos em que você estudou estão em <Link to="/boletim">Boletim</Link>. Histórico e declarações
-            continuam no{' '}
-            <a href={SIGAA_ORIGINAL} target="_blank" rel="noreferrer">
-              SIGAA original
-            </a>
-            .
-          </p>
-        </section>
-      )}
 
       {situacao?.agora ? (
         <Link to="/hoje" className="faixa-agora">

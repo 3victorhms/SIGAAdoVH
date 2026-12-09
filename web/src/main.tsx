@@ -28,6 +28,13 @@ function Protegida({ children }: { children: ReactNode }) {
   return <>{children}</>;
 }
 
+/** Telas do ano letivo (Hoje, Horário, Turma) só fazem sentido com vínculo ativo. */
+function SoComVinculoAtivo({ children }: { children: ReactNode }) {
+  const { aluno } = useSessao();
+  if (aluno && !aluno.vinculoAtivo) return <Navigate to="/" replace />;
+  return <>{children}</>;
+}
+
 createRoot(document.getElementById('raiz')!).render(
   <StrictMode>
     <BrowserRouter>
@@ -43,10 +50,31 @@ createRoot(document.getElementById('raiz')!).render(
             }
           >
             <Route index element={<Inicio />} />
-            <Route path="hoje" element={<Hoje />} />
-            <Route path="horario" element={<Horario />} />
+            <Route
+              path="hoje"
+              element={
+                <SoComVinculoAtivo>
+                  <Hoje />
+                </SoComVinculoAtivo>
+              }
+            />
+            <Route
+              path="horario"
+              element={
+                <SoComVinculoAtivo>
+                  <Horario />
+                </SoComVinculoAtivo>
+              }
+            />
             <Route path="boletim" element={<Boletim />} />
-            <Route path="turmas/:id" element={<TurmaPagina />} />
+            <Route
+              path="turmas/:id"
+              element={
+                <SoComVinculoAtivo>
+                  <TurmaPagina />
+                </SoComVinculoAtivo>
+              }
+            />
             <Route path="estrutura" element={<Estrutura />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Route>

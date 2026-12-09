@@ -16,6 +16,9 @@ const ABAS: [string, string, NomeIcone][] = [
 
 export function Layout() {
   const { aluno, sair } = useSessao();
+  // Vínculo encerrado (ex.: já se formou): sem Hoje nem Horário, só o que ainda vale (boletim).
+  const ativo = aluno?.vinculoAtivo !== false;
+  const abas = ativo ? ABAS : ABAS.filter(([href]) => href !== '/hoje');
   const [menuAberto, setMenuAberto] = useState(false);
   const navegar = useNavigate();
   const local = useLocation();
@@ -44,7 +47,7 @@ export function Layout() {
           SIGAA
         </NavLink>
         <nav className="topo-nav" aria-label="Principal">
-          {[...ABAS, ['/horario', 'Horário', 'horario'] as [string, string, NomeIcone]].map(([href, rotulo]) => (
+          {[...abas, ...(ativo ? [['/horario', 'Horário', 'horario'] as [string, string, NomeIcone]] : [])].map(([href, rotulo]) => (
             <NavLink key={href} to={href} end={href === '/'} className={({ isActive }) => (isActive ? 'ativo' : '')}>
               {rotulo}
             </NavLink>
@@ -80,7 +83,7 @@ export function Layout() {
       <Outlet />
 
       <nav className="abas" aria-label="Principal">
-        {ABAS.map(([href, rotulo, icone]) => (
+        {abas.map(([href, rotulo, icone]) => (
           <NavLink key={href} to={href} end={href === '/'} className={({ isActive }) => (isActive ? 'ativo' : '')}>
             <span className="pilula">
               <Icone nome={icone} tamanho={22} />
@@ -124,8 +127,12 @@ export function Layout() {
             )}
             <h3>Ensino</h3>
             <ItemMenu href="/" icone="inicio" rotulo="Início" />
-            <ItemMenu href="/hoje" icone="hoje" rotulo="Hoje" />
-            <ItemMenu href="/horario" icone="horario" rotulo="Horário da semana" />
+            {ativo && (
+              <>
+                <ItemMenu href="/hoje" icone="hoje" rotulo="Hoje" />
+                <ItemMenu href="/horario" icone="horario" rotulo="Horário da semana" />
+              </>
+            )}
             <ItemMenu href="/boletim" icone="boletim" rotulo="Boletim" />
             <ItemMenu href="/estrutura" icone="arquivo" rotulo="Estrutura curricular" />
             <ItemMenu href="/sobre" icone="aviso" rotulo="Sobre este app" />
