@@ -9,7 +9,7 @@ import { log } from './log.js';
  */
 export class Sessao {
   private fila: Promise<unknown> = Promise.resolve();
-  private cache = new Map<string, { expira: number; valor: Promise<unknown> }>();
+  private cache = new Map<string, { expira: number; valor: Promise<unknown>; em: number }>();
   ultimoUso: number;
 
   constructor(
@@ -41,11 +41,17 @@ export class Sessao {
     const guardado = this.cache.get(chave);
     if (guardado && guardado.expira > agora) return guardado.valor as Promise<T>;
     const valor = this.executar(operacao);
-    this.cache.set(chave, { expira: agora + validadeMs, valor });
+    this.cache.set(chave, { expira: agora + validadeMs, valor, em: agora });
     valor.catch(() => {
       if (this.cache.get(chave)?.valor === valor) this.cache.delete(chave);
     });
     return valor;
+  }
+
+  /** Quando os dados guardados com estas chaves foram buscados no SIGAA (o mais antigo deles). */
+  buscadoEm(chaves: string[]): number | null {
+    const tempos = chaves.map((c) => this.cache.get(c)?.em).filter((t): t is number => t !== undefined);
+    return tempos.length ? Math.min(...tempos) : null;
   }
 
   limparCache(): void {

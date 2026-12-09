@@ -9,7 +9,8 @@ export default defineConfig({
     // App instalável (tela inicial do celular, janela própria no computador).
     // O service worker guarda só os arquivos da interface; os dados do SIGAA nunca ficam em cache nele.
     VitePWA({
-      registerType: 'autoUpdate',
+      // A versão nova espera o aluno tocar em "Atualizar" (não troca a tela no meio do uso).
+      registerType: 'prompt',
       includeAssets: ['icone.svg', 'apple-touch-icon.png'],
       manifest: {
         name: 'SIGAA do VH',

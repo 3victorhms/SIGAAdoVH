@@ -3,12 +3,13 @@ import { NOME_DIA, SIGLA_DIA, rotuloHorario, situacaoAgora, type Atividade, type
 import { useAgora, useDados } from '../dados';
 import { aplicarAjustes, useAjustes } from '../ajustes';
 import { Resumos } from '../componentes/Resumos';
+import { AlertaFaltas } from '../componentes/AlertaFaltas';
 import { Icone } from '../componentes/Icone';
 import { SIGAA_ORIGINAL } from '../componentes/Layout';
-import { ErroCarregar, Esqueleto, EtiquetaArea, MostrarSecao, dataHora, dataPorExtenso, textoTurma } from '../componentes/Partes';
+import { Atualizado, ErroCarregar, Esqueleto, EtiquetaArea, MostrarSecao, dataHora, dataPorExtenso, textoTurma } from '../componentes/Partes';
 
 export function Inicio() {
-  const { dados, erro, carregando, recarregar } = useDados<RespostaInicio>('/inicio');
+  const { dados, erro, carregando, recarregar, atualizadoEm } = useDados<RespostaInicio>('/inicio');
   const agora = useAgora();
 
   const data = dataPorExtenso(agora);
@@ -56,7 +57,13 @@ export function Inicio() {
     <main className="pagina">
       <div className="pagina-cabecalho">
         <div>
-          <p className="apagado">{data}</p>
+          <p className="apagado">
+            {data}
+            {atualizadoEm && <span className="so-largo"> · </span>}
+            <span className="so-largo">
+              <Atualizado em={atualizadoEm} />
+            </span>
+          </p>
           <h1 className="titulo">Olá{dados ? `, ${dados.aluno.primeiroNome}` : ''}</h1>
         </div>
         <div className="nao-imprimir" style={{ display: 'flex', gap: 10 }}>
@@ -95,6 +102,7 @@ export function Inicio() {
         </Link>
       ) : null}
 
+      {dados && <AlertaFaltas />}
       {dados && <Resumos turmas={turmas} atividades={dados.atividades} agora={agora} ativo />}
 
       <div className="colunas lateral-primeiro">

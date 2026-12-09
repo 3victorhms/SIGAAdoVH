@@ -4,6 +4,8 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-route
 import './estilos.css';
 import { Layout } from './componentes/Layout';
 import { Esqueleto } from './componentes/Partes';
+import { useDemora } from './demora';
+import { AvisoVersao } from './componentes/AvisoVersao';
 import { Boletim } from './paginas/Boletim';
 import { Calendario } from './paginas/Calendario';
 import { Entrar } from './paginas/Entrar';
@@ -18,14 +20,8 @@ import { ProvedorSessao, useSessao } from './sessao';
 function Protegida({ children }: { children: ReactNode }) {
   const { aluno } = useSessao();
   const local = useLocation();
-  if (aluno === undefined) {
-    return (
-      <main className="pagina" style={{ maxWidth: 480, paddingTop: 80 }}>
-        <Esqueleto linhas={3} />
-      </main>
-    );
-  }
-  if (aluno === null) return <Navigate to="/entrar" replace state={{ de: local.pathname }} />;
+  if (aluno === undefined) return <Abrindo />;
+  if (aluno === null) return <Navigate to="/entrar" replace state={{ de: local.pathname + local.search }} />;
   return <>{children}</>;
 }
 
@@ -34,6 +30,21 @@ function SoComVinculoAtivo({ children }: { children: ReactNode }) {
   const { aluno } = useSessao();
   if (aluno && !aluno.vinculoAtivo) return <Navigate to="/" replace />;
   return <>{children}</>;
+}
+
+/** Tela de abertura: enquanto confere a sessão. Se demorar, explica sem alarde. */
+function Abrindo() {
+  const demora = useDemora(true);
+  return (
+    <main className="pagina" style={{ maxWidth: 480, paddingTop: 80 }}>
+      <Esqueleto linhas={3} />
+      {demora > 0 && (
+        <p className="apagado pequeno" role="status" style={{ textAlign: 'center', marginTop: 16 }}>
+          {demora === 1 ? 'Abrindo…' : 'Quase pronto. No primeiro acesso do dia pode levar até um minuto.'}
+        </p>
+      )}
+    </main>
+  );
 }
 
 createRoot(document.getElementById('raiz')!).render(
@@ -81,6 +92,7 @@ createRoot(document.getElementById('raiz')!).render(
             <Route path="*" element={<Navigate to="/" replace />} />
           </Route>
         </Routes>
+        <AvisoVersao />
       </ProvedorSessao>
     </BrowserRouter>
   </StrictMode>

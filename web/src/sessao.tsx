@@ -26,13 +26,15 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
         setAluno(r.aluno);
         setExpiraEm(new Date(r.expiraEm));
       })
-      .catch(() => setAluno(null));
-    quandoPerderSessao((motivo) => {
+      .catch((e: unknown) => {
+        // O navegador ainda tinha a sessão, mas ela acabou (tempo sem uso, atualização do app…).
+        if (e instanceof ErroDaApi && e.codigo === 'sessao_expirada') setAviso(e.message);
+        setAluno(null);
+      });
+    quandoPerderSessao(() => {
       limparDados();
       setAluno(null);
-      setAviso(
-        motivo === 'sessao_expirada' ? 'Sua sessão no SIGAA expirou. Entre de novo para continuar.' : 'Sua sessão terminou. Entre de novo para continuar.'
-      );
+      setAviso('Você ficou um tempo sem usar e, por segurança, saiu da conta. Entre de novo para continuar de onde parou.');
     });
   }, []);
 
@@ -49,6 +51,7 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
       if (!(e instanceof ErroDaApi)) throw e;
     });
     limparDados();
+    apagarDoAparelho();
     setAluno(null);
   }, []);
 
@@ -60,4 +63,17 @@ export function useSessao(): EstadoSessao {
   const c = useContext(Contexto);
   if (!c) throw new Error('useSessao fora do ProvedorSessao');
   return c;
+}
+
+/**
+ * Ao sair de propósito, apaga deste aparelho tudo o que o app guardou (novidades, ajustes de horário),
+ * para o próximo a usar o computador (ex.: laboratório) não ver nada.
+ */
+function apagarDoAparelho() {
+  try {
+    for (const chave of Object.keys(localStorage)) if (chave.startsWith('sigaadovh:')) localStorage.removeItem(chave);
+    sessionStorage.clear();
+  } catch {
+    // Sem acesso ao armazenamento: não havia nada guardado.
+  }
 }

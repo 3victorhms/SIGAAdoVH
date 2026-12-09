@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
-import { api } from './api';
+import { api, apiComData } from './api';
 
 /**
  * Cache simples dos dados da API, compartilhado entre as telas:
  * ao voltar para uma tela, mostra o que já tinha e atualiza por trás.
  */
-type Entrada = { dados?: unknown; erro?: Error; carregando: boolean; quando: number };
+type Entrada = { dados?: unknown; erro?: Error; carregando: boolean; quando: number; dadosDe?: number | null };
 const cache = new Map<string, Entrada>();
 const ouvintes = new Set<() => void>();
 const emAndamento = new Map<string, Promise<void>>();
@@ -20,8 +20,8 @@ function buscar(caminho: string): Promise<void> {
   const anterior = cache.get(caminho);
   cache.set(caminho, { ...anterior, carregando: true, quando: anterior?.quando ?? 0 });
   avisar();
-  const p = api<unknown>(caminho)
-    .then((dados) => cache.set(caminho, { dados, carregando: false, quando: Date.now() }))
+  const p = apiComData<unknown>(caminho)
+    .then(({ corpo, dadosDe }) => cache.set(caminho, { dados: corpo, carregando: false, quando: Date.now(), dadosDe }))
     .catch((erro: Error) => cache.set(caminho, { dados: anterior?.dados, erro, carregando: false, quando: Date.now() }))
     .then(() => {
       emAndamento.delete(caminho);
@@ -64,6 +64,8 @@ export function useDados<T>(caminho: string | null) {
     dados: entrada?.dados as T | undefined,
     erro: entrada?.erro,
     carregando: entrada?.carregando ?? !!caminho,
+    /** De quando são os dados: do SIGAA (cache do servidor) ou, sem essa informação, da hora em que chegaram. */
+    atualizadoEm: entrada?.dados ? new Date(entrada.dadosDe ?? entrada.quando) : null,
     recarregar
   };
 }

@@ -16,7 +16,14 @@ export function quandoPerderSessao(f: typeof aoPerderSessao) {
   aoPerderSessao = f;
 }
 
-export async function api<T>(caminho: string, opcoes: { metodo?: 'GET' | 'POST' | 'DELETE'; corpo?: unknown; sinal?: AbortSignal } = {}): Promise<T> {
+export async function api<T>(caminho: string, opcoes: Opcoes = {}): Promise<T> {
+  return (await apiComData<T>(caminho, opcoes)).corpo;
+}
+
+type Opcoes = { metodo?: 'GET' | 'POST' | 'DELETE'; corpo?: unknown; sinal?: AbortSignal };
+
+/** Como `api`, devolvendo também de quando são os dados (cabeçalho X-Dados-De do servidor). */
+export async function apiComData<T>(caminho: string, opcoes: Opcoes = {}): Promise<{ corpo: T; dadosDe: number | null }> {
   let resposta: Response;
   try {
     resposta = await fetch('/api' + caminho, {
@@ -34,7 +41,7 @@ export async function api<T>(caminho: string, opcoes: { metodo?: 'GET' | 'POST' 
     throw new ErroDaApi(0, 'sigaa_indisponivel', 'Sem conexão. Verifique sua internet.');
   }
 
-  if (resposta.status === 204) return undefined as T;
+  if (resposta.status === 204) return { corpo: undefined as T, dadosDe: null };
   const corpo = await resposta.json().catch(() => null);
   if (!resposta.ok) {
     const e = (corpo ?? {}) as Partial<RespostaErro>;
@@ -44,5 +51,6 @@ export async function api<T>(caminho: string, opcoes: { metodo?: 'GET' | 'POST' 
     }
     throw erro;
   }
-  return corpo as T;
+  const dadosDe = Date.parse(resposta.headers.get('X-Dados-De') ?? '');
+  return { corpo: corpo as T, dadosDe: Number.isNaN(dadosDe) ? null : dadosDe };
 }

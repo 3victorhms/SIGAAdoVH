@@ -1,0 +1,43 @@
+import { Link } from 'react-router';
+import { resumirFaltas, type RespostaNotas } from 'compartilhado';
+import { useDados } from '../dados';
+import { Icone } from './Icone';
+
+/**
+ * Aviso de faltas antes de chegar ao limite de 25% do ano (reprovação por falta).
+ * Aparece a partir de metade do limite; fica vermelho a partir de 80%.
+ */
+export function AlertaFaltas() {
+  const { dados } = useDados<RespostaNotas>('/notas');
+  if (!dados || dados.periodo !== dados.periodoAtual) return null;
+  const r = resumirFaltas(
+    dados.turmasDoAno.map((t) => {
+      const item = dados.turmas.find((x) => x.turmaId === t.id);
+      return item?.faltas.ok ? item.faltas.dados : 0;
+    }),
+    dados.turmasDoAno.map((t) => t.cargaHoraria),
+    dados.cargaHorariaEm
+  );
+  if (r.limite === null || r.restantes === null || r.limite === 0) return null;
+  const uso = r.total / r.limite;
+  if (uso < 0.5) return null;
+  const grave = uso >= 0.8;
+  return (
+    <Link to="/boletim" className={`alerta-faltas ${grave ? 'grave' : ''}`} role="status">
+      <Icone nome="aviso" />
+      <span style={{ flex: 1 }}>
+        {r.restantes === 0 ? (
+          <>
+            <strong>Você passou do limite de faltas.</strong> São {r.total} faltas para um limite de {r.limite} (25% das aulas do ano). Procure a coordenação.
+          </>
+        ) : (
+          <>
+            <strong>{r.restantes === 1 ? 'Falta 1 falta' : `Faltam ${r.restantes} faltas`} para o limite de 25%.</strong> Você tem {r.total} de {r.limite}{' '}
+            permitidas no ano.
+          </>
+        )}
+      </span>
+      <Icone nome="direita" />
+    </Link>
+  );
+}

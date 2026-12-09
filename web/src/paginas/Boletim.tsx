@@ -15,7 +15,7 @@ import {
 import { useDados } from '../dados';
 import { Icone } from '../componentes/Icone';
 import { SIGAA_ORIGINAL } from '../componentes/Layout';
-import { ErroCarregar, Esqueleto, Migalhas } from '../componentes/Partes';
+import { Atualizado, ErroCarregar, Esqueleto, Migalhas } from '../componentes/Partes';
 import { Simulacao } from '../componentes/Simulacao';
 
 interface Linha {
@@ -95,6 +95,12 @@ export function Boletim() {
           <h1 className="titulo">Boletim escolar {ano}</h1>
           <p className="subtitulo">
             {anterior ? 'Ano encerrado · resultado final do SIGAA' : 'Ano em andamento · toque numa disciplina para simular as notas que faltam'}
+            {notas.dados && (
+              <>
+                {' · '}
+                <Atualizado em={notas.atualizadoEm} carregando={notas.carregando} />
+              </>
+            )}
           </p>
         </div>
         <div className="nao-imprimir" style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
@@ -166,6 +172,21 @@ export function Boletim() {
                   <span className="apagado pequeno">({(faltas.percentual * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}% das aulas)</span>
                 )}
               </div>
+              {!anterior && faltas.restantes !== null && faltas.limite !== null && (
+                <div
+                  className="pequeno"
+                  style={{
+                    color:
+                      faltas.total / faltas.limite >= 0.8
+                        ? 'var(--vermelho-texto)'
+                        : faltas.total / faltas.limite >= 0.5
+                          ? 'var(--laranja-texto)'
+                          : 'var(--texto-suave)'
+                  }}
+                >
+                  {faltas.restantes === 0 ? 'Passou do limite de 25%' : `${faltas.restantes} até o limite de 25% (${faltas.limite})`}
+                </div>
+              )}
             </div>
             {!anterior && (
               <div className="cartao">

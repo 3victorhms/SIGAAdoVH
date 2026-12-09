@@ -193,7 +193,7 @@ function AbaGeral({ id, dados, abrir }: { id: string; dados?: RespostaTurma; abr
                   ? `Até ${tirarZero(proxima.agora.aula.faixa.fim ?? '')}`
                   : `${proxima.proxima!.emDias === 0 ? 'Hoje' : proxima.proxima!.emDias === 1 ? 'Amanhã' : NOME_DIA[proxima.proxima!.aula.faixa.dia]}, ${tirarZero(proxima.proxima!.aula.faixa.inicio ?? '')}`}
               </p>
-              {ultimaAula && <p style={{ marginTop: 4, color: '#a9bfd8' }}>Último tópico publicado: {ultimaAula.titulo}</p>}
+              {ultimaAula && <p style={{ marginTop: 4, color: 'var(--texto-suave)' }}>Último tópico publicado: {ultimaAula.titulo}</p>}
             </div>
           </section>
         )}

@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import type { Area, Secao } from 'compartilhado';
 import { Icone } from './Icone';
+import { useAgora } from '../dados';
 
 export function Migalhas({ itens }: { itens: [string, string | null][] }) {
   return (
@@ -71,4 +72,18 @@ export function dataPorExtenso(d: Date): string {
 /** Turma das disciplinas técnicas, que costumam ser divididas (G1/G2, T1/T2/T3). */
 export function textoTurma(numeroTurma: string | null): string | null {
   return numeroTurma ? `Turma ${numeroTurma}` : null;
+}
+
+/** "Atualizado agora mesmo" / "há 7 min" / "às 14:05": de quando são os dados mostrados. */
+export function Atualizado({ em, carregando }: { em: Date | null; carregando?: boolean }) {
+  const agora = useAgora();
+  if (carregando) return <span className="apagado pequeno">Atualizando…</span>;
+  if (!em) return null;
+  const min = Math.floor((agora.getTime() - em.getTime()) / 60_000);
+  const texto = min < 1 ? 'agora mesmo' : min < 60 ? `há ${min} min` : `às ${em.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`;
+  return (
+    <span className="apagado pequeno" title={em.toLocaleString('pt-BR')}>
+      Atualizado {texto}
+    </span>
+  );
 }

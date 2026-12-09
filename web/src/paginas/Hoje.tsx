@@ -69,7 +69,7 @@ export function Hoje() {
                       {situacao.agora.aula.turma.nome}
                     </Link>
                   </h2>
-                  <p style={{ marginTop: 6, color: '#dbe6f3' }}>
+                  <p style={{ marginTop: 6, color: 'var(--texto-suave)' }}>
                     {situacao.agora.voltaAs ? (
                       <>
                         A aula volta às <strong>{tirarZero(situacao.agora.voltaAs)}</strong> e vai até {tirarZero(situacao.agora.aula.faixa.fim ?? '')}
@@ -88,7 +88,7 @@ export function Hoje() {
                       {situacao.proxima.aula.turma.nome}
                     </Link>
                   </p>
-                  <p style={{ marginTop: 4, color: '#a9bfd8' }}>
+                  <p style={{ marginTop: 4, color: 'var(--texto-suave)' }}>
                     {situacao.proxima.emDias === 0 ? 'Hoje' : situacao.proxima.emDias === 1 ? 'Amanhã' : NOME_DIA[situacao.proxima.aula.faixa.dia]},{' '}
                     {tirarZero(situacao.proxima.aula.faixa.inicio ?? '')}
                   </p>

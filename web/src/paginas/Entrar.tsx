@@ -1,5 +1,6 @@
 import { SIGAA_ORIGINAL } from '../componentes/Layout';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
+import { acordarServidor, useDemora } from '../demora';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router';
 import { ErroDaApi } from '../api';
 import { useSessao } from '../sessao';
@@ -12,6 +13,9 @@ export function Entrar() {
   const [enviando, setEnviando] = useState(false);
   const navegar = useNavigate();
   const local = useLocation();
+  const demora = useDemora(enviando, [5000, 14000]);
+  // Enquanto a pessoa digita, o servidor já vai se preparando (o primeiro acesso do dia é mais lento).
+  useEffect(acordarServidor, []);
   const destino = (local.state as { de?: string } | null)?.de ?? '/';
 
   if (aluno) return <Navigate to={destino} replace />;
@@ -82,8 +86,13 @@ export function Entrar() {
             </p>
           )}
           <button className="botao" type="submit" disabled={enviando} style={{ height: 48 }}>
-            {enviando ? 'Entrando…' : 'Entrar'}
+            {enviando ? (demora === 0 ? 'Entrando…' : 'Conectando ao SIGAA…') : 'Entrar'}
           </button>
+          {enviando && demora === 2 && (
+            <p className="pequeno apagado" role="status" style={{ margin: '4px 0 0', textAlign: 'center' }}>
+              Quase lá. No primeiro acesso do dia pode levar até um minuto.
+            </p>
+          )}
         </form>
 
         <p className="pequeno apagado" style={{ marginTop: 20, lineHeight: 1.5 }}>

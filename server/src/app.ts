@@ -119,8 +119,9 @@ export function criarApp({ config, fonte, sessoes, quadro }: Dependencias) {
   });
 
   const exigirSessao = (req: Request, _res: Response, next: NextFunction) => {
-    const sessao = sessoes.obter(lerCookie(req));
-    if (!sessao) return next(erros.naoAutenticado());
+    const cookie = lerCookie(req);
+    const sessao = sessoes.obter(cookie);
+    if (!sessao) return next(cookie ? erros.sessaoEncerrada() : erros.naoAutenticado());
     req.sessao = sessao;
     next();
   };
@@ -140,6 +141,12 @@ export function criarApp({ config, fonte, sessoes, quadro }: Dependencias) {
 
   // ---------- dados
 
+  /** Diz à interface de quando são os dados (o cache guarda por alguns minutos). */
+  const marcarData = (res: Response, sessao: Sessao, chaves: string[]) => {
+    const em = sessao.buscadoEm(chaves);
+    if (em) res.setHeader('X-Dados-De', new Date(em).toISOString());
+  };
+
   /** Turmas do ano, com o horário do quadro do campus quando ele casar (sala e grupo certos). */
   const comQuadro = async (sessao: Sessao) => {
     const turmas = await sessao.emCache('turmas', VALIDADE.turmas, (c) => c.turmas());
@@ -153,6 +160,7 @@ export function criarApp({ config, fonte, sessoes, quadro }: Dependencias) {
     const { turmas, horarios, grade } = await comQuadro(sessao);
     const atividades = await secao(() => sessao.emCache('atividades', VALIDADE.atividades, (c) => c.atividades()));
     const corpo: RespostaInicio = { aluno: sessao.aluno, turmas, atividades, horarios, grade };
+    marcarData(res, sessao, ['turmas', 'atividades']);
     res.json(corpo);
   });
 
@@ -254,6 +262,11 @@ export function criarApp({ config, fonte, sessoes, quadro }: Dependencias) {
       });
     }
     const corpo: RespostaNotas = { periodo, periodoAtual, anos, turmasDoAno: turmas, turmas: lista, cargaHorariaEm: config.cargaHorariaEm };
+    marcarData(
+      res,
+      sessao,
+      turmas.flatMap((t) => [`notas:${t.id}`, `faltas:${t.id}`])
+    );
     res.json(corpo);
   });
 

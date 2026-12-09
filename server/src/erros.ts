@@ -18,6 +18,9 @@ export class ErroApi extends Error {
 export const erros = {
   credenciais: () => new ErroApi(401, 'credenciais', 'Usuário ou senha incorretos.'),
   naoAutenticado: () => new ErroApi(401, 'nao_autenticado', 'Entre com seu usuário do SIGAA.'),
+  /** O navegador tem o cookie, mas a sessão já não existe (tempo sem uso, ou o servidor reiniciou). */
+  sessaoEncerrada: () =>
+    new ErroApi(401, 'sessao_expirada', 'Você ficou um tempo sem usar e, por segurança, saiu da conta. Entre de novo para continuar de onde parou.'),
   sessaoExpirada: () => new ErroApi(401, 'sessao_expirada', 'Sua sessão no SIGAA expirou. Entre de novo para continuar.'),
   sigaaIndisponivel: () => new ErroApi(502, 'sigaa_indisponivel', 'O SIGAA não respondeu. Tente de novo em alguns minutos.'),
   invalido: (mensagem: string) => new ErroApi(400, 'invalido', mensagem),
