@@ -118,7 +118,10 @@ export function lerPagina(textos: Texto[]): PaginaQuadro | null {
   const colunas: Coluna[] = cabecalhos.map((c) => ({ dia: c.dia, esq: c.centro - largura / 2, dir: c.centro + largura / 2 }));
   const inicioGrade = colunas[0]!.esq;
 
-  const titulo = textos.filter((t) => t.y < cabecalhos[0]!.y - 10 && /^[A-Za-zÀ-ú]{2,6}\d{1,2}$/.test(t.s)).sort((a, b) => b.h - a.h)[0];
+  // Título: o maior texto acima dos dias, fora a faixa "CAMPUS … EM VIGOR" (ex.: "DSD3", "EC1 - 2023", "EM - OPT").
+  const titulo = textos
+    .filter((t) => t.y < cabecalhos[0]!.y - 10 && !/CAMPUS|VIGOR|CEFET/i.test(t.s))
+    .sort((a, b) => b.h - a.h)[0];
   if (!titulo) return null;
 
   const naGrade = textos.filter((t) => t.x >= inicioGrade - 2 && t.y > linhas[0]!.topo && t.y < linhas[linhas.length - 1]!.base + 2);
