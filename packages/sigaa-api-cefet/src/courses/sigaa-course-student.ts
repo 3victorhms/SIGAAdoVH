@@ -273,7 +273,10 @@ export class SigaaCourseStudent implements CourseStudent {
    * @returns Response page.
    */
   private async requestCoursePageUsingId() {
-    const page = await this.http.get('/sigaa/portais/discente/turmas.jsf');
+    // Never from cache: the forms of a cached list may have expired (JSF keeps few views).
+    const page = await this.http.get('/sigaa/portais/discente/turmas.jsf', {
+      noCache: true
+    });
     if (page.statusCode !== 200)
       throw new Error('SIGAA: Unexpected courses page status code.');
 
@@ -324,7 +327,15 @@ export class SigaaCourseStudent implements CourseStudent {
       }
       return page;
     } else {
-      throw new Error('SIGAA: Unexpected course page status code.');
+      // Status and redirect path (no personal data) help to see what SIGAA did.
+      const location = page.headers.location;
+      const destino =
+        typeof location === 'string'
+          ? ' -> ' + location.replace(/^https?:\/\/[^/]+/, '').split('?')[0]
+          : '';
+      throw new Error(
+        `SIGAA: Unexpected course page status code. (${page.statusCode}${destino})`
+      );
     }
   }
 

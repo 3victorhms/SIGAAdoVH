@@ -88,6 +88,10 @@ class ContaReal implements ContaSigaa {
     } catch (erro) {
       if (!(erro instanceof Error) || !/Unexpected (course page status code|behavior on the course page)/.test(erro.message)) throw erro;
       log('info', 'turma_recarregada', {});
+      // O SIGAA (JSF) guarda poucas telas por sessão: depois de abrir várias turmas ou o menu, os
+      // formulários da lista de turmas vencem. A biblioteca guarda essa lista por 5 min, então é
+      // preciso esquecer o cache para pegar formulários novos; senão a nova tentativa usa os vencidos.
+      this.sigaa.clearPageCache();
       this.cursos.clear();
       return usar(await this.curso(turmaId));
     }

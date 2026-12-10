@@ -140,6 +140,52 @@ describe('estrutura curricular', () => {
   });
 });
 
+describe('resumo da estrutura em outros formatos', () => {
+  it('ano na legenda de cada tabela e código e nome em colunas separadas', () => {
+    const r = pagina(`<table class="formulario"><caption>Resumo da Estrutura Curricular</caption>
+      <tr><th>Código:</th><td>DS2027</td></tr><tr><th>Curso:</th><td>DESENVOLVIMENTO DE SISTEMAS</td></tr><tr><th>Turno:</th><td>Matutino</td></tr>
+      <tr><td colspan="2"><table class="subFormulario"><caption>1º Ano</caption><thead><tr><th>Código</th><th>Componente</th><th>CH</th></tr></thead>
+        <tbody><tr><td>7FG.143</td><td>ARTES</td><td>80</td></tr><tr><td>7DSIS.013</td><td>FUNDAMENTOS DA PROGRAMAÇÃO</td><td>160</td></tr></tbody></table></td></tr>
+      <tr><td colspan="2"><table class="subFormulario"><caption>2º Ano</caption>
+        <tbody><tr><td>7FG.161</td><td>QUÍMICA - 2ª SÉRIE</td><td>80h</td></tr></tbody></table></td></tr></table>`);
+    const e = lerResumoEstrutura(r);
+    expect(e.anos.map((a) => [a.ano, a.disciplinas.map((d) => [d.codigo, d.cargaHoraria])])).toEqual([
+      [
+        1,
+        [
+          ['7FG.143', 80],
+          ['7DSIS.013', 160]
+        ]
+      ],
+      [2, [['7FG.161', 80]]]
+    ]);
+    expect(e.anos[0]!.disciplinas[1]!.nome).toBe('Fundamentos da Programação');
+  });
+});
+
+describe('boletim oficial pela lista de anos', () => {
+  it('clica no ano e lê os totais', async () => {
+    const { lerBoletimOficial } = await import('./telas.js');
+    const menu = pagina(
+      `<html><body><form id="menu:form_menu_discente" name="menu:form_menu_discente" action="/sigaa/portais/discente/discente.jsf"><input type="hidden" name="jscook_action"></form>
+<div style="display:none"><ul><li><a href="#">Ensino</a><ul><li><a href="menu_form_menu_discente_j_id_jsp_1_98_menu:A]#{boletim.emitir}">Emitir Boletim</a></li></ul></li></ul></div></body></html>`
+    );
+    const anos =
+      pagina(`<html><body><h2>Portal do Discente &gt; Emissão de Boletim</h2><form id="form" name="form" action="/sigaa/portais/discente/discente.jsf">
+<input type="hidden" name="form" value="form"><table class="listagem"><caption>Anos Escolares</caption><thead><tr><th>Ano</th><th>Situação</th><th></th></tr></thead><tbody>
+<tr><td>2025</td><td>APROVADO</td><td><a href="#" onclick="jsfcljs(document.getElementById('form'),{'form:ver':'form:ver','ano':'2025'},'');return false">Ver</a></td></tr>
+<tr><td>2026</td><td>MATRICULADO</td><td><a href="#" onclick="jsfcljs(document.getElementById('form'),{'form:ver':'form:ver','ano':'2026'},'');return false">Ver</a></td></tr>
+</tbody></table></form></body></html>`);
+    const boletim = pagina(
+      '<html><body><h2>Boletim Escolar - 2026</h2><table><tr><td>Total de Faltas:</td><td>156</td></tr><tr><td>Percentual de Faltas:</td><td>16%</td></tr></table></body></html>'
+    );
+    const enviados: Record<string, string>[] = [];
+    const nav: Navegador = { get: async () => menu, post: async (_u, v) => (enviados.push(v), enviados.length === 1 ? anos : boletim) };
+    expect(await lerBoletimOficial(nav, '2026')).toEqual({ total: 156, percentual: 16 });
+    expect(enviados[1]!.ano).toBe('2026');
+  });
+});
+
 describe('declaração', () => {
   it('tira scripts e botões e aponta imagens para o SIGAA', () => {
     const html = limparDeclaracao(

@@ -204,6 +204,30 @@ export async function lerBoletimOficial(nav: Navegador, ano: string): Promise<{ 
   let lido = totaisDoBoletim(pagina);
   if (lido) return lido;
 
+  // CEFET-MG: tabela "Anos Escolares" (Ano | Situação) com um link por ano.
+  const linhaDoAno = pagina
+    .$('tr')
+    .filter((_: number, tr: El) => pagina!.$(tr).children('td').length > 0 && pagina!.$(tr).find('a[onclick], a[href]').length > 0)
+    .filter((_: number, tr: El) => texto(pagina!, pagina!.$(tr).children('td').first()).startsWith(ano) || new RegExp(`\\b${ano}\\b`).test(texto(pagina!, tr)))
+    .first();
+  if (linhaDoAno.length) {
+    const link = linhaDoAno.find('a[onclick*="jsfcljs"]').first();
+    const href = linhaDoAno
+      .find('a[href]')
+      .filter((_: number, a: El) => /\.jsf|\.do/.test(pagina!.$(a).attr('href') ?? ''))
+      .first();
+    if (link.length) pagina = await clicar(nav, pagina, link.attr('onclick')!);
+    else if (href.length) pagina = await nav.get(new URL(href.attr('href')!, pagina.url).toString());
+    lido = totaisDoBoletim(pagina);
+    // Os cabeçalhos (nomes das colunas) mostram o formato do boletim para ler as notas dele depois.
+    if (lido) {
+      log('info', 'boletim_oficial_lido', { cabecalhos: String(formatoDoFormulario(pagina).cabecalhos ?? '') });
+      return lido;
+    }
+    log('aviso', 'boletim_oficial_nao_lido', { passo: 'depois_do_ano', ...formatoDoFormulario(pagina) });
+    return null;
+  }
+
   // Tela que pede o ano antes de emitir.
   const select = pagina
     .$('select[name]')
@@ -253,10 +277,6 @@ export function totaisDoBoletim(pagina: Page): { total: number; percentual: numb
   return { total: Number(total), percentual: Number(percentual.replace(',', '.')) };
 }
 
-/**
- * Preenche a busca de estruturas curriculares: marca o filtro de curso, escolhe a opção mais
- * parecida com o curso do aluno e aperta "Buscar".
- */
 /** Opções de um select de curso que são cursos de verdade (sem "-- SELECIONE --", 0, -1). */
 function opcoesDeCurso(pagina: Page, select: El): { valor: string; texto: string }[] {
   return select
@@ -287,6 +307,10 @@ export function cursoDoFiltro(pagina: Page, onclick: string, nomes: string[]): R
   return opcoes.length === 1 ? { [select.attr('name')!]: opcoes[0]!.valor } : {};
 }
 
+/**
+ * Preenche a busca de estruturas curriculares: marca o filtro de curso, escolhe a opção mais
+ * parecida com o curso do aluno e aperta "Buscar".
+ */
 export async function buscarEstruturaDoCurso(nav: Navegador, pagina: Page, curso: string): Promise<Page | null> {
   const select = pagina
     .$('select[name]')
@@ -407,34 +431,72 @@ export function lerResumoEstrutura(pagina: Page): EstruturaCurricular {
   const campos = new Map<string, string>();
   const estrutura: EstruturaCurricular = { codigo: '', curso: '', turno: null, anos: [] };
   let atual: EstruturaCurricular['anos'][number] | null = null;
+  const SECAO = /^(\d+)\s*[ºo°]\.?\s*(ano|s[eé]rie|per[ií]odo|semestre)\b/i;
+  const CODIGO = /^(\d*[A-Z]+[A-Z0-9]*\.[A-Z0-9.]*\d)\b/i;
+  const comecar = (n: number) => {
+    if (atual?.ano === n) return;
+    atual = estrutura.anos.find((a) => a.ano === n) ?? { ano: n, disciplinas: [] };
+    if (!estrutura.anos.includes(atual)) estrutura.anos.push(atual);
+  };
   pagina.$('tr').each((_: number, tr: El) => {
     if (pagina.$(tr).find('table').length) return;
+    // O ano pode estar numa linha própria ou na legenda (caption) da tabela de cada ano.
+    const legenda = texto(pagina, pagina.$(tr).closest('table').children('caption').first()).match(SECAO);
+    if (legenda) comecar(Number(legenda[1]));
     const celulas = pagina.$(tr).children('th, td');
     const t = texto(pagina, tr);
-    const secao = t.match(/^(\d+)\s*[ºo°]\.?\s*(ano|s[eé]rie|per[ií]odo|semestre)$/i);
-    if (secao) {
-      atual = { ano: Number(secao[1]), disciplinas: [] };
-      estrutura.anos.push(atual);
+    const secao = t.match(SECAO);
+    if (secao && t.length < 30) {
+      comecar(Number(secao[1]));
       return;
     }
-    if (celulas.length >= 2) {
-      const rotulo = texto(pagina, celulas.eq(0));
-      const valor = texto(pagina, celulas.eq(celulas.length - 1));
-      if (rotulo.endsWith(':')) {
-        campos.set(rotulo.slice(0, -1).trim(), valor);
-        return;
-      }
-      const disciplina = rotulo.match(/^([A-Z0-9][A-Z0-9.]*\d)\s*-\s*(.+)$/i);
-      if (disciplina && atual) {
-        const ch = valor.match(/(\d+)\s*h/i);
-        atual.disciplinas.push({ codigo: disciplina[1]!, nome: formatarNome(disciplina[2]!), cargaHoraria: ch ? Number(ch[1]) : null });
-      }
+    if (celulas.length < 2) return;
+    const rotulo = texto(pagina, celulas.eq(0));
+    const valor = texto(pagina, celulas.eq(celulas.length - 1));
+    if (rotulo.endsWith(':')) {
+      campos.set(rotulo.slice(0, -1).trim(), valor);
+      return;
     }
+    if (!atual) return;
+    const textos: string[] = celulas.toArray().map((c: El) => texto(pagina, c));
+    const i = textos.findIndex((c) => CODIGO.test(c));
+    if (i < 0) return;
+    const codigo = textos[i]!.match(CODIGO)![1]!;
+    // "7FG.143 - ARTES" numa célula só, ou o código numa célula e o nome na seguinte.
+    const junto = textos[i]!.slice(codigo.length)
+      .replace(/^\s*-\s*/, '')
+      .trim();
+    const nome = (junto || textos[i + 1] || '').replace(/\s*-\s*\d+\s*h(oras)?$/i, '').trim();
+    if (!nome) return;
+    const ch = textos
+      .slice(i + 1)
+      .map((c) => c.match(/^(\d+)\s*(h|horas)?$/i) ?? c.match(/(\d+)\s*h(oras)?\b/i))
+      .find(Boolean);
+    const disciplinas = (atual as EstruturaCurricular['anos'][number]).disciplinas;
+    if (disciplinas.some((d) => d.codigo === codigo)) return;
+    disciplinas.push({ codigo, nome: formatarNome(nome), cargaHoraria: ch ? Number(ch[1]) : null });
   });
   estrutura.codigo = campos.get('Código') ?? '';
   estrutura.curso = formatarNome(campos.get('Curso') ?? '');
   estrutura.turno = campos.get('Turno') ?? null;
-  if (estrutura.anos.every((a) => a.disciplinas.length === 0)) {
+  estrutura.anos = estrutura.anos.filter((a) => a.disciplinas.length > 0);
+  if (estrutura.anos.length === 0) {
+    // Exemplo de linha (só a forma: dados do currículo, não do aluno) para ajustar a leitura.
+    const exemplo = pagina
+      .$('tr')
+      .toArray()
+      .map((tr: El) =>
+        pagina
+          .$(tr)
+          .children('th, td')
+          .toArray()
+          .map((c: El) => texto(pagina, c).slice(0, 25))
+      )
+      .find((cs: string[]) => cs.some((c) => /\d*[A-Z]+\.\d/.test(c)));
+    log('aviso', 'estrutura_formato', {
+      exemplo: exemplo ? exemplo.join(' ¦ ') : 'nenhuma linha com código',
+      anos: SECAO.test(texto(pagina, pagina.$('body')))
+    });
     throw erros.naoEncontrado(avisoDaPagina(pagina) ?? 'Não consegui ler a estrutura curricular.');
   }
   return estrutura;

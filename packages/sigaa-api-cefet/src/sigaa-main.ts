@@ -158,9 +158,15 @@ export class Sigaa {
    */
   private http: HTTP;
 
+  /**
+   * Cache of pages (5 min). Kept so it can be cleared when the stored JSF forms expire.
+   */
+  private readonly pageCache: SigaaPageCacheWithBond;
+
   constructor(options: SigaaOptionsConstructor) {
     const pageCacheFactory = new SigaaPageCacheFactory();
     const pageCache = new SigaaPageCacheWithBond(pageCacheFactory);
+    this.pageCache = pageCache;
 
     if ('parser' in options && options.parser) {
       this.parser = options.parser;
@@ -363,6 +369,14 @@ export class Sigaa {
   /**
    * Close the instance, it just clears the session data, if you want to log off the system you must use Account.logoff().
    */
+  /**
+   * Forget cached pages. JSF keeps only a few views per session, so after some navigation the
+   * forms of a cached page (e.g. the courses list) expire; clearing forces a fresh request.
+   */
+  clearPageCache(): void {
+    this.pageCache.clearCachePage();
+  }
+
   close(): void {
     this.httpSession.close();
   }
