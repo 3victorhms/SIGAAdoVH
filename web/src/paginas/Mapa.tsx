@@ -257,6 +257,10 @@ function comoChegar(lugar: Ponto | null, sala: string | null): string {
   if (lugar === 'quadra') return 'Entre pela portaria e siga em frente até o fundo do terreno: o ginásio fica atrás do Bloco B.';
   if (lugar === 'bloco-c')
     return 'Entre pela portaria e siga em frente até o ginásio: o Bloco C está sendo construído do outro lado dele. Por dentro do ginásio, o vão entre as arquibancadas, onde ficam os bebedouros, dá passagem para lá.';
+  if (lugar === 'estacionamento')
+    return 'Carros entram pela pista ao lado da portaria e seguem pela rua interna: o estacionamento fica à esquerda. Entra-se pela pista de cima e sai-se pela de baixo.';
+  if (lugar === 'area-descoberta')
+    return 'Entre pela portaria, siga pela rua interna e vire à esquerda antes do Bloco B. A área descoberta fica depois do estacionamento, entre a cantina e a obra do Bloco C.';
   if (lugar === 'portaria')
     return 'Fica na Rua 19 de Novembro. Pedestres entram pela porta dentro da própria portaria, junto à guarita; carros e vans entram pela pista ao lado.';
   if (lugar === 'cantina') return 'Entre pela portaria, siga pela rua interna e vire à esquerda antes do Bloco B, passando pelo estacionamento.';
@@ -443,12 +447,40 @@ export function MapaCampus({
       style={{ display: 'block', width: '100%', height: 'auto', aspectRatio: `${caixa.w} / ${caixa.h}`, maxHeight: '72vh' }}
     >
       <polygon points="10,239 182,10 294,10 294,109 351,109 351,239" fill="var(--superficie-2)" stroke="var(--borda)" strokeWidth="1.5" {...fino} />
-      <g className={foco ? 'mapa-fundo' : undefined}>
-        <rect x="86" y="167" width="109" height="37" rx="4" fill="none" stroke="var(--borda)" strokeDasharray="4 3" {...fino} />
+      <g {...tocavel('estacionamento', 'Estacionamento')}>
+        <rect
+          x="86"
+          y="167"
+          width="109"
+          height="37"
+          rx="4"
+          fill={destaque === 'estacionamento' && !foco ? 'var(--azul-fundo)' : 'transparent'}
+          stroke={destaque === 'estacionamento' ? 'var(--azul-claro)' : 'var(--borda)'}
+          strokeDasharray="4 3"
+          {...fino}
+        />
+        <text x="140" y="189" textAnchor="middle" fontSize="9" fill="var(--texto-mais-apagado)" className={rotulos}>
+          Estacionamento
+        </text>
       </g>
-      <text x="140" y="189" textAnchor="middle" fontSize="9" fill="var(--texto-mais-apagado)" className={rotulos}>
-        Estacionamento
-      </text>
+      <g {...tocavel('area-descoberta', 'Área descoberta')}>
+        {/* Área de toque maior que o desenho, que é pequeno. */}
+        {!foco && <rect x="156" y="112" width="28" height="30" fill="transparent" />}
+        <rect
+          x="163"
+          y="122"
+          width="14"
+          height="15"
+          rx="1"
+          fill={destaque === 'area-descoberta' && !foco ? 'var(--azul-fundo)' : 'transparent'}
+          stroke={destaque === 'area-descoberta' ? 'var(--azul-claro)' : 'var(--borda)'}
+          strokeDasharray="2 2"
+          {...fino}
+        />
+        <text x="170" y="117" textAnchor="middle" fontSize="7" fill="var(--texto-mais-apagado)" className={rotulos}>
+          Mesas
+        </text>
+      </g>
       <g {...tocavel('gramado', 'Gramado')}>
         <rect
           x="224"
@@ -572,7 +604,8 @@ const COR_DO_COMODO: Record<NonNullable<Comodo['tipo']>, string> = {
 
 /** Planta de dentro do prédio em foco: os cômodos do andar, com nome. Entra depois do zoom. */
 function Planta({ lugar, comodos, fonte, aoEscolher }: { lugar: Lugar; comodos: Comodo[]; fonte: number; aoEscolher?: (p: Ponto) => void }) {
-  // Cômodo que leva a outro lugar (ex.: a obra do Bloco C no zoom do ginásio): tocável como os prédios.
+  // Cômodo que leva a outro lugar (ex.: a obra do Bloco C no zoom do ginásio): tocável como os prédios. Só o
+  // primeiro cômodo de cada destino entra na ordem do teclado; os outros respondem só ao toque.
   const levaPara = (c: Comodo, comFoco: boolean) => {
     const destino = c.leva;
     if (!destino || !aoEscolher) return {};
@@ -603,21 +636,19 @@ function Planta({ lugar, comodos, fonte, aoEscolher }: { lugar: Lugar; comodos: 
     return Math.min(c.tipo === 'corredor' ? fonte * 0.85 : fonte, altura(c) * 0.42, (largura(c) * 0.92) / (palavra * 0.56));
   };
   const f = fonte;
-  if (comodos.length === 0) {
-    const { x, y, w, h } = lugar.caixa;
-    const [px, py] = lugar.emBreve ?? [x + w / 2, y + h / 2];
-    return (
-      <g className="planta">
-        <text x={px} y={py} textAnchor="middle" dominantBaseline="central" fontSize={f * 1.2} fontWeight={600} fill="var(--texto-suave)">
-          {lugar.emObras ? 'Em obras' : lugar.emBreve ? 'Planta em breve' : 'Em projeto'}
-        </text>
-      </g>
-    );
-  }
+  // Aviso no lugar da planta: prédio em obras (com ou sem cômodos em volta), ou planta ainda sem dados.
+  const { x, y, w, h } = lugar.caixa;
+  const [px, py] = lugar.emObras ?? lugar.emBreve ?? [x + w / 2, y + h / 2];
+  const aviso = (lugar.emObras || comodos.length === 0) && (
+    <text x={px} y={py} textAnchor="middle" dominantBaseline="central" fontSize={f * 1.2} fontWeight={600} fill="var(--texto-suave)">
+      {lugar.emObras ? 'Em obras' : lugar.emBreve ? 'Planta em breve' : 'Em projeto'}
+    </text>
+  );
+  if (comodos.length === 0) return <g className="planta">{aviso}</g>;
   return (
     <g className="planta">
       {comodos.map((c, i) => (
-        <g key={i} {...levaPara(c, c.tipo !== 'rotulo')}>
+        <g key={i} {...levaPara(c, c.tipo !== 'rotulo' && comodos.find((o) => o.leva === c.leva && o.tipo !== 'rotulo') === c)}>
           {c.tipo === 'mesaDePedra' && (
             // Mesinha de pedra redonda, com a roda de bancos em volta (tracejada).
             <g>
@@ -653,6 +684,7 @@ function Planta({ lugar, comodos, fonte, aoEscolher }: { lugar: Lugar; comodos: 
           )}
         </g>
       ))}
+      {aviso}
       {/* Nomes depois de todos os desenhos, para nenhuma mesa ou cômodo vizinho cobrir um nome. */}
       {comodos.map((c, i) => (
         <g key={`t${i}`} {...levaPara(c, false)}>

@@ -20,7 +20,7 @@ export const CAMPI: { id: string; cidade: string; pronto: boolean }[] = [
 ];
 export const CAMPUS_PADRAO = 'timoteo';
 
-export type Ponto = LugarCampus | 'portaria' | 'cantina' | 'restaurante' | 'gramado' | 'bloco-c';
+export type Ponto = LugarCampus | 'portaria' | 'cantina' | 'restaurante' | 'gramado' | 'bloco-c' | 'estacionamento' | 'area-descoberta';
 
 export interface Comodo {
   x: number;
@@ -75,8 +75,8 @@ export interface Lugar {
   enquadramentoProprio?: boolean;
   /** Quantos andares o prédio tem, mesmo sem a planta deles. */
   numeroDeAndares?: number;
-  /** Prédio ainda em construção: o zoom mostra "Em obras" no lugar da planta. */
-  emObras?: boolean;
+  /** Prédio ainda em construção: o zoom escreve "Em obras" neste ponto. */
+  emObras?: [number, number];
   /** Planta ainda não mapeada: o zoom mostra "Planta em breve" neste ponto, no lugar de salas inventadas. */
   emBreve?: [number, number];
 }
@@ -150,12 +150,22 @@ export const LUGARES: Record<string, Lugar> = {
     ponto: 'bloco-c',
     nome: 'Bloco C',
     resumo: 'Em construção, ao lado do ginásio',
-    tem: ['Prédio novo, ainda em obras'],
-    caixa: { x: 162, y: 44, w: 58, h: 50 },
-    mapeado: false,
-    emObras: true,
+    tem: ['Prédio novo, ainda em obras', 'Passagem pelo vão das arquibancadas do ginásio, onde ficam os bebedouros'],
+    // Inclui a beira do ginásio, para aparecer a passagem até o vão dos bebedouros.
+    caixa: { x: 160, y: 42, w: 82, h: 54 },
+    enquadramentoProprio: true,
+    mapeado: true,
+    emObras: [191, 69],
     nota: 'O Bloco C ainda está em obras. A área marcada é a da obra, não o tamanho do prédio.',
-    andares: []
+    andares: [
+      {
+        nome: 'Térreo',
+        comodos: [
+          { x: 228, y: 41, w: 20, h: 60, nome: 'Ginásio', tipo: 'predio', rotulo: [235.5, 54], leva: 'quadra' },
+          { x: 220, y: 63.5, w: 16, h: 7, nome: 'Bebedouros', tipo: 'corredor', leva: 'quadra' }
+        ]
+      }
+    ]
   },
   // Portaria (foto do Victor): um prédio só; a porta dos pedestres fica dentro dele, junto à guarita, e
   // os carros e vans entram ao lado (a leste). O achados e perdidos fica no vão entre a pista de
@@ -219,6 +229,66 @@ export const LUGARES: Record<string, Lugar> = {
           { x: 113.6, y: 146.2, w: 2.4, h: 2.4, nome: '', tipo: 'mesaDePedra' },
           { x: 120.8, y: 147.1, w: 2.4, h: 2.4, nome: '', tipo: 'mesaDePedra' },
           { x: 116.9, y: 151.4, w: 2.4, h: 2.4, nome: '', tipo: 'mesaDePedra' }
+        ]
+      }
+    ]
+  },
+  // Estacionamento (planta de implantação): duas pistas de mão única em volta de um canteiro; entra pela
+  // pista de cima, no sentido do Bloco A, e sai pela de baixo. Vagas de moto na borda do canteiro e vagas
+  // preferenciais no fim da fileira de cima e no meio da de baixo.
+  estacionamento: {
+    ponto: 'estacionamento',
+    nome: 'Estacionamento',
+    resumo: 'Ao lado da rua interna, entre a portaria e a cantina',
+    tem: [
+      'Entrada pela pista de cima e saída pela de baixo, em volta de um canteiro',
+      'Fileira de vagas de moto na borda do canteiro',
+      'Vagas preferenciais (♿, idosos e pessoas com deficiência) no fim da fileira de cima e no meio da fileira de baixo'
+    ],
+    caixa: { x: 86, y: 157, w: 109, h: 47 },
+    mapeado: true,
+    andares: [
+      {
+        nome: 'Térreo',
+        comodos: [
+          { x: 127.6, y: 158.9, w: 31.5, h: 7.2, nome: 'Vagas', tipo: 'sala' },
+          { x: 159.1, y: 158.9, w: 10.6, h: 7.2, nome: '♿', tipo: 'lab' },
+          { x: 86, y: 167, w: 109, h: 8.9, nome: '← Pista de entrada', tipo: 'corredor' },
+          { x: 86, y: 175.9, w: 18, h: 10.9, nome: '', tipo: 'corredor' },
+          { x: 191, y: 175.9, w: 4, h: 10.9, nome: '', tipo: 'corredor' },
+          { x: 86, y: 186.8, w: 109, h: 9, nome: 'Pista de saída →', tipo: 'corredor' },
+          { x: 104, y: 178.5, w: 87, h: 8.3, nome: '', tipo: 'jardim' },
+          { x: 104.9, y: 175.9, w: 32.8, h: 2.6, nome: '', tipo: 'acesso' },
+          { x: 86.5, y: 176.3, w: 17, h: 10, nome: 'Motos', tipo: 'rotulo' },
+          { x: 118, y: 178.5, w: 16.6, h: 8.3, nome: 'Vagas', tipo: 'sala' },
+          { x: 147.7, y: 178.5, w: 14.9, h: 8.3, nome: 'Vagas', tipo: 'sala' },
+          { x: 171, y: 178.5, w: 20, h: 8.3, nome: 'Vagas', tipo: 'sala' },
+          { x: 87.8, y: 195.8, w: 58.5, h: 7.2, nome: 'Vagas', tipo: 'sala' },
+          { x: 146.3, y: 195.8, w: 11.1, h: 7.2, nome: '♿', tipo: 'lab' },
+          { x: 157.4, y: 195.8, w: 29, h: 7.2, nome: 'Vagas', tipo: 'sala' }
+        ]
+      }
+    ]
+  },
+  // Área descoberta (marcada assim na planta de implantação): pátio aberto com quatro mesas, entre a obra do
+  // Bloco C e o estacionamento.
+  'area-descoberta': {
+    ponto: 'area-descoberta',
+    nome: 'Área descoberta',
+    resumo: 'Pátio aberto com mesas, perto da cantina',
+    tem: ['Quatro mesas ao ar livre'],
+    caixa: { x: 159, y: 116, w: 22, h: 24 },
+    enquadramentoProprio: true,
+    mapeado: true,
+    andares: [
+      {
+        nome: 'Térreo',
+        comodos: [
+          { x: 163, y: 122, w: 14, h: 15, nome: '', tipo: 'passeio' },
+          { x: 165.4, y: 123.6, w: 2.4, h: 2.4, nome: '', tipo: 'mesaDePedra' },
+          { x: 171.8, y: 123.9, w: 2.4, h: 2.4, nome: '', tipo: 'mesaDePedra' },
+          { x: 165.2, y: 131.6, w: 2.4, h: 2.4, nome: '', tipo: 'mesaDePedra' },
+          { x: 171.8, y: 131.6, w: 2.4, h: 2.4, nome: '', tipo: 'mesaDePedra' }
         ]
       }
     ]
@@ -304,7 +374,18 @@ export const LUGARES: Record<string, Lugar> = {
   }
 };
 
-export const ORDEM_DOS_LUGARES = ['bloco-b', 'bloco-a', 'bloco-c', 'ginasio', 'portaria', 'gramado', 'cantina', 'restaurante'];
+export const ORDEM_DOS_LUGARES = [
+  'bloco-b',
+  'bloco-a',
+  'bloco-c',
+  'ginasio',
+  'portaria',
+  'gramado',
+  'estacionamento',
+  'cantina',
+  'area-descoberta',
+  'restaurante'
+];
 
 export const slugDoPonto = (p: Ponto) => ORDEM_DOS_LUGARES.find((s) => LUGARES[s]!.ponto === p)!;
 
