@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { RespostaAgenda } from 'compartilhado';
 import { api } from '../api';
 import { lerAjustes } from '../ajustes';
+import { lerTarefas } from '../tarefas';
 import { Icone } from './Icone';
 
 type Plataforma = 'ios' | 'android' | 'computador';
@@ -21,7 +22,15 @@ const OPCOES = [
     'Com sala e professor. Repetem toda semana dentro dos bimestres e pulam os recessos e feriados que estão no calendário do SIGAA.'
   ],
   ['datas', 'Datas do calendário acadêmico', 'Início e fim dos bimestres, prazos e as demais datas que o SIGAA traz.'],
-  ['atividades', 'Atividades com prazo', 'Provas e trabalhos que ainda vão acontecer.']
+  ['atividades', 'Tarefas e provas', 'Os prazos que os professores puseram no SIGAA e que ainda vão acontecer.'],
+  ['minhas', 'Minhas tarefas', 'As tarefas com data que você anotou em A fazer.']
+] as const;
+
+const LEMBRETES_PRAZO = [
+  ['vespera', 'Na véspera, às 19h'],
+  ['manha', 'No dia, às 7h'],
+  ['duas', '2 horas antes'],
+  ['', 'Sem lembrete']
 ] as const;
 
 /**
@@ -29,8 +38,15 @@ const OPCOES = [
  * Os ajustes de horário feitos à mão vão junto (eles ficam só neste aparelho).
  */
 export function PorNaAgenda({ aoFechar }: { aoFechar: () => void }) {
-  const [marcado, setMarcado] = useState<Record<(typeof OPCOES)[number][0], boolean>>({ aulas: true, datas: true, atividades: false });
+  const minhas = lerTarefas().minhas.filter((t) => !t.feita && t.data);
+  const [marcado, setMarcado] = useState<Record<(typeof OPCOES)[number][0], boolean>>({
+    aulas: true,
+    datas: true,
+    atividades: true,
+    minhas: minhas.length > 0
+  });
   const [lembrete, setLembrete] = useState('10');
+  const [lembretePrazo, setLembretePrazo] = useState('vespera');
   const [estado, setEstado] = useState<'escolhendo' | 'gerando' | 'pronto' | 'erro'>('escolhendo');
   const [resultado, setResultado] = useState<RespostaAgenda | null>(null);
   const [erro, setErro] = useState('');
@@ -48,7 +64,16 @@ export function PorNaAgenda({ aoFechar }: { aoFechar: () => void }) {
       const ajustes = Object.fromEntries(Object.entries(lerAjustes()).map(([k, a]) => [k, { faixas: a.faixas }]));
       const r = await api<RespostaAgenda>('/agenda', {
         metodo: 'POST',
-        corpo: { ...marcado, lembrete: lembrete === '0' ? null : Number(lembrete), ajustes, abrir: onde === 'ios' ? 'ios' : 'baixar' }
+        corpo: {
+          aulas: marcado.aulas,
+          datas: marcado.datas,
+          atividades: marcado.atividades,
+          minhasTarefas: marcado.minhas ? minhas.map((t) => ({ titulo: t.materia ? `${t.titulo} (${t.materia})` : t.titulo, data: t.data })) : [],
+          lembrete: lembrete === '0' ? null : Number(lembrete),
+          lembretePrazo: lembretePrazo || null,
+          ajustes,
+          abrir: onde === 'ios' ? 'ios' : 'baixar'
+        }
       });
       setResultado(r);
       setEstado('pronto');
@@ -59,7 +84,8 @@ export function PorNaAgenda({ aoFechar }: { aoFechar: () => void }) {
     }
   }
 
-  const nada = !marcado.aulas && !marcado.datas && !marcado.atividades;
+  const nada = !marcado.aulas && !marcado.datas && !marcado.atividades && !(marcado.minhas && minhas.length > 0);
+  const opcoes = OPCOES.filter(([chave]) => chave !== 'minhas' || minhas.length > 0);
 
   return (
     <>
@@ -134,7 +160,7 @@ export function PorNaAgenda({ aoFechar }: { aoFechar: () => void }) {
               Gera um arquivo que o Calendário do iPhone, o Google Agenda e o Outlook abrem. Escolha o que entra:
             </p>
             <div className="lista-escolha">
-              {OPCOES.map(([chave, titulo, detalhe]) => (
+              {opcoes.map(([chave, titulo, detalhe]) => (
                 <label key={chave} className="item clicavel">
                   <input type="checkbox" checked={marcado[chave]} onChange={() => setMarcado({ ...marcado, [chave]: !marcado[chave] })} />
                   <span className="item-corpo">
@@ -157,6 +183,23 @@ export function PorNaAgenda({ aoFechar }: { aoFechar: () => void }) {
                   <option value="30">30 min</option>
                 </select>
               </label>
+            )}
+            {(marcado.atividades || (marcado.minhas && minhas.length > 0)) && (
+              <label style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, margin: '12px 2px' }}>
+                Lembrete dos prazos
+                <select className="seletor" value={lembretePrazo} onChange={(e) => setLembretePrazo(e.target.value)}>
+                  {LEMBRETES_PRAZO.map(([v, nome]) => (
+                    <option key={v} value={v}>
+                      {nome}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            {(marcado.atividades || marcado.minhas) && (
+              <p className="apagado pequeno" style={{ margin: '0 2px 8px' }}>
+                Quem avisa é a agenda do celular, mesmo com o app fechado. Um prazo novo ou mudado só entra baixando o arquivo de novo.
+              </p>
             )}
             {estado === 'erro' && (
               <p className="aviso erro" role="alert">

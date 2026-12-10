@@ -357,6 +357,34 @@ describe('gerarAgenda', () => {
     expect(ics).not.toContain('Início do 3º bimestre'); // já passou
     expect(eventos).toBeGreaterThan(3);
   });
+
+  it('prazos com lembrete (véspera, manhã, 2 h antes) e as tarefas anotadas', () => {
+    const agora = new Date('2026-09-01T12:00:00Z');
+    const atividades = [{ tipo: 'tarefa' as const, titulo: 'Lista 3', turmaNome: 'Química', turmaId: '1', data: '2026-09-10T17:00:00Z', concluida: false }];
+    const gerar = (lembretePrazo: 'vespera' | 'manha' | 'duas' | null) =>
+      gerarAgenda(
+        { turmas: [], atividades, calendario: null, agora },
+        {
+          aulas: false,
+          datas: false,
+          atividades: true,
+          lembreteMin: null,
+          lembretePrazo,
+          minhasTarefas: [
+            { titulo: 'Estudar cap. 3', data: '2026-09-05' },
+            { titulo: 'Velha', data: '2026-08-01' }
+          ]
+        }
+      ).ics;
+    expect(gerar('vespera')).toContain('TRIGGER;RELATED=START:-PT5H');
+    expect(gerar('manha')).toContain('TRIGGER;RELATED=START:PT7H');
+    // Prazo às 14:00 em Timóteo (17:00 UTC): lembrete às 12:00 = 720 min depois da meia-noite.
+    expect(gerar('duas')).toContain('TRIGGER;RELATED=START:PT720M');
+    expect(gerar(null)).not.toContain('VALARM');
+    expect(gerar(null)).toContain('SUMMARY:Estudar cap. 3');
+    expect(gerar(null)).toContain('DTSTART;VALUE=DATE:20260905');
+    expect(gerar(null)).not.toContain('Velha');
+  });
 });
 
 describe('faltas pelo boletim do SIGAA', () => {

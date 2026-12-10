@@ -9,6 +9,8 @@ import {
   aplicarAjustes,
   fracaoDoAnoLetivo,
   gerarAgenda,
+  LEMBRETES_PRAZO,
+  type LembretePrazo,
   validarAjustes,
   type NotasEFaltas,
   type RespostaAgenda,
@@ -423,9 +425,21 @@ export function criarApp({ config, fonte, sessoes, quadro, uso = new ContagemUso
       aulas: corpo.aulas === true,
       datas: corpo.datas === true,
       atividades: corpo.atividades === true,
-      lembreteMin: [5, 10, 15, 30, 60].includes(lembrete) ? lembrete : null
+      lembreteMin: [5, 10, 15, 30, 60].includes(lembrete) ? lembrete : null,
+      lembretePrazo: LEMBRETES_PRAZO.includes(corpo.lembretePrazo) ? (corpo.lembretePrazo as LembretePrazo) : null,
+      // Tarefas anotadas no app (ficam no aparelho): só título e data, com limite de tamanho.
+      minhasTarefas: Array.isArray(corpo.minhasTarefas)
+        ? (corpo.minhasTarefas as unknown[])
+            .slice(0, 100)
+            .filter(
+              (t): t is { titulo: string; data: string } =>
+                !!t && typeof (t as { titulo?: unknown }).titulo === 'string' && typeof (t as { data?: unknown }).data === 'string'
+            )
+            .map((t) => ({ titulo: t.titulo.trim().slice(0, 120), data: t.data }))
+            .filter((t) => t.titulo && /^\d{4}-\d{2}-\d{2}$/.test(t.data))
+        : []
     };
-    if (!opcoes.aulas && !opcoes.datas && !opcoes.atividades) throw erros.invalido('Escolha o que vai para a agenda.');
+    if (!opcoes.aulas && !opcoes.datas && !opcoes.atividades && opcoes.minhasTarefas.length === 0) throw erros.invalido('Escolha o que vai para a agenda.');
 
     const { turmas, horarios } = await comQuadro(sessao);
     const atividades = opcoes.atividades ? await sessao.emCache('atividades', VALIDADE.atividades, (c) => c.atividades()) : [];

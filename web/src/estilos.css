@@ -38,7 +38,7 @@
 
 /* Tema claro, quando o celular ou o computador está no modo claro (lê melhor no sol). */
 @media (prefers-color-scheme: light) {
-  :root {
+  :root:not([data-tema='escuro']) {
     --fundo: #f2f4f8;
     --superficie: #ffffff;
     --superficie-2: #edf1f7;
@@ -70,6 +70,62 @@
     --mapa-sem-registro: #c8d2e2;
     --sombra-foco: rgba(58, 114, 168, 0.25);
     color-scheme: light;
+  }
+}
+/* Tema escolhido em Aparência: claro mesmo com o aparelho no modo escuro. */
+:root[data-tema='claro'] {
+  --fundo: #f2f4f8;
+  --superficie: #ffffff;
+  --superficie-2: #edf1f7;
+  --borda: #d9e0eb;
+  --texto: #111827;
+  --texto-suave: #2d3a54;
+  --texto-apagado: #5a6580;
+  --texto-mais-apagado: #6b7590;
+  --azul: #3a72a8;
+  --azul-botao: #3a72a8;
+  --azul-link: #2a63a0;
+  --azul-claro: #2a5d90;
+  --azul-fundo: #e5eef9;
+  --azul-borda: #a7c3e4;
+  --verde: #18804f;
+  --verde-fundo: #e1f3e9;
+  --laranja: #d48a12;
+  --laranja-texto: #95590a;
+  --laranja-fundo: #fff1d9;
+  --vermelho: #d43145;
+  --vermelho-texto: #b8243a;
+  --marinho: #dde8f6;
+  --marinho-texto: #1d4673;
+  --topo: rgba(242, 244, 248, 0.94);
+  --geral-fundo: #fff6e5;
+  --geral-borda: #efcf96;
+  --vermelho-fundo: #fde7ea;
+  --mapa-presenca: #7cc8a1;
+  --mapa-sem-registro: #c8d2e2;
+  --sombra-foco: rgba(58, 114, 168, 0.25);
+  color-scheme: light;
+}
+
+/* Mais contraste (Aparência): textos apagados e bordas mais fortes, no tema escuro e no claro. */
+:root[data-contraste='mais'] {
+  --texto-suave: #e6eaf3;
+  --texto-apagado: #b9c1d4;
+  --texto-mais-apagado: #aeb7cb;
+  --borda: #3a4360;
+}
+:root[data-contraste='mais'][data-tema='claro'] {
+  --texto-suave: #172033;
+  --texto-apagado: #343e56;
+  --texto-mais-apagado: #3d475f;
+  --borda: #aeb9cc;
+}
+@media (prefers-color-scheme: light) {
+  :root[data-contraste='mais']:not([data-tema='escuro']) {
+    --texto-suave: #172033;
+    --texto-apagado: #343e56;
+    --texto-mais-apagado: #3d475f;
+    --borda: #aeb9cc;
   }
 }
 
@@ -2227,8 +2283,13 @@ mark {
     height: 40px;
   }
 }
+@media (max-width: 760px) {
+  :root[data-tema='claro'] .abas {
+    background: rgba(255, 255, 255, 0.96);
+  }
+}
 @media (max-width: 760px) and (prefers-color-scheme: light) {
-  .abas {
+  :root:not([data-tema='escuro']) .abas {
     background: rgba(255, 255, 255, 0.96);
   }
 }
@@ -2474,4 +2535,23 @@ html[data-direcao='voltar']::view-transition-new(.tela-entra) {
   flex-wrap: wrap;
   margin: 12px 16px 0;
   border-color: var(--laranja);
+}
+
+/* Botão só com ícone (ex.: apagar tarefa): alvo de toque de 44 px. */
+.botao-icone {
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--texto-apagado);
+  cursor: pointer;
+}
+.botao-icone:hover {
+  background: var(--superficie-2);
+  color: var(--texto);
 }

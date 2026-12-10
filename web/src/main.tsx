@@ -10,6 +10,8 @@ import { Boletim } from './paginas/Boletim';
 import { Busca } from './paginas/Busca';
 import { LugarDoCampus, Mapa } from './paginas/Mapa';
 import { Forum, NovoTopico, TopicoDoForum } from './paginas/Forum';
+import { Aparencia } from './paginas/Aparencia';
+import { Tarefas } from './paginas/Tarefas';
 import { Relatar } from './paginas/Relatar';
 import { ContagemDeUso } from './uso';
 import { Calendario } from './paginas/Calendario';
@@ -116,6 +118,8 @@ createRoot(document.getElementById('raiz')!).render(
             <Route path="estrutura" element={<Estrutura />} />
             <Route path="calendario" element={<Calendario />} />
             <Route path="busca" element={<Busca />} />
+            <Route path="aparencia" element={<Aparencia />} />
+            <Route path="tarefas" element={<Tarefas />} />
             <Route path="forum" element={<Forum />} />
             <Route path="forum/novo" element={<NovoTopico />} />
             <Route path="forum/:id" element={<TopicoDoForum />} />

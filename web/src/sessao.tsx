@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { Aluno, RespostaSessao } from 'compartilhado';
 import { api, ErroDaApi, quandoPerderSessao } from './api';
+import { recarregarTarefas } from './tarefas';
 import { appInstalado, definirDono, estaEmCopia, lerCopia, limparDados, preencherComCopia, usarSoACopia } from './dados';
 
 interface EstadoSessao {
@@ -85,6 +86,7 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
     limparDados();
     definirDono(null);
     apagarDoAparelho();
+    recarregarTarefas();
     setCopiaDe(null);
     setAluno(null);
   }, []);
@@ -121,7 +123,7 @@ export function useSessao(): EstadoSessao {
 }
 
 /** Preferências do aparelho que não dizem nada sobre a pessoa: ficam depois de sair. */
-const FICAM = new Set(['sigaadovh:boas-vindas', 'sigaadovh:uso']);
+const FICAM = new Set(['sigaadovh:boas-vindas', 'sigaadovh:uso', 'sigaadovh:aparencia']);
 
 /**
  * Ao sair de propósito, apaga deste aparelho tudo o que o app guardou (novidades, ajustes de horário),

@@ -18,6 +18,7 @@ import { useAgora, useDados } from '../dados';
 import { aplicarAjustes, useAjustes } from '../ajustes';
 import { Icone } from '../componentes/Icone';
 import { PorNaAgenda } from '../componentes/PorNaAgenda';
+import { CompartilharHorario } from '../componentes/CompartilharHorario';
 import { ErroCarregar, Esqueleto, Migalhas, corDaArea, grupoDaTurma } from '../componentes/Partes';
 
 const DIAS: DiaSigaa[] = [2, 3, 4, 5, 6];
@@ -37,6 +38,7 @@ export function Horario() {
   const grade = montarGrade(turmas, tabela, dados?.grade ?? null);
   const quadro = turmas.find((t) => t.fonteHorario === 'campus')?.quadro;
   const [agenda, setAgenda] = useState(false);
+  const [compartilhar, setCompartilhar] = useState(false);
 
   return (
     <main className="pagina pagina-horario">
@@ -64,6 +66,10 @@ export function Horario() {
             <Icone nome="agenda" tamanho={18} />
             Pôr na agenda
           </button>
+          <button type="button" className="botao secundario" onClick={() => setCompartilhar(true)} disabled={!dados}>
+            <Icone nome="compartilhar" tamanho={18} />
+            Compartilhar
+          </button>
           <button type="button" className="botao so-largo" onClick={() => window.print()}>
             <Icone nome="imprimir" tamanho={18} />
             Imprimir
@@ -71,6 +77,17 @@ export function Horario() {
         </div>
       </div>
       {agenda && <PorNaAgenda aoFechar={() => setAgenda(false)} />}
+      {compartilhar && dados && (
+        <CompartilharHorario
+          dados={{
+            linhas: grade.linhas,
+            cartoes: grade.cartoes,
+            tabela,
+            subtitulo: [dados.turmas[0] ? `Ano letivo ${dados.turmas[0].periodo}` : null, quadro ? `turma ${quadro}` : null].filter(Boolean).join(' · ')
+          }}
+          aoFechar={() => setCompartilhar(false)}
+        />
+      )}
 
       {erro && !dados && <ErroCarregar erro={erro} tentarDeNovo={recarregar} />}
       {!dados ? (
@@ -186,8 +203,8 @@ function grupoTexto(turma: Turma): string {
   return grupoDaTurma(turma) ?? '';
 }
 
-type LinhaGrade = { tipo: 'aula'; codigo: string } | { tipo: 'pausa'; texto: string };
-interface Cartao {
+export type LinhaGrade = { tipo: 'aula'; codigo: string } | { tipo: 'pausa'; texto: string };
+export interface Cartao {
   turma: Turma;
   faixa: Faixa;
   coluna: number;

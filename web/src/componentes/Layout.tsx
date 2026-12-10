@@ -156,6 +156,7 @@ export function Layout({ children }: { children?: ReactNode } = {}) {
               </div>
             )}
             <h3>Ensino</h3>
+            <ItemMenu href="/tarefas" icone="tarefa" rotulo="A fazer" />
             <ItemMenu href="/busca" icone="busca" rotulo="Buscar" />
             <ItemMenu href="/calendario" icone="calendario" rotulo="Calendário acadêmico" />
             <ItemMenu href="/estrutura" icone="arquivo" rotulo="Estrutura curricular" />
@@ -163,6 +164,7 @@ export function Layout({ children }: { children?: ReactNode } = {}) {
             {ativo && <ItemDocumento />}
             {ativo && <ItemMenu href="/mapa" icone="mapa" rotulo="Mapa do campus" />}
             <h3>Este app</h3>
+            <ItemMenu href="/aparencia" icone="aparencia" rotulo="Aparência" />
             <ItemMenu href="/sobre" icone="aviso" rotulo="Sobre e privacidade" />
             <NavLink to="/relatar" state={{ de: local.pathname + local.search }} className="item clicavel">
               <Icone nome="relatar" />

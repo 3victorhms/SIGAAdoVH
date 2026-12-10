@@ -12,6 +12,30 @@ export interface OpcoesAgenda {
   atividades: boolean;
   /** Minutos de antecedência do lembrete de cada aula; null = sem lembrete. */
   lembreteMin: number | null;
+  /** Lembrete dos prazos (tarefas, provas e as tarefas anotadas pela pessoa); ausente/null = sem. */
+  lembretePrazo?: LembretePrazo | null;
+  /** Tarefas anotadas pela pessoa no app (ficam no aparelho e vêm junto no pedido). */
+  minhasTarefas?: { titulo: string; data: string }[];
+}
+
+/** Na véspera às 19h, no dia às 7h ou 2 horas antes do prazo. */
+export type LembretePrazo = 'vespera' | 'manha' | 'duas';
+export const LEMBRETES_PRAZO: LembretePrazo[] = ['vespera', 'manha', 'duas'];
+
+/**
+ * Alarme de um prazo de dia inteiro: o TRIGGER conta a partir da meia-noite do dia do prazo.
+ * `horaPrazo` "HH:MM" (ou "00:00" = fim do dia, conta como 23:59).
+ */
+function alarmeDoPrazo(l: LembretePrazo | null | undefined, horaPrazo: string, descricao: string): string[] {
+  if (!l) return [];
+  let gatilho: string;
+  if (l === 'vespera') gatilho = '-PT5H';
+  else if (l === 'manha') gatilho = 'PT7H';
+  else {
+    const [h, m] = (horaPrazo === '00:00' ? '23:59' : horaPrazo).split(':').map(Number);
+    gatilho = `PT${Math.max(0, h! * 60 + m! - 120)}M`;
+  }
+  return ['BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${texto(descricao)}`, `TRIGGER;RELATED=START:${gatilho}`, 'END:VALARM'];
 }
 
 export interface DadosAgenda {
@@ -101,9 +125,24 @@ export function gerarAgenda(d: DadosAgenda, o: OpcoesAgenda): { ics: string; eve
         ...diaInteiro(dia, dia),
         `SUMMARY:${texto(`${tipo}: ${a.titulo}`)}`,
         `DESCRIPTION:${texto(`${a.turmaNome}\nPrazo: ${hora === '00:00' ? 'fim do dia' : `até ${hora}`}`)}`,
-        'CATEGORIES:Prazo'
+        'CATEGORIES:Prazo',
+        ...alarmeDoPrazo(o.lembretePrazo, hora, `${tipo}: ${a.titulo}`)
       ]);
     }
+  }
+
+  // Tarefas anotadas pela pessoa (data "AAAA-MM-DD"), como prazos de dia inteiro.
+  for (const t of o.minhasTarefas ?? []) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(t.data) || t.data < hoje) continue;
+    eventos.push([
+      `UID:${uid('minha', `${t.titulo}|${t.data}`)}`,
+      `DTSTAMP:${carimbo}`,
+      ...diaInteiro(t.data, t.data),
+      `SUMMARY:${texto(t.titulo)}`,
+      `DESCRIPTION:${texto('Tarefa anotada no SIGAA do VH')}`,
+      'CATEGORIES:Prazo',
+      ...alarmeDoPrazo(o.lembretePrazo, '00:00', t.titulo)
+    ]);
   }
 
   if (o.datas && d.calendario) {

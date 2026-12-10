@@ -133,6 +133,9 @@ export function Inicio() {
           </div>
           <div className="cartao compacto">
             <MostrarSecao secao={dados?.atividades}>{(lista) => <ListaAtividades lista={lista} />}</MostrarSecao>
+            <Link to="/tarefas" style={{ display: 'inline-block', marginTop: 8 }}>
+              Abrir A fazer, com as suas tarefas
+            </Link>
           </div>
         </aside>
       </div>

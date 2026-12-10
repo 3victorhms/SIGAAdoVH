@@ -14,6 +14,8 @@ const CAMINHOS = {
   tarefa: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 11l2 2 4-4"/>',
   aviso: '<path d="M4 5h16v11H8l-4 4z"/>',
   forum: '<path d="M3 4h12v9H7l-4 3z"/><path d="M9 16h7l5 4V8h-3"/>',
+  aparencia: '<path d="M4 20 9 5h2l5 15"/><path d="M6 14h8"/><path d="M16 11l2.5-6L21 11"/><path d="M17 9h3"/>',
+  compartilhar: '<path d="M12 3v12"/><path d="m7 8 5-5 5 5"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/>',
   sino: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
   externo: '<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
   arquivo: '<path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4"/>',
