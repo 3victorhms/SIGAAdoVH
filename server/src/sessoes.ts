@@ -57,6 +57,29 @@ export class Sessao {
   limparCache(): void {
     this.cache.clear();
   }
+
+  /** Esquece o que foi guardado com chaves que começam por `prefixo` (ex.: depois de publicar no fórum). */
+  esquecer(prefixo: string): void {
+    for (const chave of [...this.cache.keys()]) if (chave.startsWith(prefixo)) this.cache.delete(chave);
+  }
+
+  private envios = new Map<string, number>();
+  /**
+   * true se o mesmo envio (ex.: a mesma resposta no mesmo tópico) já foi feito há menos de `janelaMs`.
+   * Evita publicar duas vezes por um toque duplo ou uma tentativa repetida. Guarda só um resumo.
+   */
+  repetido(resumo: string, janelaMs: number): boolean {
+    const agora = this.relogio();
+    for (const [k, t] of this.envios) if (agora - t > janelaMs) this.envios.delete(k);
+    if (this.envios.has(resumo)) return true;
+    this.envios.set(resumo, agora);
+    return false;
+  }
+
+  /** Libera um envio que falhou, para a pessoa poder tentar de novo. */
+  liberar(resumo: string): void {
+    this.envios.delete(resumo);
+  }
 }
 
 export class Sessoes {

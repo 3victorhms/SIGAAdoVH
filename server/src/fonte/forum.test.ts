@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SigaaPageIFSC } from 'sigaa-api-cefet';
-import { abrirTopicoDoForum, dataHora, formatoDoForum, lerForumDoCurso } from './forum.js';
+import { abrirTopicoDoForum, criarTopicoNoForum, dataHora, formatoDoForum, lerForumDoCurso, responderTopicoDoForum } from './forum.js';
 import type { Navegador } from './portal.js';
 
 // Telas inventadas no formato do SIGAA (nomes e matrículas falsos).
@@ -76,6 +76,7 @@ describe('formato do fórum (diagnóstico)', () => {
 const PORTAL_REAL = `<form id="j_id_jsp_1_2" name="j_id_jsp_1_2" method="post" action="/sigaa/portais/discente/discente.jsf">
 <input type="hidden" name="j_id_jsp_1_2" value="j_id_jsp_1_2"><input type="hidden" name="javax.faces.ViewState" value="j_id9">
 <div class="titulo">FÓRUM DO CURSO DE TÉCNICO DE NÍVEL MÉDIO EM EXEMPLOS</div>
+<a id="j_id_jsp_1_2:novoTopicoForum" href="#" onclick="jsfcljs(document.getElementById('j_id_jsp_1_2'),{'j_id_jsp_1_2:novoTopicoForum':'j_id_jsp_1_2:novoTopicoForum'},'');return false">Cadastrar novo tópico para este fórum</a>
 <a id="j_id_jsp_1_2:listarTopicosForum" href="#" onclick="jsfcljs(document.getElementById('j_id_jsp_1_2'),{'j_id_jsp_1_2:listarTopicosForum':'j_id_jsp_1_2:listarTopicosForum'},'');return false">Visualizar todos os tópicos para este fórum</a>
 <table class="listagem"><thead><tr><th>Título</th><th>Autor</th><th>Respostas</th><th>Data</th><th></th></tr></thead><tbody>
 <tr class="linhaPar"><td><a id="j_id_jsp_1_2:mostrarForumMensagemCurso" href="#" onclick="jsfcljs(document.getElementById('j_id_jsp_1_2'),{'j_id_jsp_1_2:mostrarForumMensagemCurso':'j_id_jsp_1_2:mostrarForumMensagemCurso','idForumMensagem':'555','id':'777'},'');return false">Prova de sexta</a></td>
@@ -113,9 +114,17 @@ const topico = (pagina: number, total: number, msgs: string) => `<form id="t" na
 <input type="hidden" name="t" value="t"><table class="formulario"><tbody>${msgs}</tbody></table>
 <center><span id="t:pageFirst"><img src="/sigaa/img/primeira_des.gif"></span>${
   pagina < total
-    ? `<a id="t:pageNext" href="#" onclick="jsfcljs(document.getElementById('t'),{'t:pageNext':'t:pageNext'},'');return false"><img src="/sigaa/img/avancar.gif"></a>`
+    ? `<a id="t:pageNext" href="#" onclick="jsfcljs(document.getElementById('t'),{'t:pageNext':'t:pageNext'},'');return false"><img src="/sigaa/img/avancar.gif"></a><a id="t:pageLast" href="#" onclick="jsfcljs(document.getElementById('t'),{'t:pageLast':'t:pageLast'},'');return false"><img src="/sigaa/img/ultima.gif"></a>`
     : ''
-}</center><center>Página ${pagina} / ${total}</center><input type="hidden" name="javax.faces.ViewState" value="j_id11"></form>`;
+}</center><center>Página ${pagina} / ${total}</center><input type="hidden" name="javax.faces.ViewState" value="j_id11"></form>
+<form id="r" name="r" method="post" action="/sigaa/portais/discente/discente.jsf"><input type="hidden" name="r" value="r"><input type="hidden" name="idForumMensagem" value="555">
+<textarea id="r:mensagem" name="r:mensagem"></textarea><input type="submit" name="r:postarmensagens" value="Postar Mensagem"><input type="submit" name="r:voltarMsg" value="<< Voltar">
+<input type="hidden" name="javax.faces.ViewState" value="j_id12"></form>`;
+
+const NOVO_REAL = `<form id="form" name="form" method="post" action="/sigaa/portais/discente/discente.jsf"><input type="hidden" name="form" value="form">
+<input id="form:titulo" type="text" name="form:titulo"><textarea id="form:descricao" name="form:descricao"></textarea>
+<input type="submit" name="form:cadTopicos" value="Cadastrar Tópico"><input type="submit" name="form:btnVolta" value="<< Voltar"><input type="hidden" name="javax.faces.ViewState" value="j_id13"></form>`;
+const RECUSA = `<div id="painel-erros"><ul class="erros"><li>Título: Campo obrigatório não informado.</li></ul></div>`;
 
 const TOPICO_P1 = topico(
   1,
@@ -141,7 +150,10 @@ describe('fórum do curso', () => {
             lista(1, [['556', 'Outro tópico', 'CICLANA DE EXEMPLO', 0, '17/11/2026 21:55']]).replace(/<option value="1"[^>]*>2<\/option>/, ''),
             url
           );
-        if ('t:pageNext' in v) return pagina(TOPICO_P2, url);
+        if ('t:pageNext' in v || 't:pageLast' in v) return pagina(TOPICO_P2, url);
+        if ('j_id_jsp_1_2:novoTopicoForum' in v) return pagina(NOVO_REAL, url);
+        if ('form:cadTopicos' in v) return pagina(v['form:titulo'] === 'RECUSAR' ? RECUSA : PORTAL_REAL, url);
+        if ('r:postarmensagens' in v) return pagina(TOPICO_P1, url);
         return pagina(TOPICO_P1, url);
       }
     };
@@ -205,6 +217,39 @@ describe('fórum do curso', () => {
 
   it('tópico que não está na lista dá "não encontrado"', async () => {
     await expect(abrirTopicoDoForum(nav(), '999')).rejects.toMatchObject({ status: 404 });
+  });
+
+  it('cria tópico com os campos do formulário e confere na lista', async () => {
+    const n = nav();
+    const r = await criarTopicoNoForum(n, 'Outro tópico', 'Conteúdo com acentos: é, ã, ç');
+    const envio = n.posts.find((p) => 'form:cadTopicos' in p)!;
+    expect(envio).toMatchObject({
+      'form:titulo': 'Outro tópico',
+      'form:descricao': 'Conteúdo com acentos: é, ã, ç',
+      'form:cadTopicos': 'Cadastrar Tópico',
+      'javax.faces.ViewState': 'j_id13'
+    });
+    expect(envio).not.toHaveProperty('form:btnVolta');
+    expect(r).toEqual({ conferido: true, id: '556' });
+  });
+
+  it('mostra a recusa do SIGAA ao criar tópico', async () => {
+    await expect(criarTopicoNoForum(nav(), 'RECUSAR', 'x')).rejects.toMatchObject({ status: 400, message: expect.stringContaining('Campo obrigatório') });
+  });
+
+  it('responde o tópico e confere a última mensagem na última página', async () => {
+    const n = nav();
+    const r = await responderTopicoDoForum(n, '555', 'Valeu!');
+    const envio = n.posts.find((p) => 'r:postarmensagens' in p)!;
+    expect(envio).toMatchObject({ 'r:mensagem': 'Valeu!', idForumMensagem: '555', 'r:postarmensagens': 'Postar Mensagem' });
+    expect(envio).not.toHaveProperty('r:voltarMsg');
+    expect(r.conferido).toBe(true);
+    expect(r.topico.pagina).toBe(2);
+  });
+
+  it('avisa quando a resposta não aparece no fim do tópico', async () => {
+    const r = await responderTopicoDoForum(nav(), '555', 'Outra coisa');
+    expect(r.conferido).toBe(false);
   });
 
   it('lê data e hora do SIGAA', () => {

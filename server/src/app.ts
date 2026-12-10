@@ -252,6 +252,58 @@ export function criarApp({ config, fonte, sessoes, quadro, uso = new ContagemUso
     res.json(await req.sessao!.emCache(`forum:${pagina}:${busca}`, 5 * MINUTO, (c) => c.forumDoCurso({ pagina, busca })));
   });
 
+  // Publicar no fórum: o app mostra o texto e pede confirmação antes de chamar. Limite de envios por
+  // sessão e bloqueio de envio repetido (toque duplo) por 2 minutos.
+  const limiteForum = rateLimit({
+    windowMs: 15 * MINUTO,
+    limit: 10,
+    standardHeaders: false,
+    legacyHeaders: false,
+    keyGenerator: (req) => 's:' + (req.sessao?.id ?? ipKeyGenerator(req.ip ?? '')),
+    handler: (_req, res) => enviarErro(res, 429, { codigo: 'muitas_tentativas', mensagem: 'Muitas publicações em pouco tempo. Espere alguns minutos.' })
+  });
+  const textoDoForum = (v: unknown, nome: string, min: number, max: number) => {
+    const t = typeof v === 'string' ? v.replace(/\r\n/g, '\n').trim() : '';
+    if (t.length < min) throw erros.invalido(`Escreva ${nome}.`);
+    if (t.length > max) throw erros.invalido(`${nome.charAt(0).toUpperCase() + nome.slice(1)} pode ter até ${max} caracteres.`);
+    return t;
+  };
+  const resumo = (...partes: string[]) => createHash('sha256').update(partes.join('\u0000')).digest('hex');
+
+  api.post('/forum', exigirSessao, limiteForum, async (req, res) => {
+    const sessao = req.sessao!;
+    const titulo = textoDoForum(req.body?.titulo, 'o título', 3, 150);
+    const texto = textoDoForum(req.body?.texto, 'o conteúdo', 1, 5000);
+    const chave = resumo('topico', titulo, texto);
+    if (sessao.repetido(chave, 2 * MINUTO)) throw new ErroApi(409, 'invalido', 'Este tópico acabou de ser enviado. Veja a lista do fórum.');
+    try {
+      const r = await sessao.executar((c) => c.criarTopico(titulo, texto));
+      sessao.esquecer('forum');
+      res.status(201).json(r);
+    } catch (e) {
+      sessao.liberar(chave);
+      throw e;
+    }
+  });
+
+  api.post('/forum/:id/respostas', exigirSessao, limiteForum, async (req, res) => {
+    const sessao = req.sessao!;
+    const id = String(req.params.id);
+    if (!/^\d{1,12}$/.test(id)) throw erros.invalido('Tópico inválido.');
+    const texto = textoDoForum(req.body?.texto, 'a resposta', 1, 5000);
+    const lista = { pagina: numero(req.query.lista, 200), busca: textoDaBusca(req.query.busca) };
+    const chave = resumo('resposta', id, texto);
+    if (sessao.repetido(chave, 2 * MINUTO)) throw new ErroApi(409, 'invalido', 'Esta resposta acabou de ser enviada. Veja o fim do tópico.');
+    try {
+      const r = await sessao.executar((c) => c.responderTopico(id, texto, lista));
+      sessao.esquecer('forum');
+      res.status(201).json(r);
+    } catch (e) {
+      sessao.liberar(chave);
+      throw e;
+    }
+  });
+
   api.get('/forum/:id', exigirSessao, async (req, res) => {
     const id = String(req.params.id);
     if (!/^\d{1,12}$/.test(id)) throw erros.invalido('Tópico inválido.');

@@ -9,7 +9,7 @@ import { AvisoVersao } from './componentes/AvisoVersao';
 import { Boletim } from './paginas/Boletim';
 import { Busca } from './paginas/Busca';
 import { LugarDoCampus, Mapa } from './paginas/Mapa';
-import { Forum, TopicoDoForum } from './paginas/Forum';
+import { Forum, NovoTopico, TopicoDoForum } from './paginas/Forum';
 import { Relatar } from './paginas/Relatar';
 import { ContagemDeUso } from './uso';
 import { Calendario } from './paginas/Calendario';
@@ -117,6 +117,7 @@ createRoot(document.getElementById('raiz')!).render(
             <Route path="calendario" element={<Calendario />} />
             <Route path="busca" element={<Busca />} />
             <Route path="forum" element={<Forum />} />
+            <Route path="forum/novo" element={<NovoTopico />} />
             <Route path="forum/:id" element={<TopicoDoForum />} />
             <Route path="mapa" element={<Mapa />} />
             <Route path="mapa/:lugar" element={<LugarDoCampus />} />

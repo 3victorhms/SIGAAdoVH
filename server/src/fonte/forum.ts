@@ -18,7 +18,8 @@ type El = any;
  * - Tópico: uma table.formulario com pares de linhas (tr.bg-claro com a data e "Postado por: NOME -
  *   MATRÍCULA"; depois foto e texto), 20 mensagens por página, setas …:pageNext/…:pageLast e
  *   "Página x / y".
- * Só leitura: nada aqui responde, segue ou denuncia. A matrícula de quem escreveu não sai daqui.
+ * Ler não muda nada; criar tópico e responder ficam em funções próprias (mais abaixo), chamadas só
+ * depois de a pessoa confirmar. Nada aqui segue ou denuncia. A matrícula de quem escreveu não sai daqui.
  */
 export interface PedidoLista {
   pagina?: number;
@@ -38,9 +39,88 @@ export async function lerForumDoCurso(nav: Navegador, pedido: PedidoLista = {}):
 
 /** Abre um tópico (a partir da página da lista em que ele apareceu) e lê a página `pagina` das mensagens. */
 export async function abrirTopicoDoForum(nav: Navegador, id: string, pagina = 1, lista: PedidoLista = {}): Promise<TopicoAberto> {
+  const aberto = await irAoTopico(nav, id, lista);
+  let atual = aberto.pagina;
+  // Avança página por página (o SIGAA só tem "próxima" e "última").
+  for (let i = 1; i < Math.min(pagina, 50); i++) {
+    const proxima = atual.$('a[id$=":pageNext"]').first().attr('onclick');
+    if (!proxima) break;
+    atual = await clicar(nav, atual, proxima);
+  }
+  return { id, titulo: aberto.titulo, ...lerMensagens(atual) };
+}
+
+// ------------------------------------------------------------------ publicar (fase 2)
+/*
+ * Criar tópico e responder: o app só chama isto depois de a pessoa revisar o texto e confirmar.
+ * Depois de enviar, lê de novo o fórum para conferir se a mensagem apareceu (e com os acentos certos).
+ */
+
+/** Cria um tópico no fórum do curso. `conferido`: o tópico apareceu na lista com o mesmo título. */
+export async function criarTopicoNoForum(nav: Navegador, titulo: string, texto: string): Promise<{ conferido: boolean; id: string | null }> {
+  const portal = await nav.get(PORTAL);
+  const link = portal.$('a[id$=":novoTopicoForum"]').first();
+  const onclick =
+    link.attr('onclick') ??
+    portal
+      .$('a')
+      .filter((_: number, a: El) => /novo t[oó]pico/i.test(portal.$(a).text()))
+      .first()
+      .attr('onclick');
+  if (!onclick) throw erros.naoEncontrado('O SIGAA não mostrou a opção de cadastrar tópico neste fórum.');
+  const pagina = await clicar(nav, portal, onclick);
+  const caixa = pagina.$('textarea[name$=":descricao"]').first();
+  const form = caixa.closest('form');
+  const campoTitulo = form.find('input[name$=":titulo"]').first();
+  const botao = form.find('input[type="submit"][name$=":cadTopicos"]').first();
+  if (!caixa.length || !campoTitulo.length || !botao.length) throw erros.naoEncontrado('O formulário de novo tópico do SIGAA mudou. Use o SIGAA por enquanto.');
+  const resposta = await enviar(nav, pagina, form, {
+    [campoTitulo.attr('name')!]: titulo,
+    [caixa.attr('name')!]: texto,
+    [botao.attr('name')!]: botao.attr('value') ?? 'Cadastrar Tópico'
+  });
+  recusaDoSigaa(resposta);
+  const lista = await lerForumDoCurso(nav);
+  const achado = lista.topicos.find((t) => normalizar(t.titulo) === normalizar(titulo));
+  return { conferido: !!achado, id: achado?.id ?? null };
+}
+
+/** Responde um tópico. Devolve a última página de mensagens; `conferido`: a última mensagem é a enviada. */
+export async function responderTopicoDoForum(
+  nav: Navegador,
+  id: string,
+  texto: string,
+  lista: PedidoLista = {}
+): Promise<{ conferido: boolean; topico: TopicoAberto }> {
+  const { pagina } = await irAoTopico(nav, id, lista);
+  const caixa = pagina.$('textarea[name$=":mensagem"]').first();
+  const form = caixa.closest('form');
+  const botao = form.find('input[type="submit"][name$=":postarmensagens"]').first();
+  if (!caixa.length || !botao.length) throw erros.naoEncontrado('O SIGAA não mostrou a caixa de resposta deste tópico.');
+  const resposta = await enviar(nav, pagina, form, { [caixa.attr('name')!]: texto, [botao.attr('name')!]: botao.attr('value') ?? 'Postar Mensagem' });
+  recusaDoSigaa(resposta);
+  // Lê o tópico de novo, na última página, onde a resposta deve ter entrado.
+  const aberto = await irAoTopico(nav, id, lista);
+  let atual = aberto.pagina;
+  const ultima = atual.$('a[id$=":pageLast"]').first().attr('onclick');
+  if (ultima) atual = await clicar(nav, atual, ultima);
+  const topico = { id, titulo: aberto.titulo, ...lerMensagens(atual) };
+  const fim = topico.mensagens.at(-1);
+  return { conferido: !!fim && normalizar(fim.texto) === normalizar(texto), topico };
+}
+
+/** Mensagem de erro do SIGAA depois de um envio (lista de erros do JSF), se houver. */
+function recusaDoSigaa(p: Page) {
+  const erro = limpo(p.$('#painel-erros .erros li, ul.erros li, .erros li').first().text());
+  if (erro) throw erros.invalido(`O SIGAA não aceitou: ${erro}`);
+}
+
+const normalizar = (s: string) => s.replace(/\s+/g, ' ').trim().toLowerCase();
+
+/** Chega na primeira página de um tópico, a partir da lista em que ele aparece (ou dos recentes). */
+async function irAoTopico(nav: Navegador, id: string, lista: PedidoLista): Promise<{ pagina: Page; titulo: string | null }> {
   const portal = await nav.get(PORTAL);
   const aberta = await abrirLista(nav, portal, lista);
-  // Procura na lista pedida; se não estiver lá, nos recentes do portal.
   let origem = aberta?.pagina ?? portal;
   let link = linkDoTopico(origem, id);
   if (!link && aberta) {
@@ -48,15 +128,7 @@ export async function abrirTopicoDoForum(nav: Navegador, id: string, pagina = 1,
     link = linkDoTopico(portal, id);
   }
   if (!link) throw erros.naoEncontrado('Não achei este tópico na lista do fórum. Volte à lista e abra de novo.');
-  const titulo = limpo(link.text()) || null;
-  let atual = await clicar(nav, origem, link.attr('onclick')!);
-  // Avança página por página (o SIGAA só tem "próxima" e "última").
-  for (let i = 1; i < Math.min(pagina, 50); i++) {
-    const proxima = atual.$('a[id$=":pageNext"]').first().attr('onclick');
-    if (!proxima) break;
-    atual = await clicar(nav, atual, proxima);
-  }
-  return { id, titulo, ...lerMensagens(atual) };
+  return { pagina: await clicar(nav, origem, link.attr('onclick')!), titulo: limpo(link.text()) || null };
 }
 
 /** Página "todos os tópicos", já com a busca e na página pedida. null se o portal não tem o link. */

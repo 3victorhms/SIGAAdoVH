@@ -2,7 +2,9 @@ import type { Documento, PedidoEstrutura } from './telas.js';
 import type {
   Aluno,
   ForumDoCurso,
+  RespostaPublicada,
   TopicoAberto,
+  TopicoCriado,
   Atividade,
   CalendarioAcademico,
   RespostaEstrutura,
@@ -52,6 +54,10 @@ export interface ContaSigaa {
   forumDoCurso(pedido?: { pagina?: number; busca?: string }): Promise<ForumDoCurso>;
   /** Uma página de mensagens de um tópico; `lista` é onde ele apareceu (página e busca). */
   topicoDoForum(id: string, pagina?: number, lista?: { pagina?: number; busca?: string }): Promise<TopicoAberto>;
+  /** Publica um tópico novo no fórum do curso (só depois de a pessoa confirmar no app). */
+  criarTopico(titulo: string, texto: string): Promise<TopicoCriado>;
+  /** Publica uma resposta num tópico (só depois de a pessoa confirmar no app). */
+  responderTopico(id: string, texto: string, lista?: { pagina?: number; busca?: string }): Promise<RespostaPublicada>;
   sair(): Promise<void>;
   /**
    * Só para o diagnóstico: formato (sem dados pessoais) das páginas lidas por último,

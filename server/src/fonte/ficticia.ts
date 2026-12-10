@@ -5,6 +5,8 @@ import {
   type Atividade,
   type EstruturaCurricular,
   type ForumDoCurso,
+  type RespostaPublicada,
+  type TopicoCriado,
   type Frequencia,
   type GrupoNotas,
   type Participantes,
@@ -515,6 +517,22 @@ class ContaFicticia implements ContaSigaa {
     const paginas = Math.max(1, Math.ceil(t.mensagens.length / 2));
     const p = Math.min(Math.max(1, pagina), paginas);
     return this.ok({ id, titulo: t.titulo, mensagens: t.mensagens.slice((p - 1) * 2, p * 2), pagina: p, paginas });
+  }
+
+  // Demonstração: publica só na memória deste servidor (nada vai para o SIGAA).
+  criarTopico(titulo: string, texto: string): Promise<TopicoCriado> {
+    const id = String(9100 + FORUM.topicos.length);
+    const agora = new Date().toISOString().slice(0, 19);
+    FORUM.topicos.unshift({ id, titulo, autor: 'ALUNO DE EXEMPLO', data: agora, mensagens: [{ autor: 'ALUNO DE EXEMPLO', data: agora, texto }] });
+    return this.ok({ conferido: true, id });
+  }
+
+  async responderTopico(id: string, texto: string): Promise<RespostaPublicada> {
+    const t = FORUM.topicos.find((x) => x.id === id);
+    if (!t) throw erros.naoEncontrado('Não achei este tópico na lista do fórum. Volte à lista e abra de novo.');
+    t.mensagens.push({ autor: 'ALUNO DE EXEMPLO', data: new Date().toISOString().slice(0, 19), texto });
+    const paginas = Math.ceil(t.mensagens.length / 2);
+    return this.ok({ conferido: true, topico: await this.topicoDoForum(id, paginas) });
   }
 
   async declaracao() {

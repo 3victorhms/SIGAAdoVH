@@ -363,3 +363,15 @@ export interface TopicoAberto {
   pagina: number;
   paginas: number;
 }
+
+/** Resposta ao criar tópico: `conferido` = o tópico apareceu na lista do fórum depois de enviar. */
+export interface TopicoCriado {
+  conferido: boolean;
+  id: string | null;
+}
+
+/** Resposta ao responder: a última página do tópico e se a mensagem enviada apareceu no fim dela. */
+export interface RespostaPublicada {
+  conferido: boolean;
+  topico: TopicoAberto;
+}

@@ -1,10 +1,11 @@
-import { useState, type FormEvent } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router';
-import { formatarNome, type ForumDoCurso, type TopicoAberto } from 'compartilhado';
-import { useDados } from '../dados';
+import { useState, type FormEvent, type ReactNode } from 'react';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
+import { formatarNome, type ForumDoCurso, type RespostaPublicada, type TopicoAberto, type TopicoCriado } from 'compartilhado';
+import { api, ErroDaApi } from '../api';
+import { carregar, useDados } from '../dados';
+import { useSessao } from '../sessao';
 import { Atualizado, ErroCarregar, Esqueleto, Migalhas, Voltar, dataHora } from '../componentes/Partes';
 import { Icone } from '../componentes/Icone';
-import { SIGAA_ORIGINAL } from '../componentes/Layout';
 
 /** Monta "?pagina=2&busca=x" sem os valores padrão. */
 function consulta(valores: Record<string, string | number | null | undefined>): string {
@@ -24,6 +25,7 @@ export function Forum() {
   const busca = parametros.get('busca') ?? '';
   const [texto, setTexto] = useState(busca);
   const { dados, erro, carregando, recarregar, atualizadoEm } = useDados<ForumDoCurso>(`/forum${consulta({ pagina, busca })}`);
+  const aviso = (useLocation().state as { aviso?: string } | null)?.aviso;
 
   function buscar(e: FormEvent) {
     e.preventDefault();
@@ -43,8 +45,19 @@ export function Forum() {
           <h1 className="titulo">Fórum do curso</h1>
           <p className="subtitulo">{dados?.titulo ? nomeDoCurso(dados.titulo) : 'Todos os alunos do curso e a coordenação leem e escrevem aqui.'}</p>
         </div>
-        <Atualizado em={atualizadoEm} carregando={carregando} />
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 8 }}>
+          <Link to="/forum/novo" className="botao">
+            <Icone nome="editar" tamanho={18} /> Novo tópico
+          </Link>
+          <Atualizado em={atualizadoEm} carregando={carregando} />
+        </div>
       </div>
+
+      {aviso && (
+        <p className="aviso" role="status" style={{ marginBottom: 16 }}>
+          {aviso}
+        </p>
+      )}
 
       <form role="search" onSubmit={buscar} style={{ display: 'flex', gap: 8, marginBottom: 16 }}>
         <label htmlFor="busca-forum" className="so-leitor">
@@ -106,7 +119,6 @@ export function Forum() {
           endereco={(n) => `/forum${consulta({ pagina: n, busca: dados.busca })}`}
         />
       )}
-      {dados && <ParaEscrever texto="Para abrir um tópico novo, use o SIGAA." />}
     </main>
   );
 }
@@ -167,7 +179,7 @@ export function TopicoDoForum() {
           />
         </div>
       )}
-      {dados && <ParaEscrever texto="Para responder, use o SIGAA. Responder pelo app ainda não está pronto." />}
+      {dados && <Responder id={id} lista={lista} busca={busca} />}
     </main>
   );
 }
@@ -198,14 +210,258 @@ function Paginas({ atual, total, rotulo, endereco }: { atual: number; total: num
   );
 }
 
-function ParaEscrever({ texto }: { texto: string }) {
+// ------------------------------------------------------------------ publicar
+
+const RASCUNHO = 'sigaadovh:rascunho-forum:';
+function lerRascunho(chave: string): string {
+  try {
+    return sessionStorage.getItem(RASCUNHO + chave) ?? '';
+  } catch {
+    return '';
+  }
+}
+function guardarRascunho(chave: string, texto: string) {
+  try {
+    if (texto) sessionStorage.setItem(RASCUNHO + chave, texto);
+    else sessionStorage.removeItem(RASCUNHO + chave);
+  } catch {
+    // Sem armazenamento: o rascunho só não sobrevive a recarregar a página.
+  }
+}
+
+/**
+ * Publicar em duas etapas: escrever e, antes de enviar, ver como vai aparecer para o curso todo.
+ * Só o botão "Publicar no fórum" da revisão envia; ele fica desligado enquanto envia (sem envio duplo).
+ */
+function Revisao({
+  titulo,
+  texto,
+  enviando,
+  erro,
+  aoPublicar,
+  aoEditar
+}: {
+  titulo?: string;
+  texto: string;
+  enviando: boolean;
+  erro: string | null;
+  aoPublicar: () => void;
+  aoEditar: () => void;
+}) {
+  const { aluno } = useSessao();
   return (
-    <p className="apagado pequeno" style={{ marginTop: 16, display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
-      {texto}
-      <a href={SIGAA_ORIGINAL} target="_blank" rel="noreferrer" style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-        Abrir o SIGAA <Icone nome="externo" tamanho={14} />
-      </a>
-    </p>
+    <section className="cartao" aria-labelledby="titulo-revisao">
+      <h2 id="titulo-revisao" style={{ fontSize: 16, marginBottom: 4 }}>
+        Confira antes de publicar
+      </h2>
+      <p className="apagado pequeno" style={{ marginBottom: 12 }}>
+        Vai aparecer assim no fórum do curso, com o seu nome, para todos os alunos do curso e a coordenação. Depois de publicado, só dá para remover pelo SIGAA.
+      </p>
+      <article className="cartao" style={{ background: 'var(--superficie-2)', marginBottom: 12 }}>
+        {titulo && <p style={{ fontWeight: 700, fontSize: 17, marginBottom: 6 }}>{titulo}</p>}
+        <p className="pequeno" style={{ fontWeight: 600, marginBottom: 6 }}>
+          {aluno ? formatarNome(aluno.nome) : 'Você'}
+        </p>
+        <p style={{ margin: 0, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', lineHeight: 1.5 }}>{texto}</p>
+      </article>
+      {erro && (
+        <p className="aviso erro" role="alert" style={{ marginBottom: 12 }}>
+          {erro}
+        </p>
+      )}
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        <button type="button" className="botao" onClick={aoPublicar} disabled={enviando}>
+          {enviando ? 'Publicando…' : 'Publicar no fórum'}
+        </button>
+        <button type="button" className="botao secundario" onClick={aoEditar} disabled={enviando}>
+          Voltar a editar
+        </button>
+      </div>
+    </section>
+  );
+}
+
+function mensagemDeErro(e: unknown): string {
+  return e instanceof ErroDaApi ? e.message : 'Não deu para publicar. Nada foi enviado; tente de novo.';
+}
+
+function Contador({ atual, maximo }: { atual: number; maximo: number }) {
+  return (
+    <span className="apagado pequeno" aria-live="polite">
+      {atual > maximo * 0.9 ? `${atual} de ${maximo} caracteres` : ''}
+    </span>
+  );
+}
+
+function Responder({ id, lista, busca }: { id: string; lista: number; busca: string }) {
+  const navegar = useNavigate();
+  const [texto, setTexto] = useState(() => lerRascunho(id));
+  const [revisando, setRevisando] = useState(false);
+  const [enviando, setEnviando] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
+  const [aviso, setAviso] = useState<string | null>(null);
+
+  function escrever(t: string) {
+    setTexto(t);
+    guardarRascunho(id, t);
+    setAviso(null);
+  }
+
+  async function publicar() {
+    setEnviando(true);
+    setErro(null);
+    try {
+      const r = await api<RespostaPublicada>(`/forum/${id}/respostas${consulta({ lista, busca })}`, { metodo: 'POST', corpo: { texto: texto.trim() } });
+      escrever('');
+      setRevisando(false);
+      setAviso(
+        r.conferido ? 'Resposta publicada.' : 'O SIGAA aceitou a resposta, mas ela não apareceu no fim do tópico. Confira no SIGAA antes de enviar de novo.'
+      );
+      const destino = `/forum/${id}${consulta({ pagina: r.topico.paginas, lista, busca })}`;
+      await carregar(destino);
+      navegar(destino, { replace: true });
+    } catch (e) {
+      setErro(mensagemDeErro(e));
+    } finally {
+      setEnviando(false);
+    }
+  }
+
+  return (
+    <div style={{ marginTop: 20 }}>
+      {aviso && (
+        <p className="aviso" role="status" style={{ marginBottom: 12 }}>
+          {aviso}
+        </p>
+      )}
+      {revisando ? (
+        <Revisao texto={texto.trim()} enviando={enviando} erro={erro} aoPublicar={publicar} aoEditar={() => setRevisando(false)} />
+      ) : (
+        <Formulario
+          aoEnviar={() => {
+            setErro(null);
+            setRevisando(true);
+          }}
+          pronto={texto.trim().length > 0}
+        >
+          <label htmlFor="resposta-forum" style={{ display: 'block', fontWeight: 600, marginBottom: 8 }}>
+            Responder
+          </label>
+          <textarea id="resposta-forum" className="campo-texto" rows={4} maxLength={5000} value={texto} onChange={(e) => escrever(e.target.value)} />
+          <Contador atual={texto.length} maximo={5000} />
+        </Formulario>
+      )}
+    </div>
+  );
+}
+
+function Formulario({ children, aoEnviar, pronto }: { children: ReactNode; aoEnviar: () => void; pronto: boolean }) {
+  return (
+    <form
+      className="cartao"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (pronto) aoEnviar();
+      }}
+      style={{ display: 'flex', flexDirection: 'column', gap: 6 }}
+    >
+      {children}
+      <div>
+        <button type="submit" className="botao" disabled={!pronto} style={{ marginTop: 6 }}>
+          Revisar antes de publicar
+        </button>
+      </div>
+    </form>
+  );
+}
+
+/** Tela de novo tópico: título e conteúdo, com a mesma revisão antes de publicar. */
+export function NovoTopico() {
+  const navegar = useNavigate();
+  const [titulo, setTitulo] = useState(() => lerRascunho('novo-titulo'));
+  const [texto, setTexto] = useState(() => lerRascunho('novo'));
+  const [revisando, setRevisando] = useState(false);
+  const [enviando, setEnviando] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
+
+  async function publicar() {
+    setEnviando(true);
+    setErro(null);
+    try {
+      const r = await api<TopicoCriado>('/forum', { metodo: 'POST', corpo: { titulo: titulo.trim(), texto: texto.trim() } });
+      guardarRascunho('novo-titulo', '');
+      guardarRascunho('novo', '');
+      await carregar('/forum');
+      navegar('/forum', {
+        replace: true,
+        state: {
+          aviso: r.conferido ? 'Tópico publicado.' : 'O SIGAA aceitou o tópico, mas ele ainda não apareceu na lista. Confira no SIGAA antes de enviar de novo.'
+        }
+      });
+    } catch (e) {
+      setErro(mensagemDeErro(e));
+    } finally {
+      setEnviando(false);
+    }
+  }
+
+  return (
+    <main className="pagina">
+      <Migalhas
+        itens={[
+          ['Início', '/'],
+          ['Fórum do curso', '/forum'],
+          ['Novo tópico', null]
+        ]}
+      />
+      <Voltar para="/forum" rotulo="Fórum do curso" soCelular />
+      <div className="pagina-cabecalho">
+        <div>
+          <h1 className="titulo">Novo tópico</h1>
+          <p className="subtitulo">No fórum do curso: todos os alunos do curso e a coordenação veem.</p>
+        </div>
+      </div>
+      {revisando ? (
+        <Revisao titulo={titulo.trim()} texto={texto.trim()} enviando={enviando} erro={erro} aoPublicar={publicar} aoEditar={() => setRevisando(false)} />
+      ) : (
+        <Formulario
+          aoEnviar={() => {
+            setErro(null);
+            setRevisando(true);
+          }}
+          pronto={titulo.trim().length >= 3 && texto.trim().length > 0}
+        >
+          <label htmlFor="titulo-topico" style={{ fontWeight: 600 }}>
+            Título
+          </label>
+          <input
+            id="titulo-topico"
+            className="campo-texto"
+            maxLength={150}
+            value={titulo}
+            onChange={(e) => {
+              setTitulo(e.target.value);
+              guardarRascunho('novo-titulo', e.target.value);
+            }}
+          />
+          <label htmlFor="conteudo-topico" style={{ fontWeight: 600, marginTop: 8 }}>
+            Conteúdo
+          </label>
+          <textarea
+            id="conteudo-topico"
+            className="campo-texto"
+            rows={6}
+            maxLength={5000}
+            value={texto}
+            onChange={(e) => {
+              setTexto(e.target.value);
+              guardarRascunho('novo', e.target.value);
+            }}
+          />
+          <Contador atual={texto.length} maximo={5000} />
+        </Formulario>
+      )}
+    </main>
   );
 }
 
