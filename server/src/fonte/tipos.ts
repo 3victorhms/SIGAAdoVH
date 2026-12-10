@@ -1,6 +1,8 @@
 import type { Documento, PedidoEstrutura } from './telas.js';
 import type {
   Aluno,
+  ForumDoCurso,
+  TopicoAberto,
   Atividade,
   CalendarioAcademico,
   RespostaEstrutura,
@@ -46,6 +48,10 @@ export interface ContaSigaa {
   calendario(ano: string | null): Promise<CalendarioAcademico>;
   /** Declaração de vínculo emitida pelo SIGAA (documento oficial). */
   declaracao(): Promise<Documento>;
+  /** Fórum do curso (só leitura): os tópicos que o portal mostra. */
+  forumDoCurso(): Promise<ForumDoCurso>;
+  /** Mensagens (primeira página) de um tópico que está no portal. */
+  topicoDoForum(id: string): Promise<TopicoAberto>;
   sair(): Promise<void>;
   /**
    * Só para o diagnóstico: formato (sem dados pessoais) das páginas lidas por último,

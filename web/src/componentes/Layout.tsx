@@ -159,6 +159,7 @@ export function Layout({ children }: { children?: ReactNode } = {}) {
             <ItemMenu href="/busca" icone="busca" rotulo="Buscar" />
             <ItemMenu href="/calendario" icone="calendario" rotulo="Calendário acadêmico" />
             <ItemMenu href="/estrutura" icone="arquivo" rotulo="Estrutura curricular" />
+            <ItemMenu href="/forum" icone="forum" rotulo="Fórum do curso" />
             {ativo && <ItemDocumento />}
             {ativo && <ItemMenu href="/mapa" icone="mapa" rotulo="Mapa do campus" />}
             <h3>Este app</h3>

@@ -1,9 +1,116 @@
 import type { Page } from 'sigaa-api-cefet';
+import type { ForumDoCurso, MensagemDoForum, TopicoAberto, TopicoDoForum } from 'compartilhado';
+import { erros } from '../erros.js';
 import { PORTAL, clicar, type Navegador } from './portal.js';
 
 // Elementos do cheerio (a biblioteca não exporta o tipo).
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type El = any;
+
+/**
+ * Fórum do curso, no portal do aluno (formato visto pelo diagnóstico em 10/12/2026): uma tabela
+ * .listagem com Título | Autor | Respostas | Data; o título é um link JSF com idForumMensagem; o
+ * autor é um <acronym> com o nome no title e a matrícula no texto. O tópico abre na própria página do
+ * portal: cada mensagem é uma table.formulario com a data, "Postado por: NOME - MATRÍCULA" e o texto.
+ * Só leitura: nada aqui responde, segue ou denuncia. A matrícula de quem escreveu não sai daqui.
+ */
+export async function lerForumDoCurso(nav: Navegador): Promise<ForumDoCurso> {
+  const portal = await nav.get(PORTAL);
+  const tabela = tabelaDeTopicos(portal);
+  if (!tabela) return { titulo: tituloDoForum(portal), topicos: [] };
+  const topicos: TopicoDoForum[] = [];
+  linhasDe(tabela).each((_: number, tr: El) => {
+    const celulas = portal.$(tr).children('td');
+    const link = celulas.eq(0).find('a[onclick]').first();
+    const id = (link.attr('onclick') ?? '').match(/'idForumMensagem'\s*:\s*'(\d+)'/)?.[1];
+    if (!id) return;
+    const sigla = celulas.eq(1).find('acronym, abbr').first();
+    topicos.push({
+      id,
+      titulo: limpo(link.text()),
+      autor: limpo(sigla.attr('title') ?? '') || 'Aluno(a) do curso',
+      respostas: Number(limpo(celulas.eq(2).text())) || 0,
+      data: dataHora(celulas.eq(3).text())
+    });
+  });
+  return { titulo: tituloDoForum(portal), topicos };
+}
+
+/** Abre um tópico que aparece no portal (como um clique no título) e lê as mensagens da primeira página. */
+export async function abrirTopicoDoForum(nav: Navegador, id: string): Promise<TopicoAberto> {
+  const portal = await nav.get(PORTAL);
+  const tabela = tabelaDeTopicos(portal);
+  const link = tabela
+    ?.find('a[onclick]')
+    .filter((_: number, a: El) => new RegExp(`'idForumMensagem'\\s*:\\s*'${id}'`).test(portal.$(a).attr('onclick') ?? ''))
+    .first();
+  if (!link?.length) throw erros.naoEncontrado('Este tópico não está mais entre os recentes do fórum. Veja no SIGAA.');
+  const titulo = limpo(link.text()) || null;
+  const pagina = await clicar(nav, portal, link.attr('onclick')!);
+  return { id, titulo, ...lerMensagens(pagina) };
+}
+
+export function lerMensagens(p: Page): { mensagens: MensagemDoForum[]; pagina: number; paginas: number } {
+  const mensagens: MensagemDoForum[] = [];
+  p.$('table.formulario').each((_: number, tab: El) => {
+    const rotulo = p
+      .$(tab)
+      .find('strong, b')
+      .filter((_: number, e: El) => /^\s*Postado por:?\s*$/i.test(p.$(e).text()))
+      .first();
+    if (!rotulo.length) return;
+    const cabecalho = rotulo.closest('tr');
+    const postado = limpo(rotulo.parent().text()).replace(/^Postado por:?\s*/i, '');
+    const corpo = cabecalho.nextAll('tr').first().children('td').last();
+    mensagens.push({
+      // "NOME - 20250000000": a matrícula fica de fora.
+      autor: postado.replace(/\s*-\s*\d{6,}\s*$/, '').trim() || 'Aluno(a) do curso',
+      data: dataHora(cabecalho.children('td').first().text()),
+      texto: textoComQuebras(p, corpo)
+    });
+  });
+  const pag = p
+    .$('*')
+    .filter((_: number, e: El) => /^\s*P[aá]gina\s+\d+\s*\/\s*\d+\s*$/i.test(textoProprio(p, e)))
+    .first();
+  const m = pag.length ? textoProprio(p, pag[0]).match(/(\d+)\s*\/\s*(\d+)/) : null;
+  return { mensagens, pagina: m ? Number(m[1]) : 1, paginas: m ? Number(m[2]) : 1 };
+}
+
+function linhasDe(tabela: El): El {
+  const corpo = tabela.find('tbody tr');
+  return corpo.length ? corpo : tabela.find('tr').slice(1);
+}
+
+/** Título da caixa do fórum no portal ("FÓRUM DO CURSO DE …"), se houver. */
+function tituloDoForum(p: Page): string | null {
+  const el = p
+    .$('*')
+    .filter((_: number, e: El) => /^\s*F[ÓO]RUM DO CURSO\b/i.test(textoProprio(p, e)))
+    .first();
+  return el.length ? limpo(textoProprio(p, el[0])) : null;
+}
+
+/** Texto de uma célula com as quebras de linha do HTML (<br>, parágrafos). */
+function textoComQuebras(p: Page, el: El): string {
+  const html = String(p.$(el).html() ?? '')
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/(p|div|li)>/gi, '\n');
+  return p
+    .$('<div></div>')
+    .html(html)
+    .text()
+    .replace(/[ \t]+\n/g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+/** "18/11/2026 11:09:13" → "2026-11-18T11:09:13". */
+export function dataHora(s: string): string | null {
+  const m = s.match(/(\d{2})\/(\d{2})\/(\d{4})(?:\s+(\d{2}):(\d{2})(?::(\d{2}))?)?/);
+  if (!m) return null;
+  return `${m[3]}-${m[2]}-${m[1]}T${m[4] ?? '00'}:${m[5] ?? '00'}:${m[6] ?? '00'}`;
+}
 
 /**
  * Só para o diagnóstico: o formato do fórum do curso (no portal do aluno) e de um tópico, para
@@ -28,7 +135,7 @@ export async function formatoDoForum(nav: Navegador): Promise<string[]> {
     .find('th')
     .map((_: number, th: El) => limpo(portal.$(th).text()))
     .get();
-  const corpo = tabela.find('tbody tr').length ? tabela.find('tbody tr') : tabela.find('tr').slice(1);
+  const corpo = linhasDe(tabela);
   linhas.push(`tabela de tópicos: ${descrever(portal, tabela[0])}`);
   linhas.push(`colunas: ${titulos.join(' | ')}`);
   linhas.push(`linhas de tópicos: ${corpo.length}`);

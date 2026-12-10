@@ -234,6 +234,17 @@ export function criarApp({ config, fonte, sessoes, quadro, uso = new ContagemUso
     res.json(await sessao.emCache(`plano:${id}`, VALIDADE.turmas, (c) => c.plano(id)));
   });
 
+  /** Fórum do curso (só leitura): os tópicos do portal e as mensagens de um tópico. */
+  api.get('/forum', exigirSessao, async (req, res) => {
+    res.json(await req.sessao!.emCache('forum', 5 * MINUTO, (c) => c.forumDoCurso()));
+  });
+
+  api.get('/forum/:id', exigirSessao, async (req, res) => {
+    const id = String(req.params.id);
+    if (!/^\d{1,12}$/.test(id)) throw erros.invalido('Tópico inválido.');
+    res.json(await req.sessao!.emCache(`forum:${id}`, 5 * MINUTO, (c) => c.topicoDoForum(id)));
+  });
+
   api.get('/calendario', exigirSessao, async (req, res) => {
     const ano = typeof req.query.ano === 'string' && /^\d{4}(\.\d)?$/.test(req.query.ano) ? req.query.ano : null;
     res.json(await req.sessao!.emCache(`calendario:${ano ?? 'atual'}`, 6 * 60 * MINUTO, (c) => c.calendario(ano)));

@@ -1,4 +1,4 @@
-import { formatoDoForum } from './forum.js';
+import { abrirTopicoDoForum, formatoDoForum, lerForumDoCurso } from './forum.js';
 import { mkdtemp, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { Sigaa } from 'sigaa-api-cefet';
@@ -13,6 +13,8 @@ import {
   type Atividade,
   type CalendarioAcademico,
   type EstruturaCurricular,
+  type ForumDoCurso,
+  type TopicoAberto,
   type Frequencia,
   type GrupoNotas,
   type Noticia,
@@ -316,6 +318,16 @@ class ContaReal implements ContaSigaa {
     return itensDoMenu(portal, /calendario|estrutura|declara|atestado|vinculo/i).map(
       (i) => `${i.rotulo} → ${i.acao ? 'ação do menu' : i.link ? 'link' : 'sem ação'}`
     );
+  }
+
+  async forumDoCurso(): Promise<ForumDoCurso> {
+    await this.vinculo();
+    return lerForumDoCurso(this.navegador());
+  }
+
+  async topicoDoForum(id: string): Promise<TopicoAberto> {
+    await this.vinculo();
+    return abrirTopicoDoForum(this.navegador(), id);
   }
 
   /** Formato do fórum do curso e de um tópico (sem textos nem nomes), para o diagnóstico. */

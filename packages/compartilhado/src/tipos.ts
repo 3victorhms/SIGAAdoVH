@@ -325,3 +325,37 @@ export interface RespostaErro {
   codigo: 'credenciais' | 'sessao_expirada' | 'nao_autenticado' | 'sigaa_indisponivel' | 'muitas_tentativas' | 'invalido' | 'nao_encontrado' | 'interno';
   mensagem: string;
 }
+
+/** Fórum do curso (o do portal do aluno, que todos os alunos do curso e a coordenação veem). */
+export interface TopicoDoForum {
+  /** Número do tópico no SIGAA (idForumMensagem). */
+  id: string;
+  titulo: string;
+  /** Nome de quem abriu o tópico, como o SIGAA mostra. */
+  autor: string;
+  respostas: number;
+  /** "2026-11-18T11:09:13" (hora local), ou null se não der para ler. */
+  data: string | null;
+}
+
+export interface ForumDoCurso {
+  /** Ex.: "Fórum do curso de técnico de nível médio em desenvolvimento de sistemas". */
+  titulo: string | null;
+  /** Os tópicos que o portal mostra (os mais recentes). */
+  topicos: TopicoDoForum[];
+}
+
+export interface MensagemDoForum {
+  autor: string;
+  data: string | null;
+  /** Texto da mensagem, com as quebras de linha. */
+  texto: string;
+}
+
+export interface TopicoAberto {
+  id: string;
+  titulo: string | null;
+  mensagens: MensagemDoForum[];
+  pagina: number;
+  paginas: number;
+}

@@ -4,12 +4,14 @@ import {
   type Aluno,
   type Atividade,
   type EstruturaCurricular,
+  type ForumDoCurso,
   type Frequencia,
   type GrupoNotas,
   type Participantes,
   type PlanoDeCurso,
   type Tarefa,
   type Turma,
+  type TopicoAberto,
   type RespostaEstrutura
 } from 'compartilhado';
 import { ErroApi, erros } from '../erros.js';
@@ -496,6 +498,16 @@ class ContaFicticia implements ContaSigaa {
     });
   }
 
+  forumDoCurso(): Promise<ForumDoCurso> {
+    return this.ok({ titulo: FORUM.titulo, topicos: FORUM.topicos.map(({ mensagens: _m, ...t }) => ({ ...t, respostas: _m.length - 1 })) });
+  }
+
+  topicoDoForum(id: string): Promise<TopicoAberto> {
+    const t = FORUM.topicos.find((x) => x.id === id);
+    if (!t) throw erros.naoEncontrado('Este tópico não está mais entre os recentes do fórum. Veja no SIGAA.');
+    return this.ok({ id, titulo: t.titulo, mensagens: t.mensagens, pagina: 1, paginas: 1 });
+  }
+
   async declaracao() {
     if (!this.ativo) throw new ErroApi(409, 'invalido', 'A declaração de vínculo só pode ser emitida com o vínculo ativo.');
     const html = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>Declaração de vínculo</title>
@@ -552,3 +564,42 @@ Técnico de Nível Médio em Desenvolvimento de Sistemas do CEFET-MG, campus Tim
     await espera(this.atraso);
   }
 }
+
+/** Fórum do curso da demonstração (tópicos e pessoas inventados). */
+const FORUM = {
+  titulo: 'FÓRUM DO CURSO DE TÉCNICO DE NÍVEL MÉDIO EM DESENVOLVIMENTO DE SISTEMAS',
+  topicos: [
+    {
+      id: '9001',
+      titulo: 'Alguém tem o material de revisão de Banco de Dados?',
+      autor: 'ALUNA DE EXEMPLO UM',
+      data: '2026-11-28T19:42:10',
+      mensagens: [
+        { autor: 'ALUNA DE EXEMPLO UM', data: '2026-11-28T19:42:10', texto: 'Perdi a aula de quinta.\nAlguém tem os slides da revisão para a prova?' },
+        { autor: 'ALUNO DE EXEMPLO DOIS', data: '2026-11-28T20:05:31', texto: 'Estão na aba Arquivos da turma, aula 31.' },
+        { autor: 'ALUNA DE EXEMPLO UM', data: '2026-11-28T20:11:02', texto: 'Achei, valeu!' }
+      ]
+    },
+    {
+      id: '9002',
+      titulo: 'Grupo de estudos para o ENEM',
+      autor: 'ALUNO DE EXEMPLO TRÊS',
+      data: '2026-11-20T12:30:00',
+      mensagens: [
+        {
+          autor: 'ALUNO DE EXEMPLO TRÊS',
+          data: '2026-11-20T12:30:00',
+          texto: 'Vamos montar um grupo para estudar na biblioteca às terças, depois do almoço. Quem topa?'
+        },
+        { autor: 'ALUNA DE EXEMPLO QUATRO', data: '2026-11-20T13:02:45', texto: 'Eu! Posso levar as listas de matemática.' }
+      ]
+    },
+    {
+      id: '9003',
+      titulo: 'Horário da semana de provas',
+      autor: 'COORDENAÇÃO DE EXEMPLO',
+      data: '2026-11-09T08:15:00',
+      mensagens: [{ autor: 'COORDENAÇÃO DE EXEMPLO', data: '2026-11-09T08:15:00', texto: 'O horário da semana de provas já está no mural do Bloco B.' }]
+    }
+  ]
+};
