@@ -546,7 +546,7 @@ export function MapaCampus({
         R. Joaquim da Silva
       </text>
 
-      {foco && <Planta key={`${foco.nome}-${andar?.nome}`} lugar={foco} comodos={andar?.comodos ?? []} fonte={fonte} />}
+      {foco && <Planta key={`${foco.nome}-${andar?.nome}`} lugar={foco} comodos={andar?.comodos ?? []} fonte={fonte} aoEscolher={aoEscolher} />}
     </svg>
   );
 }
@@ -571,7 +571,29 @@ const COR_DO_COMODO: Record<NonNullable<Comodo['tipo']>, string> = {
 };
 
 /** Planta de dentro do prédio em foco: os cômodos do andar, com nome. Entra depois do zoom. */
-function Planta({ lugar, comodos, fonte }: { lugar: Lugar; comodos: Comodo[]; fonte: number }) {
+function Planta({ lugar, comodos, fonte, aoEscolher }: { lugar: Lugar; comodos: Comodo[]; fonte: number; aoEscolher?: (p: Ponto) => void }) {
+  // Cômodo que leva a outro lugar (ex.: a obra do Bloco C no zoom do ginásio): tocável como os prédios.
+  const levaPara = (c: Comodo, comFoco: boolean) => {
+    const destino = c.leva;
+    if (!destino || !aoEscolher) return {};
+    return {
+      className: 'mapa-tocavel',
+      onClick: () => aoEscolher(destino),
+      ...(comFoco
+        ? {
+            role: 'button',
+            tabIndex: 0,
+            'aria-label': `${LUGARES[slugDoPonto(destino)]!.nome}: ver no mapa`,
+            onKeyDown: (e: KeyboardEvent) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                aoEscolher(destino);
+              }
+            }
+          }
+        : {})
+    };
+  };
   // Cômodo pequeno: a letra diminui para caber na altura e para a palavra mais longa caber na largura.
   // Nome escrito de lado: a largura do texto é a altura do cômodo.
   const largura = (c: Comodo) => (c.vertical ? c.h : c.w);
@@ -595,7 +617,7 @@ function Planta({ lugar, comodos, fonte }: { lugar: Lugar; comodos: Comodo[]; fo
   return (
     <g className="planta">
       {comodos.map((c, i) => (
-        <g key={i}>
+        <g key={i} {...levaPara(c, c.tipo !== 'rotulo')}>
           {c.tipo === 'mesaDePedra' && (
             // Mesinha de pedra redonda, com a roda de bancos em volta (tracejada).
             <g>
@@ -633,7 +655,7 @@ function Planta({ lugar, comodos, fonte }: { lugar: Lugar; comodos: Comodo[]; fo
       ))}
       {/* Nomes depois de todos os desenhos, para nenhuma mesa ou cômodo vizinho cobrir um nome. */}
       {comodos.map((c, i) => (
-        <g key={`t${i}`}>
+        <g key={`t${i}`} {...levaPara(c, false)}>
           {c.nome && (c.tipo !== 'corredor' || altura(c) > f * 1.4) && (
             <text
               x={c.rotulo?.[0] ?? c.x + c.w / 2}

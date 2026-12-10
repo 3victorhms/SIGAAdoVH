@@ -45,6 +45,8 @@ export interface Comodo {
     | 'balcao'
     | 'mesa'
     | 'mesaDePedra';
+  /** Tocar aqui leva ao zoom deste outro lugar (ex.: a obra do Bloco C vista do ginásio). */
+  leva?: Ponto;
   /** Nome escrito de lado (cômodo comprido e estreito, como uma arquibancada). */
   vertical?: boolean;
   /** Onde escrever o nome, se não for no meio (ex.: salão com mesas no meio). */
@@ -135,9 +137,9 @@ export const LUGARES: Record<string, Lugar> = {
           { x: 236, y: 41, w: 5, h: 22.5, nome: 'Arquibancada', tipo: 'escada', vertical: true },
           { x: 236, y: 70.5, w: 5, h: 30.5, nome: 'Arquibancada', tipo: 'escada', vertical: true },
           // Caminho do vão dos bebedouros até a obra do Bloco C (a área da obra continua para a esquerda).
-          { x: 162, y: 44, w: 58, h: 50, nome: '', tipo: 'acesso' },
+          { x: 162, y: 44, w: 58, h: 50, nome: '', tipo: 'acesso', leva: 'bloco-c' },
           { x: 219.5, y: 63.5, w: 9, h: 7, nome: '', tipo: 'corredor' },
-          { x: 211.5, y: 52, w: 8, h: 30, nome: 'Bloco C em obras', tipo: 'rotulo' }
+          { x: 211.5, y: 52, w: 8, h: 30, nome: 'Bloco C em obras', tipo: 'rotulo', leva: 'bloco-c' }
         ]
       }
     ]
@@ -199,12 +201,12 @@ export const LUGARES: Record<string, Lugar> = {
       }
     ]
   },
-  // Cantina: três pares de mesinhas de pedra redondas, com bancos em volta (como no protótipo do mapa).
+  // Cantina: três mesinhas de pedra redondas, com bancos em volta, espaçadas formando quase um triângulo.
   cantina: {
     ponto: 'cantina',
     nome: 'Cantina',
     resumo: 'Perto do estacionamento, à esquerda da rua interna',
-    tem: ['Três pares de mesinhas de pedra'],
+    tem: ['Três mesinhas de pedra'],
     // Folga em volta (mais em cima, por causa do botão "Campus todo").
     caixa: { x: 110, y: 140.5, w: 17, h: 15 },
     enquadramentoProprio: true,
@@ -214,12 +216,9 @@ export const LUGARES: Record<string, Lugar> = {
         nome: 'Térreo',
         comodos: [
           { x: 112, y: 145, w: 13, h: 10, nome: '', tipo: 'passeio' },
-          { x: 114.05, y: 145.6, w: 2.4, h: 2.4, nome: '', tipo: 'mesaDePedra' },
-          { x: 120.55, y: 145.6, w: 2.4, h: 2.4, nome: '', tipo: 'mesaDePedra' },
-          { x: 114.05, y: 148.8, w: 2.4, h: 2.4, nome: '', tipo: 'mesaDePedra' },
-          { x: 120.55, y: 148.8, w: 2.4, h: 2.4, nome: '', tipo: 'mesaDePedra' },
-          { x: 114.05, y: 152.0, w: 2.4, h: 2.4, nome: '', tipo: 'mesaDePedra' },
-          { x: 120.55, y: 152.0, w: 2.4, h: 2.4, nome: '', tipo: 'mesaDePedra' }
+          { x: 113.6, y: 146.2, w: 2.4, h: 2.4, nome: '', tipo: 'mesaDePedra' },
+          { x: 120.8, y: 147.1, w: 2.4, h: 2.4, nome: '', tipo: 'mesaDePedra' },
+          { x: 116.9, y: 151.4, w: 2.4, h: 2.4, nome: '', tipo: 'mesaDePedra' }
         ]
       }
     ]
