@@ -123,7 +123,7 @@ export const LUGARES: Record<string, Lugar> = {
   portaria: {
     ponto: 'portaria',
     nome: 'Portaria',
-    resumo: 'Entrada pela Rua 19 de Novembro: pedestres passam pela portaria; carros e vans entram ao lado',
+    resumo: 'Entrada pela Rua 19 de Novembro: pedestres entram por uma porta dentro da portaria; carros e vans entram pela pista ao lado',
     tem: ['Achados e perdidos, no vão entre a entrada de veículos e o gramado'],
     caixa: { x: 186, y: 224, w: 42, h: 20 },
     mapeado: true,

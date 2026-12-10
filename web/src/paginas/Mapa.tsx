@@ -449,9 +449,9 @@ export function MapaCampus({
       </text>
       <g {...tocavel('gramado', 'Gramado')}>
         <rect
-          x="213"
+          x="224"
           y="161"
-          width="94"
+          width="83"
           height="77"
           rx="2"
           fill="var(--verde-fundo)"
