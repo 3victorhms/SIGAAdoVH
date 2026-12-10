@@ -22,6 +22,7 @@ import {
   type Turma
 } from 'compartilhado';
 import { ErroApi, erros, traduzirErro } from '../erros.js';
+import { log } from '../log.js';
 import { PORTAL, itensDoMenu } from './portal.js';
 import { emitirDeclaracao, lerCalendario, lerEstrutura, type Documento, type NavegadorComArquivo } from './telas.js';
 import type { ArquivoBaixado, ContaSigaa, FonteSigaa } from './tipos.js';
@@ -75,6 +76,21 @@ class ContaReal implements ContaSigaa {
     await this.vinculo();
     if (this.vinculoAtivo) return ler();
     return ler().catch(() => vazio);
+  }
+
+  /**
+   * Usa a turma e, se o SIGAA recusar a página dela (o formulário guardado venceu, por exemplo
+   * depois de navegar no menu do portal), lista as turmas de novo e tenta mais uma vez.
+   */
+  private async comCurso<T>(turmaId: string, usar: (c: CourseStudent) => Promise<T>): Promise<T> {
+    try {
+      return await usar(await this.curso(turmaId));
+    } catch (erro) {
+      if (!(erro instanceof Error) || !/Unexpected (course page status code|behavior on the course page)/.test(erro.message)) throw erro;
+      log('info', 'turma_recarregada', {});
+      this.cursos.clear();
+      return usar(await this.curso(turmaId));
+    }
   }
 
   private async curso(turmaId: string): Promise<CourseStudent> {
@@ -145,18 +161,18 @@ class ContaReal implements ContaSigaa {
   }
 
   async noticias(turmaId: string): Promise<Noticia[]> {
-    const lista = await (await this.curso(turmaId)).getNews();
+    const lista = await this.comCurso(turmaId, (c) => c.getNews());
     // A data de cada notícia exige abrir a notícia; aqui só os títulos.
     return lista.map((n) => ({ id: n._instanceIndentifier, titulo: n.title }));
   }
 
   async topicos(turmaId: string): Promise<Topico[]> {
-    const lista = await (await this.curso(turmaId)).getLessons();
+    const lista = await this.comCurso(turmaId, (c) => c.getLessons());
     return lista.map(paraTopico);
   }
 
   async tarefas(turmaId: string): Promise<Tarefa[]> {
-    const lista = await (await this.curso(turmaId)).getHomeworks();
+    const lista = await this.comCurso(turmaId, (c) => c.getHomeworks());
     return lista.map((t) => ({
       id: t.id,
       titulo: t.title,
@@ -170,17 +186,17 @@ class ContaReal implements ContaSigaa {
   }
 
   async notas(turmaId: string): Promise<GrupoNotas[]> {
-    const grupos = await (await this.curso(turmaId)).getGrades();
+    const grupos = await this.comCurso(turmaId, (c) => c.getGrades());
     return grupos.map(paraGrupoNotas);
   }
 
   async faltas(turmaId: string): Promise<number> {
-    const f = await (await this.curso(turmaId)).getAbsence();
+    const f = await this.comCurso(turmaId, (c) => c.getAbsence());
     return f.totalAbsences;
   }
 
   async frequencia(turmaId: string): Promise<Frequencia> {
-    const f = await (await this.curso(turmaId)).getAbsence();
+    const f = await this.comCurso(turmaId, (c) => c.getAbsence());
     const dias = [
       ...f.list.map((d) => ({ data: d.date.toISOString(), faltas: d.numOfAbsences as number | null })),
       ...(f.notRegistered ?? []).map((d) => ({ data: d.toISOString(), faltas: null }))
@@ -193,7 +209,7 @@ class ContaReal implements ContaSigaa {
   }
 
   async participantes(turmaId: string): Promise<Participantes> {
-    const m = await (await this.curso(turmaId)).getMembers();
+    const m = await this.comCurso(turmaId, (c) => c.getMembers());
     return {
       docentes: m.teachers.map((t) => ({
         // No CEFET-MG o nome do docente vem escondido no HTML; sem ele, mostramos o e-mail.
@@ -207,7 +223,7 @@ class ContaReal implements ContaSigaa {
   }
 
   async plano(turmaId: string): Promise<PlanoDeCurso> {
-    const p = await (await this.curso(turmaId)).getSyllabus();
+    const p = await this.comCurso(turmaId, (c) => c.getSyllabus());
     const texto = (t?: string) => (t && t.trim() ? t.trim() : null);
     return {
       metodologia: texto(p.methods),
@@ -221,7 +237,7 @@ class ContaReal implements ContaSigaa {
   }
 
   async baixarArquivos(turmaId: string, ids: string[], pasta: string, aoBaixar: (a: ArquivoBaixado) => Promise<void>): Promise<void> {
-    const aulas = await (await this.curso(turmaId)).getLessons();
+    const aulas = await this.comCurso(turmaId, (c) => c.getLessons());
     const arquivos = new Map<string, { titulo: string; baixar(destino: string): Promise<string> }>();
     for (const aula of aulas)
       for (const a of aula.attachments)

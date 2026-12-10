@@ -113,13 +113,19 @@ function arrumarEtapa(nome: string): string {
 export async function lerEstrutura(nav: Navegador, curso: string, anoEntrada: number | null): Promise<EstruturaCurricular> {
   let lista = await abrirDoMenu(nav, /estruturas? curricular/i);
   if (!lista) throw erros.naoEncontrado('Não achei a estrutura curricular no menu do SIGAA.');
-  if (/Resumo da Estrutura/i.test(lista.body)) return lerResumoEstrutura(lista);
+  const resumo = (p: Page) => (/Resumo da Estrutura/i.test(p.body) ? tentar(() => lerResumoEstrutura(p)) : null);
+  const direto = resumo(lista);
+  if (direto) return direto;
 
   // Tela de busca: escolhe o curso do aluno e busca, como uma pessoa faria.
   if (listarEstruturas(lista).length === 0) {
+    log('info', 'estrutura_busca', formatoDoFormulario(lista));
     const buscada = await buscarEstruturaDoCurso(nav, lista, curso);
-    if (buscada) lista = buscada;
-    if (/Resumo da Estrutura/i.test(lista.body)) return lerResumoEstrutura(lista);
+    if (buscada) {
+      lista = buscada;
+      const achado = resumo(lista);
+      if (achado) return achado;
+    }
   }
   const linhas = listarEstruturas(lista);
   if (linhas.length === 0) {
@@ -128,7 +134,19 @@ export async function lerEstrutura(nav: Navegador, curso: string, anoEntrada: nu
   }
   const escolhida = escolherEstrutura(linhas, curso, anoEntrada);
   if (!escolhida) throw erros.naoEncontrado('Não achei a estrutura curricular do seu curso.');
-  return lerResumoEstrutura(await clicar(nav, lista, escolhida.onclick));
+  const pagina = await clicar(nav, lista, escolhida.onclick);
+  const lida = tentar(() => lerResumoEstrutura(pagina));
+  if (lida) return lida;
+  log('aviso', 'estrutura_resumo_falhou', { linhas: linhas.length, ...formatoDoFormulario(pagina) });
+  throw erros.naoEncontrado(avisoDaPagina(pagina) ?? 'Não consegui ler a estrutura curricular.');
+}
+
+function tentar<T>(ler: () => T): T | null {
+  try {
+    return ler();
+  } catch {
+    return null;
+  }
 }
 
 export interface LinhaEstrutura {
@@ -251,6 +269,19 @@ function formatoDoFormulario(pagina: Page): Record<string, string | number | boo
     pagina: new URL(pagina.url).pathname,
     titulo: texto(pagina, pagina.$('h2, .titulo, legend').first()).slice(0, 60),
     campos: campos.slice(0, 40).join(' | '),
+    // Cabeçalhos de tabela e títulos de seção (nomes de colunas, iguais para todos).
+    cabecalhos: pagina
+      .$('th, caption, legend, h2, h3')
+      .toArray()
+      .map((el: El) =>
+        texto(pagina, el)
+          .replace(/\d{5,}/g, '#')
+          .slice(0, 40)
+      )
+      .filter(Boolean)
+      .slice(0, 25)
+      .join(' | '),
+    linksComAcao: pagina.$('a[onclick]').length,
     aviso: (avisoDaPagina(pagina) ?? '').slice(0, 120)
   };
 }
