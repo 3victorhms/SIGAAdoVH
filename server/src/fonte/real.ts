@@ -320,14 +320,14 @@ class ContaReal implements ContaSigaa {
     );
   }
 
-  async forumDoCurso(): Promise<ForumDoCurso> {
+  async forumDoCurso(pedido: { pagina?: number; busca?: string } = {}): Promise<ForumDoCurso> {
     await this.vinculo();
-    return lerForumDoCurso(this.navegador());
+    return lerForumDoCurso(this.navegador(), pedido);
   }
 
-  async topicoDoForum(id: string): Promise<TopicoAberto> {
+  async topicoDoForum(id: string, pagina = 1, lista: { pagina?: number; busca?: string } = {}): Promise<TopicoAberto> {
     await this.vinculo();
-    return abrirTopicoDoForum(this.navegador(), id);
+    return abrirTopicoDoForum(this.navegador(), id, pagina, lista);
   }
 
   /** Formato do fórum do curso e de um tópico (sem textos nem nomes), para o diagnóstico. */

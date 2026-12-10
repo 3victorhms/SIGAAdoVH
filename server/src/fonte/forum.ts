@@ -8,67 +8,178 @@ import { PORTAL, clicar, type Navegador } from './portal.js';
 type El = any;
 
 /**
- * Fórum do curso, no portal do aluno (formato visto pelo diagnóstico em 10/12/2026): uma tabela
- * .listagem com Título | Autor | Respostas | Data; o título é um link JSF com idForumMensagem; o
- * autor é um <acronym> com o nome no title e a matrícula no texto. O tópico abre na própria página do
- * portal: cada mensagem é uma table.formulario com a data, "Postado por: NOME - MATRÍCULA" e o texto.
+ * Fórum do curso, no portal do aluno (formato visto pelo diagnóstico em 10/12/2026).
+ * - Portal (discente.jsf): os ~6 tópicos recentes e o link "Visualizar todos os tópicos"
+ *   (…:listarTopicosForum).
+ * - Lista completa: table.listagem com Título | Autor (td.nomeUsuario, só o nome) | Respostas |
+ *   Última postagem; título = link JSF "listagem:mostrar" com idForumMensagem. O form "listagem" tem a
+ *   busca (listagem:filtro + listagem:buscar) e, quando há mais de uma página, um select com as
+ *   páginas e um botão de imagem para ir.
+ * - Tópico: uma table.formulario com pares de linhas (tr.bg-claro com a data e "Postado por: NOME -
+ *   MATRÍCULA"; depois foto e texto), 20 mensagens por página, setas …:pageNext/…:pageLast e
+ *   "Página x / y".
  * Só leitura: nada aqui responde, segue ou denuncia. A matrícula de quem escreveu não sai daqui.
  */
-export async function lerForumDoCurso(nav: Navegador): Promise<ForumDoCurso> {
+export interface PedidoLista {
+  pagina?: number;
+  busca?: string;
+}
+
+export async function lerForumDoCurso(nav: Navegador, pedido: PedidoLista = {}): Promise<ForumDoCurso> {
   const portal = await nav.get(PORTAL);
-  const tabela = tabelaDeTopicos(portal);
-  if (!tabela) return { titulo: tituloDoForum(portal), topicos: [] };
+  const titulo = tituloDoForum(portal);
+  const lista = await abrirLista(nav, portal, pedido);
+  if (!lista) {
+    // Sem o link da lista completa: fica com os recentes do portal.
+    return { titulo, topicos: topicosDaTabela(portal), pagina: 1, paginas: 1, busca: null };
+  }
+  return { titulo, topicos: topicosDaTabela(lista.pagina), pagina: lista.numero, paginas: lista.total, busca: pedido.busca?.trim() || null };
+}
+
+/** Abre um tópico (a partir da página da lista em que ele apareceu) e lê a página `pagina` das mensagens. */
+export async function abrirTopicoDoForum(nav: Navegador, id: string, pagina = 1, lista: PedidoLista = {}): Promise<TopicoAberto> {
+  const portal = await nav.get(PORTAL);
+  const aberta = await abrirLista(nav, portal, lista);
+  // Procura na lista pedida; se não estiver lá, nos recentes do portal.
+  let origem = aberta?.pagina ?? portal;
+  let link = linkDoTopico(origem, id);
+  if (!link && aberta) {
+    origem = portal;
+    link = linkDoTopico(portal, id);
+  }
+  if (!link) throw erros.naoEncontrado('Não achei este tópico na lista do fórum. Volte à lista e abra de novo.');
+  const titulo = limpo(link.text()) || null;
+  let atual = await clicar(nav, origem, link.attr('onclick')!);
+  // Avança página por página (o SIGAA só tem "próxima" e "última").
+  for (let i = 1; i < Math.min(pagina, 50); i++) {
+    const proxima = atual.$('a[id$=":pageNext"]').first().attr('onclick');
+    if (!proxima) break;
+    atual = await clicar(nav, atual, proxima);
+  }
+  return { id, titulo, ...lerMensagens(atual) };
+}
+
+/** Página "todos os tópicos", já com a busca e na página pedida. null se o portal não tem o link. */
+async function abrirLista(nav: Navegador, portal: Page, pedido: PedidoLista): Promise<{ pagina: Page; numero: number; total: number } | null> {
+  const link = portal.$('a[id$=":listarTopicosForum"]').first();
+  const onclick =
+    link.attr('onclick') ??
+    portal
+      .$('a')
+      .filter((_: number, a: El) => /todos os t[oó]picos/i.test(portal.$(a).text()))
+      .first()
+      .attr('onclick');
+  if (!onclick) return null;
+  let pagina = await clicar(nav, portal, onclick);
+  const busca = pedido.busca?.trim();
+  if (busca) {
+    const form = pagina
+      .$('form')
+      .filter((_: number, f: El) => pagina.$(f).find('input[name$=":filtro"]').length > 0)
+      .first();
+    const campo = form.find('input[name$=":filtro"]').first();
+    const botao = form.find('input[type="submit"][name$=":buscar"]').first();
+    if (form.length && campo.length) {
+      pagina = await enviar(nav, pagina, form, {
+        [campo.attr('name')!]: busca,
+        ...(botao.length ? { [botao.attr('name')!]: botao.attr('value') ?? 'Buscar' } : {})
+      });
+    }
+  }
+  const total = () => paginasDaLista(pagina);
+  const quer = Math.max(1, Math.min(pedido.pagina ?? 1, 200));
+  if (quer > 1 && total().opcoes.length) {
+    const { select, opcoes, ir } = total();
+    const opcao = opcoes.find((o) => o.texto === String(quer));
+    if (opcao && select && ir) {
+      const form = pagina.$(select).closest('form');
+      const nomeIr = pagina.$(ir).attr('name')!;
+      pagina = await enviar(nav, pagina, form, { [pagina.$(select).attr('name')!]: opcao.valor, [`${nomeIr}.x`]: '1', [`${nomeIr}.y`]: '1' });
+    }
+  }
+  const p = paginasDaLista(pagina);
+  return { pagina, numero: p.atual ?? (quer > 1 && p.opcoes.length ? quer : 1), total: Math.max(1, p.opcoes.length) };
+}
+
+/** O select de páginas da lista (perto do botão de imagem de avançar), com a página marcada. */
+function paginasDaLista(p: Page): { select: El | null; ir: El | null; opcoes: { valor: string; texto: string }[]; atual: number | null } {
+  const ir = p.$('input[type="image"]').first();
+  const select = ir.length ? ir.closest('form').find('select').first() : p.$('select').first();
+  if (!select.length) return { select: null, ir: null, opcoes: [], atual: null };
+  const opcoes = select
+    .find('option')
+    .map((_: number, o: El) => ({ valor: String(p.$(o).attr('value') ?? p.$(o).text()), texto: limpo(p.$(o).text()) }))
+    .get() as { valor: string; texto: string }[];
+  const marcada = select.find('option[selected]').first();
+  const atual = marcada.length ? Number(limpo(marcada.text())) || null : null;
+  return { select: select[0], ir: ir.length ? ir[0] : null, opcoes: opcoes.filter((o) => /^\d+$/.test(o.texto)), atual };
+}
+
+/** Envia um formulário como um navegador: campos escondidos, de texto, caixas e selects, mais `extras`. */
+async function enviar(nav: Navegador, p: Page, form: El, extras: Record<string, string>): Promise<Page> {
+  const valores: Record<string, string> = {};
+  form.find('input[name]').each((_: number, i: El) => {
+    const tipo = String(p.$(i).attr('type') ?? 'text').toLowerCase();
+    if (tipo === 'hidden' || tipo === 'text') valores[p.$(i).attr('name')!] = String(p.$(i).attr('value') ?? '');
+  });
+  form.find('select[name]').each((_: number, s: El) => {
+    const marcada = p.$(s).find('option[selected]').first();
+    const o = marcada.length ? marcada : p.$(s).find('option').first();
+    valores[p.$(s).attr('name')!] = String(o.attr('value') ?? o.text() ?? '');
+  });
+  const acao = form.attr('action') || PORTAL;
+  return nav.post(acao, { ...valores, ...extras });
+}
+
+function linkDoTopico(p: Page, id: string): El | null {
+  const link = p
+    .$('a[onclick]')
+    .filter((_: number, a: El) => new RegExp(`'idForumMensagem'\\s*:\\s*'${id}'`).test(p.$(a).attr('onclick') ?? ''))
+    .filter((_: number, a: El) => !/den|seguir|remov/i.test(p.$(a).attr('id') ?? ''))
+    .first();
+  return link.length ? link : null;
+}
+
+/** Linhas da tabela de tópicos (portal ou lista completa). */
+function topicosDaTabela(p: Page): TopicoDoForum[] {
+  const tabela = tabelaDeTopicos(p);
+  if (!tabela) return [];
   const topicos: TopicoDoForum[] = [];
   linhasDe(tabela).each((_: number, tr: El) => {
-    const celulas = portal.$(tr).children('td');
+    const celulas = p.$(tr).children('td');
     const link = celulas.eq(0).find('a[onclick]').first();
     const id = (link.attr('onclick') ?? '').match(/'idForumMensagem'\s*:\s*'(\d+)'/)?.[1];
     if (!id) return;
+    // Portal: <acronym title="NOME">matrícula</acronym>; lista completa: o nome direto na célula.
     const sigla = celulas.eq(1).find('acronym, abbr').first();
+    const autor = sigla.length ? limpo(sigla.attr('title') ?? '') : limpo(celulas.eq(1).text()).replace(/\s*-?\s*\d{6,}$/, '');
     topicos.push({
       id,
       titulo: limpo(link.text()),
-      autor: limpo(sigla.attr('title') ?? '') || 'Aluno(a) do curso',
+      autor: autor || 'Aluno(a) do curso',
       respostas: Number(limpo(celulas.eq(2).text())) || 0,
       data: dataHora(celulas.eq(3).text())
     });
   });
-  return { titulo: tituloDoForum(portal), topicos };
-}
-
-/** Abre um tópico que aparece no portal (como um clique no título) e lê as mensagens da primeira página. */
-export async function abrirTopicoDoForum(nav: Navegador, id: string): Promise<TopicoAberto> {
-  const portal = await nav.get(PORTAL);
-  const tabela = tabelaDeTopicos(portal);
-  const link = tabela
-    ?.find('a[onclick]')
-    .filter((_: number, a: El) => new RegExp(`'idForumMensagem'\\s*:\\s*'${id}'`).test(portal.$(a).attr('onclick') ?? ''))
-    .first();
-  if (!link?.length) throw erros.naoEncontrado('Este tópico não está mais entre os recentes do fórum. Veja no SIGAA.');
-  const titulo = limpo(link.text()) || null;
-  const pagina = await clicar(nav, portal, link.attr('onclick')!);
-  return { id, titulo, ...lerMensagens(pagina) };
+  return topicos;
 }
 
 export function lerMensagens(p: Page): { mensagens: MensagemDoForum[]; pagina: number; paginas: number } {
   const mensagens: MensagemDoForum[] = [];
-  p.$('table.formulario').each((_: number, tab: El) => {
-    const rotulo = p
-      .$(tab)
-      .find('strong, b')
-      .filter((_: number, e: El) => /^\s*Postado por:?\s*$/i.test(p.$(e).text()))
-      .first();
-    if (!rotulo.length) return;
-    const cabecalho = rotulo.closest('tr');
-    const postado = limpo(rotulo.parent().text()).replace(/^Postado por:?\s*/i, '');
-    const corpo = cabecalho.nextAll('tr').first().children('td').last();
-    mensagens.push({
-      // "NOME - 20250000000": a matrícula fica de fora.
-      autor: postado.replace(/\s*-\s*\d{6,}\s*$/, '').trim() || 'Aluno(a) do curso',
-      data: dataHora(cabecalho.children('td').first().text()),
-      texto: textoComQuebras(p, corpo)
+  // Cada "Postado por:" abre uma mensagem: a linha dele tem a data; a linha seguinte, a foto e o texto.
+  p.$('table.formulario strong, table.formulario b')
+    .filter((_: number, e: El) => /^\s*Postado por:?\s*$/i.test(p.$(e).text()))
+    .each((_: number, rotulo: El) => {
+      const cabecalho = p.$(rotulo).closest('tr');
+      const postado = limpo(p.$(rotulo).parent().text()).replace(/^Postado por:?\s*/i, '');
+      const corpo = cabecalho.next('tr').children('td').last();
+      mensagens.push({
+        // "NOME - 20250000000": a matrícula fica de fora.
+        autor: postado.replace(/\s*-\s*\d{6,}\s*$/, '').trim() || 'Aluno(a) do curso',
+        data: dataHora(cabecalho.children('td').first().text()),
+        texto: textoComQuebras(p, corpo)
+      });
     });
-  });
   const pag = p
     .$('*')
     .filter((_: number, e: El) => /^\s*P[aá]gina\s+\d+\s*\/\s*\d+\s*$/i.test(textoProprio(p, e)))

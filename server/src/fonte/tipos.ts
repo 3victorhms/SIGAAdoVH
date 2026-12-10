@@ -48,10 +48,10 @@ export interface ContaSigaa {
   calendario(ano: string | null): Promise<CalendarioAcademico>;
   /** Declaração de vínculo emitida pelo SIGAA (documento oficial). */
   declaracao(): Promise<Documento>;
-  /** Fórum do curso (só leitura): os tópicos que o portal mostra. */
-  forumDoCurso(): Promise<ForumDoCurso>;
-  /** Mensagens (primeira página) de um tópico que está no portal. */
-  topicoDoForum(id: string): Promise<TopicoAberto>;
+  /** Fórum do curso (só leitura): a lista completa de tópicos, com busca e página. */
+  forumDoCurso(pedido?: { pagina?: number; busca?: string }): Promise<ForumDoCurso>;
+  /** Uma página de mensagens de um tópico; `lista` é onde ele apareceu (página e busca). */
+  topicoDoForum(id: string, pagina?: number, lista?: { pagina?: number; busca?: string }): Promise<TopicoAberto>;
   sair(): Promise<void>;
   /**
    * Só para o diagnóstico: formato (sem dados pessoais) das páginas lidas por último,

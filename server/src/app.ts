@@ -235,14 +235,29 @@ export function criarApp({ config, fonte, sessoes, quadro, uso = new ContagemUso
   });
 
   /** Fórum do curso (só leitura): os tópicos do portal e as mensagens de um tópico. */
+  // ?pagina=2&busca=texto na lista; ?pagina= (das mensagens) e ?lista=/?busca= (onde o tópico estava) no tópico.
+  const numero = (v: unknown, max: number) => {
+    const n = typeof v === 'string' && /^\d{1,3}$/.test(v) ? Number(v) : 1;
+    return Math.min(Math.max(n, 1), max);
+  };
+  const textoDaBusca = (v: unknown) => {
+    const t = typeof v === 'string' ? v.trim() : '';
+    if (t.length > 80) throw erros.invalido('Busca muito longa.');
+    return t;
+  };
+
   api.get('/forum', exigirSessao, async (req, res) => {
-    res.json(await req.sessao!.emCache('forum', 5 * MINUTO, (c) => c.forumDoCurso()));
+    const pagina = numero(req.query.pagina, 200);
+    const busca = textoDaBusca(req.query.busca);
+    res.json(await req.sessao!.emCache(`forum:${pagina}:${busca}`, 5 * MINUTO, (c) => c.forumDoCurso({ pagina, busca })));
   });
 
   api.get('/forum/:id', exigirSessao, async (req, res) => {
     const id = String(req.params.id);
     if (!/^\d{1,12}$/.test(id)) throw erros.invalido('Tópico inválido.');
-    res.json(await req.sessao!.emCache(`forum:${id}`, 5 * MINUTO, (c) => c.topicoDoForum(id)));
+    const pagina = numero(req.query.pagina, 50);
+    const lista = { pagina: numero(req.query.lista, 200), busca: textoDaBusca(req.query.busca) };
+    res.json(await req.sessao!.emCache(`forum:${id}:${pagina}:${lista.pagina}:${lista.busca}`, 5 * MINUTO, (c) => c.topicoDoForum(id, pagina, lista)));
   });
 
   api.get('/calendario', exigirSessao, async (req, res) => {

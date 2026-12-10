@@ -76,18 +76,54 @@ describe('formato do fórum (diagnóstico)', () => {
 const PORTAL_REAL = `<form id="j_id_jsp_1_2" name="j_id_jsp_1_2" method="post" action="/sigaa/portais/discente/discente.jsf">
 <input type="hidden" name="j_id_jsp_1_2" value="j_id_jsp_1_2"><input type="hidden" name="javax.faces.ViewState" value="j_id9">
 <div class="titulo">FÓRUM DO CURSO DE TÉCNICO DE NÍVEL MÉDIO EM EXEMPLOS</div>
+<a id="j_id_jsp_1_2:listarTopicosForum" href="#" onclick="jsfcljs(document.getElementById('j_id_jsp_1_2'),{'j_id_jsp_1_2:listarTopicosForum':'j_id_jsp_1_2:listarTopicosForum'},'');return false">Visualizar todos os tópicos para este fórum</a>
 <table class="listagem"><thead><tr><th>Título</th><th>Autor</th><th>Respostas</th><th>Data</th><th></th></tr></thead><tbody>
 <tr class="linhaPar"><td><a id="j_id_jsp_1_2:mostrarForumMensagemCurso" href="#" onclick="jsfcljs(document.getElementById('j_id_jsp_1_2'),{'j_id_jsp_1_2:mostrarForumMensagemCurso':'j_id_jsp_1_2:mostrarForumMensagemCurso','idForumMensagem':'555','id':'777'},'');return false">Prova de sexta</a></td>
 <td><acronym title="BELTRANO DE EXEMPLO">20209990002</acronym></td><td>2</td><td>18/11/2026 11:09:13</td><td><img src="/sigaa/img/flag_grey.png" title="Seguir este tópico"></td></tr>
-<tr class="linhaImpar"><td><a href="#" onclick="jsfcljs(document.getElementById('j_id_jsp_1_2'),{'j_id_jsp_1_2:mostrarForumMensagemCurso':'j_id_jsp_1_2:mostrarForumMensagemCurso','idForumMensagem':'556','id':'777'},'');return false">Outro tópico</a></td>
-<td><acronym title="CICLANA DE EXEMPLO">20209990003</acronym></td><td>0</td><td>17/11/2026 21:55:44</td><td></td></tr>
 </tbody></table></form>`;
 
-const TOPICO_REAL = `<table class="formulario"><tbody><tr class="bg-claro"><td>18/11/2026 11:09:13</td><td><strong>Postado por:</strong> BELTRANO DE EXEMPLO - 20209990002</td><td><a href="#"><img src="/sigaa/img/despublicar.png"></a></td></tr>
-<tr><td class="text-center bg-super-claro"><img src="/sigaa/img/no_picture.png"></td><td>A prova é na sexta?<br>Alguém sabe a sala?</td></tr></tbody></table>
-<table class="formulario"><tbody><tr class="bg-claro"><td>18/11/2026 12:00:00</td><td><strong>Postado por:</strong> CICLANA DE EXEMPLO - 20209990003</td><td></td></tr>
-<tr><td class="text-center bg-super-claro"><img src="/sigaa/img/no_picture.png"></td><td><p>Sala 11, às 7h.</p></td></tr></tbody></table>
-<center>Página 1 / 2</center>`;
+const lista = (
+  pagina: number,
+  linhas: [string, string, string, number, string][]
+) => `<form id="listagem" name="listagem" method="post" action="/sigaa/portais/discente/discente.jsf">
+<input type="hidden" name="listagem" value="listagem"><input id="listagem:filtro" type="text" name="listagem:filtro"><input type="submit" name="listagem:buscar" value="Buscar"><input type="submit" name="listagem:voltar" value="<< Voltar">
+<table class="listagem"><thead><tr><th>Título</th><th>Autor</th><th>Respostas</th><th>Última postagem</th><th></th></tr></thead><tbody>
+${linhas
+  .map(
+    ([id, titulo, autor, n, data]) =>
+      `<tr><td><a id="listagem:mostrar" href="#" onclick="jsfcljs(document.getElementById('listagem'),{'listagem:mostrar':'listagem:mostrar','idForumMensagem':'${id}','id':'777'},'');return false">${titulo}</a></td><td class="nomeUsuario">${autor}</td><td>${n}</td><td>${data}</td><td class="icon"></td></tr>`
+  )
+  .join('')}
+</tbody></table>
+<select name="listagem:j_id_jsp_5_6"><option value="0"${pagina === 1 ? ' selected' : ''}>1</option><option value="1"${pagina === 2 ? ' selected' : ''}>2</option></select>
+<input type="image" name="listagem:j_id_jsp_5_7" src="/sigaa/img/avancar.gif">
+<input type="hidden" name="javax.faces.ViewState" value="j_id10"></form>`;
+
+const LISTA_1 = lista(1, [
+  ['555', 'Prova de sexta', 'BELTRANO DE EXEMPLO', 2, '18/11/2026 12:00'],
+  ['556', 'Outro tópico', 'CICLANA DE EXEMPLO', 0, '17/11/2026 21:55']
+]);
+const LISTA_2 = lista(2, [['557', 'Tópico antigo', 'FULANO DE EXEMPLO', 1, '01/03/2026 08:00']]);
+
+const mensagem = (dia: string, nome: string, texto: string) =>
+  `<tr class="bg-claro"><td>${dia}</td><td><strong>Postado por:</strong> ${nome} - 20209990009</td><td><a id="x:denMensagensTopico" href="#" onclick="jsfcljs(document.getElementById('t'),{'x:denMensagensTopico':'x:denMensagensTopico','idForumMensagem':'1'},'');return false"><img src="/sigaa/img/despublicar.png"></a></td></tr>
+<tr><td class="text-center bg-super-claro"><img src="/sigaa/img/no_picture.png"></td><td>${texto}</td></tr>`;
+
+const topico = (pagina: number, total: number, msgs: string) => `<form id="t" name="t" method="post" action="/sigaa/portais/discente/discente.jsf">
+<input type="hidden" name="t" value="t"><table class="formulario"><tbody>${msgs}</tbody></table>
+<center><span id="t:pageFirst"><img src="/sigaa/img/primeira_des.gif"></span>${
+  pagina < total
+    ? `<a id="t:pageNext" href="#" onclick="jsfcljs(document.getElementById('t'),{'t:pageNext':'t:pageNext'},'');return false"><img src="/sigaa/img/avancar.gif"></a>`
+    : ''
+}</center><center>Página ${pagina} / ${total}</center><input type="hidden" name="javax.faces.ViewState" value="j_id11"></form>`;
+
+const TOPICO_P1 = topico(
+  1,
+  2,
+  mensagem('18/11/2026 11:09:13', 'BELTRANO DE EXEMPLO', 'A prova é na sexta?<br>Alguém sabe a sala?') +
+    mensagem('18/11/2026 12:00:00', 'CICLANA DE EXEMPLO', '<p>Sala 11, às 7h.</p>')
+);
+const TOPICO_P2 = topico(2, 2, mensagem('19/11/2026 08:00:00', 'FULANO DE EXEMPLO', 'Valeu!'));
 
 describe('fórum do curso', () => {
   const nav = (): Navegador & { posts: Record<string, string>[] } => {
@@ -95,27 +131,54 @@ describe('fórum do curso', () => {
     return {
       posts,
       get: async (c) => pagina(PORTAL_REAL, 'https://sig.cefetmg.br' + c),
-      post: async (_c, valores) => {
-        posts.push(valores);
-        return pagina(TOPICO_REAL, 'https://sig.cefetmg.br/sigaa/portais/discente/discente.jsf');
+      post: async (_c, v) => {
+        posts.push(v);
+        const url = 'https://sig.cefetmg.br/sigaa/portais/discente/discente.jsf';
+        if ('j_id_jsp_1_2:listarTopicosForum' in v) return pagina(LISTA_1, url);
+        if ('listagem:j_id_jsp_5_7.x' in v) return pagina(v['listagem:j_id_jsp_5_6'] === '1' ? LISTA_2 : LISTA_1, url);
+        if ('listagem:buscar' in v)
+          return pagina(
+            lista(1, [['556', 'Outro tópico', 'CICLANA DE EXEMPLO', 0, '17/11/2026 21:55']]).replace(/<option value="1"[^>]*>2<\/option>/, ''),
+            url
+          );
+        if ('t:pageNext' in v) return pagina(TOPICO_P2, url);
+        return pagina(TOPICO_P1, url);
       }
     };
   };
 
-  it('lê os tópicos do portal com o nome do autor, sem a matrícula', async () => {
+  it('lê a lista completa (página 1 de 2) com o nome do autor e a última postagem', async () => {
     const f = await lerForumDoCurso(nav());
     expect(f.titulo).toBe('FÓRUM DO CURSO DE TÉCNICO DE NÍVEL MÉDIO EM EXEMPLOS');
+    expect(f.pagina).toBe(1);
+    expect(f.paginas).toBe(2);
     expect(f.topicos).toEqual([
-      { id: '555', titulo: 'Prova de sexta', autor: 'BELTRANO DE EXEMPLO', respostas: 2, data: '2026-11-18T11:09:13' },
-      { id: '556', titulo: 'Outro tópico', autor: 'CICLANA DE EXEMPLO', respostas: 0, data: '2026-11-17T21:55:44' }
+      { id: '555', titulo: 'Prova de sexta', autor: 'BELTRANO DE EXEMPLO', respostas: 2, data: '2026-11-18T12:00:00' },
+      { id: '556', titulo: 'Outro tópico', autor: 'CICLANA DE EXEMPLO', respostas: 0, data: '2026-11-17T21:55:00' }
     ]);
-    expect(JSON.stringify(f)).not.toContain('2020999');
   });
 
-  it('abre o tópico pelo link do portal e lê as mensagens com as quebras de linha', async () => {
+  it('vai para a página 2 pelo select de páginas', async () => {
+    const n = nav();
+    const f = await lerForumDoCurso(n, { pagina: 2 });
+    expect(f.pagina).toBe(2);
+    expect(f.topicos.map((t) => t.id)).toEqual(['557']);
+    expect(n.posts.at(-1)).toMatchObject({ 'listagem:j_id_jsp_5_6': '1', 'listagem:j_id_jsp_5_7.x': '1', 'javax.faces.ViewState': 'j_id10' });
+  });
+
+  it('busca pelo título com o formulário da lista', async () => {
+    const n = nav();
+    const f = await lerForumDoCurso(n, { busca: 'outro' });
+    expect(f.busca).toBe('outro');
+    expect(f.topicos.map((t) => t.id)).toEqual(['556']);
+    expect(n.posts.at(-1)).toMatchObject({ 'listagem:filtro': 'outro', 'listagem:buscar': 'Buscar' });
+    expect(n.posts.at(-1)).not.toHaveProperty('listagem:voltar');
+  });
+
+  it('lê todas as mensagens da página (várias na mesma tabela), sem a matrícula', async () => {
     const n = nav();
     const t = await abrirTopicoDoForum(n, '555');
-    expect(n.posts[0]).toMatchObject({ idForumMensagem: '555' });
+    expect(n.posts.at(-1)).toMatchObject({ idForumMensagem: '555' });
     expect(t).toEqual({
       id: '555',
       titulo: 'Prova de sexta',
@@ -126,14 +189,27 @@ describe('fórum do curso', () => {
         { autor: 'CICLANA DE EXEMPLO', data: '2026-11-18T12:00:00', texto: 'Sala 11, às 7h.' }
       ]
     });
+    expect(JSON.stringify(t)).not.toContain('2020999');
   });
 
-  it('tópico que não está no portal dá "não encontrado"', async () => {
+  it('avança para a página 2 das mensagens', async () => {
+    const t = await abrirTopicoDoForum(nav(), '555', 2);
+    expect(t.pagina).toBe(2);
+    expect(t.mensagens.map((m) => m.texto)).toEqual(['Valeu!']);
+  });
+
+  it('abre um tópico da página 2 da lista', async () => {
+    const t = await abrirTopicoDoForum(nav(), '557', 1, { pagina: 2 });
+    expect(t.titulo).toBe('Tópico antigo');
+  });
+
+  it('tópico que não está na lista dá "não encontrado"', async () => {
     await expect(abrirTopicoDoForum(nav(), '999')).rejects.toMatchObject({ status: 404 });
   });
 
   it('lê data e hora do SIGAA', () => {
     expect(dataHora('09/11/2026 10:57:37')).toBe('2026-11-09T10:57:37');
+    expect(dataHora('17/11/2026 21:55')).toBe('2026-11-17T21:55:00');
     expect(dataHora('sem data')).toBeNull();
   });
 });

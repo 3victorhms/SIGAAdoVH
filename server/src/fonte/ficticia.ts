@@ -498,14 +498,23 @@ class ContaFicticia implements ContaSigaa {
     });
   }
 
-  forumDoCurso(): Promise<ForumDoCurso> {
-    return this.ok({ titulo: FORUM.titulo, topicos: FORUM.topicos.map(({ mensagens: _m, ...t }) => ({ ...t, respostas: _m.length - 1 })) });
+  forumDoCurso(pedido: { pagina?: number; busca?: string } = {}): Promise<ForumDoCurso> {
+    // Demonstração: 2 tópicos por página, para dar para ver a troca de página.
+    const busca = pedido.busca?.trim().toLowerCase() || '';
+    const todos = FORUM.topicos.filter((t) => !busca || t.titulo.toLowerCase().includes(busca));
+    const paginas = Math.max(1, Math.ceil(todos.length / 2));
+    const pagina = Math.min(Math.max(1, pedido.pagina ?? 1), paginas);
+    const topicos = todos.slice((pagina - 1) * 2, pagina * 2).map(({ mensagens: m, ...t }) => ({ ...t, respostas: m.length - 1 }));
+    return this.ok({ titulo: FORUM.titulo, topicos, pagina, paginas, busca: busca || null });
   }
 
-  topicoDoForum(id: string): Promise<TopicoAberto> {
+  topicoDoForum(id: string, pagina = 1): Promise<TopicoAberto> {
     const t = FORUM.topicos.find((x) => x.id === id);
-    if (!t) throw erros.naoEncontrado('Este tópico não está mais entre os recentes do fórum. Veja no SIGAA.');
-    return this.ok({ id, titulo: t.titulo, mensagens: t.mensagens, pagina: 1, paginas: 1 });
+    if (!t) throw erros.naoEncontrado('Não achei este tópico na lista do fórum. Volte à lista e abra de novo.');
+    // Demonstração: 2 mensagens por página.
+    const paginas = Math.max(1, Math.ceil(t.mensagens.length / 2));
+    const p = Math.min(Math.max(1, pagina), paginas);
+    return this.ok({ id, titulo: t.titulo, mensagens: t.mensagens.slice((p - 1) * 2, p * 2), pagina: p, paginas });
   }
 
   async declaracao() {
@@ -577,7 +586,8 @@ const FORUM = {
       mensagens: [
         { autor: 'ALUNA DE EXEMPLO UM', data: '2026-11-28T19:42:10', texto: 'Perdi a aula de quinta.\nAlguém tem os slides da revisão para a prova?' },
         { autor: 'ALUNO DE EXEMPLO DOIS', data: '2026-11-28T20:05:31', texto: 'Estão na aba Arquivos da turma, aula 31.' },
-        { autor: 'ALUNA DE EXEMPLO UM', data: '2026-11-28T20:11:02', texto: 'Achei, valeu!' }
+        { autor: 'ALUNA DE EXEMPLO UM', data: '2026-11-28T20:11:02', texto: 'Achei, valeu!' },
+        { autor: 'ALUNO DE EXEMPLO DOIS', data: '2026-11-28T20:15:40', texto: 'De nada! Boa prova.' }
       ]
     },
     {

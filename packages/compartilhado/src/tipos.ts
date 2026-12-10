@@ -334,15 +334,19 @@ export interface TopicoDoForum {
   /** Nome de quem abriu o tópico, como o SIGAA mostra. */
   autor: string;
   respostas: number;
-  /** "2026-11-18T11:09:13" (hora local), ou null se não der para ler. */
+  /** Última postagem (na lista completa) ou criação (nos recentes do portal): "2026-11-18T11:09:00", hora local. */
   data: string | null;
 }
 
 export interface ForumDoCurso {
   /** Ex.: "Fórum do curso de técnico de nível médio em desenvolvimento de sistemas". */
   titulo: string | null;
-  /** Os tópicos que o portal mostra (os mais recentes). */
   topicos: TopicoDoForum[];
+  /** Página da lista completa (1…paginas). */
+  pagina: number;
+  paginas: number;
+  /** Busca aplicada (título), ou null. */
+  busca: string | null;
 }
 
 export interface MensagemDoForum {
