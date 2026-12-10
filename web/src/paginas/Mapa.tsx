@@ -504,7 +504,6 @@ export function MapaCampus({
           Bloco B
         </text>
       </g>
-      <rect x="192" y="204" width="24" height="9" rx="2" fill="var(--verde)" className={foco ? 'mapa-fundo' : undefined} />
       {caminho && (
         <path d={caminho} fill="none" stroke="var(--azul-link)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" strokeDasharray="1 6" />
       )}
@@ -552,9 +551,12 @@ const COR_DO_COMODO: Record<NonNullable<Comodo['tipo']>, string> = {
 /** Planta de dentro do prédio em foco: os cômodos do andar, com nome. Entra depois do zoom. */
 function Planta({ lugar, comodos, fonte }: { lugar: Lugar; comodos: Comodo[]; fonte: number }) {
   // Cômodo pequeno: a letra diminui para caber na altura e para a palavra mais longa caber na largura.
+  // Nome escrito de lado: a largura do texto é a altura do cômodo.
+  const largura = (c: Comodo) => (c.vertical ? c.h : c.w);
+  const altura = (c: Comodo) => (c.vertical ? c.w : c.h);
   const tamanho = (c: Comodo) => {
     const palavra = Math.max(...c.nome.split(' ').map((p) => p.length), 1);
-    return Math.min(c.tipo === 'corredor' ? fonte * 0.85 : fonte, c.h * 0.42, c.rotulo ? Infinity : (c.w * 0.92) / (palavra * 0.56));
+    return Math.min(c.tipo === 'corredor' ? fonte * 0.85 : fonte, altura(c) * 0.42, (largura(c) * 0.92) / (palavra * 0.56));
   };
   const f = fonte;
   if (comodos.length === 0) {
@@ -589,13 +591,24 @@ function Planta({ lugar, comodos, fonte }: { lugar: Lugar; comodos: Comodo[]; fo
               <circle cx={c.x + c.w / 2} cy={c.y + c.h / 2} r={Math.min(c.w, c.h) / 6} vectorEffect="non-scaling-stroke" />
             </g>
           )}
-          {c.nome && (c.tipo !== 'corredor' || c.h > f * 1.4) && (
+        </g>
+      ))}
+      {/* Nomes depois de todos os desenhos, para nenhuma mesa ou cômodo vizinho cobrir um nome. */}
+      {comodos.map((c, i) => (
+        <g key={`t${i}`}>
+          {c.nome && (c.tipo !== 'corredor' || altura(c) > f * 1.4) && (
             <text
               x={c.rotulo?.[0] ?? c.x + c.w / 2}
               y={c.rotulo?.[1] ?? c.y + c.h / 2}
               textAnchor="middle"
               dominantBaseline="central"
+              transform={c.vertical ? `rotate(-90 ${c.x + c.w / 2} ${c.y + c.h / 2})` : undefined}
               fontSize={tamanho(c)}
+              // Contorno da cor do cômodo: o nome continua legível quando passa por cima de mesas.
+              stroke={c.tipo === 'rotulo' ? undefined : COR_DO_COMODO[c.tipo ?? 'sala']}
+              strokeWidth={tamanho(c) * 0.3}
+              strokeLinejoin="round"
+              paintOrder="stroke"
               fontWeight={c.tipo === 'apoio' ? 700 : 500}
               fill={
                 c.tipo === 'corredor'
@@ -609,7 +622,7 @@ function Planta({ lugar, comodos, fonte }: { lugar: Lugar; comodos: Comodo[]; fo
                         : 'var(--texto-suave)'
               }
             >
-              {quebrar(c.nome, c.rotulo ? c.w * 3 : c.w, tamanho(c)).map((linha, j, todas) => (
+              {quebrar(c.nome, largura(c), tamanho(c)).map((linha, j, todas) => (
                 <tspan key={j} x={c.rotulo?.[0] ?? c.x + c.w / 2} dy={j === 0 ? `${-(todas.length - 1) * 0.6}em` : '1.2em'}>
                   {linha}
                 </tspan>

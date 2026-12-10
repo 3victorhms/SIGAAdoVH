@@ -44,6 +44,8 @@ export interface Comodo {
     | 'cozinha'
     | 'balcao'
     | 'mesa';
+  /** Nome escrito de lado (cômodo comprido e estreito, como uma arquibancada). */
+  vertical?: boolean;
   /** Onde escrever o nome, se não for no meio (ex.: salão com mesas no meio). */
   rotulo?: [number, number];
 }
@@ -99,20 +101,37 @@ export const LUGARES: Record<string, Lugar> = {
     andares: []
   },
 
+  // Ginásio (esboço do Victor): arquibancadas só do lado oeste, em dois trechos; embaixo delas, de norte a
+  // sul, a sala de materiais, o banheiro masculino, o feminino e a sala da limpeza. O vão entre os dois
+  // trechos tem os bebedouros e dá passagem para a área de expansão, onde está sendo construído o Bloco C.
+  // As larguras das salas e arquibancadas estão um pouco maiores que no esboço, para os nomes caberem.
   ginasio: {
     ponto: 'quadra',
     nome: 'Ginásio poliesportivo',
     resumo: 'Quadra coberta, atrás do Bloco B',
-    tem: ['Aulas de Educação Física'],
-    caixa: { x: 228, y: 41, w: 47, h: 60 },
-    mapeado: false,
+    tem: [
+      'Aulas de Educação Física',
+      'Arquibancadas de um lado só, com salas embaixo: materiais, banheiro masculino, banheiro feminino e limpeza',
+      'Bebedouros no vão entre as arquibancadas, que dá passagem para o Bloco C (em construção)'
+    ],
+    // Folga em cima para o botão "Campus todo" não cobrir a sala de materiais.
+    caixa: { x: 219, y: 31, w: 56, h: 70 },
+    enquadramentoProprio: true,
+    mapeado: true,
     andares: [
       {
         nome: 'Térreo',
         comodos: [
-          { x: 231, y: 44, w: 41, h: 42, nome: 'Quadra', tipo: 'quadra' },
-          { x: 228, y: 89, w: 23.5, h: 12, nome: 'Vestiário', tipo: 'banheiro' },
-          { x: 251.5, y: 89, w: 23.5, h: 12, nome: 'Vestiário', tipo: 'banheiro' }
+          { x: 243, y: 43, w: 30, h: 56, nome: 'Quadra', tipo: 'quadra' },
+          { x: 228, y: 41, w: 8, h: 10, nome: 'Sala de materiais', tipo: 'sala' },
+          { x: 228, y: 51, w: 8, h: 12.5, nome: 'Banheiro masculino', tipo: 'banheiro' },
+          { x: 228, y: 63.5, w: 13, h: 7, nome: 'Bebedouros', tipo: 'corredor' },
+          { x: 228, y: 70.5, w: 8, h: 16, nome: 'Banheiro feminino', tipo: 'banheiro' },
+          { x: 228, y: 86.5, w: 8, h: 14.5, nome: 'Sala da limpeza', tipo: 'sala' },
+          { x: 236, y: 41, w: 5, h: 22.5, nome: 'Arquibancada', tipo: 'escada', vertical: true },
+          { x: 236, y: 70.5, w: 5, h: 30.5, nome: 'Arquibancada', tipo: 'escada', vertical: true },
+          { x: 220, y: 64.5, w: 8, h: 5, nome: '', tipo: 'acesso' },
+          { x: 219.5, y: 71, w: 8.5, h: 12, nome: 'Bloco C em obras', tipo: 'rotulo' }
         ]
       }
     ]
@@ -191,12 +210,12 @@ export const LUGARES: Record<string, Lugar> = {
       'Salão de refeições com 113 lugares e buffet',
       'Hall de entrada ao sul; saída de usuários ao norte, para o lado do Bloco B',
       'Banheiros (com PcD) junto ao hall',
-      'Cozinha, câmaras frias, estoque e lavagem do lado da Rua 31 de Março'
+      'Cozinha, câmaras frias, estoque e lavagem do lado da Rua 31 de Março',
+      'Portão de carga e descarga e saída de resíduos pela Rua 31 de Março'
     ],
-    caixa: { x: 307, y: 164, w: 30, h: 54 },
+    caixa: { x: 306, y: 164, w: 46, h: 54 },
     enquadramentoProprio: true,
     mapeado: true,
-    nota: 'Planta baixa do projeto do edital de 2024. O restaurante ainda não foi construído.',
     andares: [
       {
         nome: 'Térreo',
@@ -250,7 +269,9 @@ export const LUGARES: Record<string, Lugar> = {
           { x: 315.54, y: 169.54, w: 2.54, h: 1.12, nome: '', tipo: 'mesa' },
 
           { x: 336.4, y: 173.8, w: 14.6, h: 4.6, nome: '', tipo: 'acesso' },
-          { x: 336.4, y: 201.8, w: 14.6, h: 4.6, nome: '', tipo: 'acesso' }
+          { x: 336.4, y: 179.5, w: 14.6, h: 8, nome: 'Carga e descarga', tipo: 'rotulo' },
+          { x: 336.4, y: 201.8, w: 14.6, h: 4.6, nome: '', tipo: 'acesso' },
+          { x: 336.4, y: 207, w: 14.6, h: 8, nome: 'Saída de resíduos', tipo: 'rotulo' }
         ]
       }
     ]
