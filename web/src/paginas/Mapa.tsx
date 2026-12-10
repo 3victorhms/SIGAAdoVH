@@ -468,7 +468,7 @@ export function MapaCampus({
         <rect
           x="162"
           y="44"
-          width="52"
+          width="58"
           height="50"
           rx="2"
           fill={destaque === 'bloco-c' ? 'var(--azul-fundo)' : 'transparent'}
@@ -476,10 +476,10 @@ export function MapaCampus({
           strokeDasharray="3 3"
           {...fino}
         />
-        <text x="188" y="67" textAnchor="middle" fontSize="9" fontWeight="600" fill="var(--texto-apagado)" className={rotulos}>
+        <text x="191" y="67" textAnchor="middle" fontSize="9" fontWeight="600" fill="var(--texto-apagado)" className={rotulos}>
           Bloco C
         </text>
-        <text x="188" y="78" textAnchor="middle" fontSize="7.5" fill="var(--texto-mais-apagado)" className={rotulos}>
+        <text x="191" y="78" textAnchor="middle" fontSize="7.5" fill="var(--texto-mais-apagado)" className={rotulos}>
           em obras
         </text>
       </g>

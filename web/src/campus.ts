@@ -116,8 +116,9 @@ export const LUGARES: Record<string, Lugar> = {
       'Arquibancadas de um lado só, com salas embaixo: materiais, banheiro masculino, banheiro feminino e limpeza',
       'Bebedouros no vão entre as arquibancadas, que dá passagem para o Bloco C (em construção)'
     ],
-    // Folga em cima para o botão "Campus todo" não cobrir a sala de materiais.
-    caixa: { x: 219, y: 31, w: 56, h: 70 },
+    // Folga em cima para o botão "Campus todo" não cobrir a sala de materiais, e à esquerda para aparecer o
+    // caminho do vão dos bebedouros até o Bloco C.
+    caixa: { x: 211, y: 31, w: 64, h: 70 },
     enquadramentoProprio: true,
     mapeado: true,
     andares: [
@@ -132,8 +133,10 @@ export const LUGARES: Record<string, Lugar> = {
           { x: 228, y: 86.5, w: 8, h: 14.5, nome: 'Sala da limpeza', tipo: 'sala' },
           { x: 236, y: 41, w: 5, h: 22.5, nome: 'Arquibancada', tipo: 'escada', vertical: true },
           { x: 236, y: 70.5, w: 5, h: 30.5, nome: 'Arquibancada', tipo: 'escada', vertical: true },
-          { x: 220, y: 64.5, w: 8, h: 5, nome: '', tipo: 'acesso' },
-          { x: 219.5, y: 71, w: 8.5, h: 12, nome: 'Bloco C em obras', tipo: 'rotulo' }
+          // Caminho do vão dos bebedouros até a obra do Bloco C (a área da obra continua para a esquerda).
+          { x: 162, y: 44, w: 58, h: 50, nome: '', tipo: 'acesso' },
+          { x: 219.5, y: 63.5, w: 9, h: 7, nome: '', tipo: 'corredor' },
+          { x: 211.5, y: 52, w: 8, h: 30, nome: 'Bloco C em obras', tipo: 'rotulo' }
         ]
       }
     ]
@@ -145,7 +148,7 @@ export const LUGARES: Record<string, Lugar> = {
     nome: 'Bloco C',
     resumo: 'Em construção, ao lado do ginásio',
     tem: ['Prédio novo, ainda em obras'],
-    caixa: { x: 162, y: 44, w: 52, h: 50 },
+    caixa: { x: 162, y: 44, w: 58, h: 50 },
     mapeado: false,
     emObras: true,
     nota: 'O Bloco C ainda está em obras. A área marcada é a da obra, não o tamanho do prédio.',
