@@ -43,7 +43,8 @@ export interface Comodo {
     | 'rotulo'
     | 'cozinha'
     | 'balcao'
-    | 'mesa';
+    | 'mesa'
+    | 'mesaDePedra';
   /** Nome escrito de lado (cômodo comprido e estreito, como uma arquibancada). */
   vertical?: boolean;
   /** Onde escrever o nome, se não for no meio (ex.: salão com mesas no meio). */
@@ -198,19 +199,27 @@ export const LUGARES: Record<string, Lugar> = {
       }
     ]
   },
+  // Cantina: três pares de mesinhas de pedra redondas, com bancos em volta (como no protótipo do mapa).
   cantina: {
     ponto: 'cantina',
     nome: 'Cantina',
     resumo: 'Perto do estacionamento, à esquerda da rua interna',
-    tem: [],
-    caixa: { x: 112, y: 145, w: 13, h: 10 },
-    mapeado: false,
+    tem: ['Três pares de mesinhas de pedra'],
+    // Folga em volta (mais em cima, por causa do botão "Campus todo").
+    caixa: { x: 110, y: 140.5, w: 17, h: 15 },
+    enquadramentoProprio: true,
+    mapeado: true,
     andares: [
       {
         nome: 'Térreo',
         comodos: [
-          { x: 112, y: 145, w: 13, h: 3.5, nome: 'Balcão', tipo: 'apoio' },
-          { x: 112, y: 148.5, w: 13, h: 6.5, nome: 'Mesas', tipo: 'corredor' }
+          { x: 112, y: 145, w: 13, h: 10, nome: '', tipo: 'passeio' },
+          { x: 114.05, y: 145.6, w: 2.4, h: 2.4, nome: '', tipo: 'mesaDePedra' },
+          { x: 120.55, y: 145.6, w: 2.4, h: 2.4, nome: '', tipo: 'mesaDePedra' },
+          { x: 114.05, y: 148.8, w: 2.4, h: 2.4, nome: '', tipo: 'mesaDePedra' },
+          { x: 120.55, y: 148.8, w: 2.4, h: 2.4, nome: '', tipo: 'mesaDePedra' },
+          { x: 114.05, y: 152.0, w: 2.4, h: 2.4, nome: '', tipo: 'mesaDePedra' },
+          { x: 120.55, y: 152.0, w: 2.4, h: 2.4, nome: '', tipo: 'mesaDePedra' }
         ]
       }
     ]

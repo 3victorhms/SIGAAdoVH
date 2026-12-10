@@ -566,7 +566,8 @@ const COR_DO_COMODO: Record<NonNullable<Comodo['tipo']>, string> = {
   rotulo: 'none',
   cozinha: 'var(--laranja-fundo)',
   balcao: 'var(--azul-fundo)',
-  mesa: 'var(--superficie-2)'
+  mesa: 'var(--superficie-2)',
+  mesaDePedra: 'none'
 };
 
 /** Planta de dentro do prédio em foco: os cômodos do andar, com nome. Entra depois do zoom. */
@@ -595,7 +596,23 @@ function Planta({ lugar, comodos, fonte }: { lugar: Lugar; comodos: Comodo[]; fo
     <g className="planta">
       {comodos.map((c, i) => (
         <g key={i}>
-          {c.tipo !== 'rotulo' && (
+          {c.tipo === 'mesaDePedra' && (
+            // Mesinha de pedra redonda, com a roda de bancos em volta (tracejada).
+            <g>
+              <circle
+                cx={c.x + c.w / 2}
+                cy={c.y + c.h / 2}
+                r={Math.min(c.w, c.h) / 2}
+                fill="none"
+                stroke="var(--laranja)"
+                strokeWidth="1.5"
+                strokeDasharray="2.5 2.5"
+                vectorEffect="non-scaling-stroke"
+              />
+              <circle cx={c.x + c.w / 2} cy={c.y + c.h / 2} r={Math.min(c.w, c.h) * 0.3} fill="var(--laranja)" />
+            </g>
+          )}
+          {c.tipo !== 'rotulo' && c.tipo !== 'mesaDePedra' && (
             <rect
               x={c.x}
               y={c.y}
