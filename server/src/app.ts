@@ -224,6 +224,15 @@ export function criarApp({ config, fonte, sessoes, quadro, uso = new ContagemUso
     res.json(await sessao.emCache(`frequencia:${id}`, VALIDADE.notas, (c) => c.frequencia(id)));
   });
 
+  /** Notícias da turma já abertas (data e texto), para a página que junta as notícias de todas as turmas. */
+  api.get('/turmas/:id/noticias', exigirSessao, async (req, res) => {
+    const sessao = req.sessao!;
+    const id = String(req.params.id);
+    if (!(await turmasAtuais(sessao)).some((t) => t.id === id)) throw erros.naoEncontrado('Turma não encontrada.');
+    // Abrir cada notícia custa uma página do SIGAA: guarda por mais tempo que a lista de títulos.
+    res.json(await sessao.emCache(`noticias-completas:${id}`, 15 * MINUTO, (c) => c.noticias(id, true)));
+  });
+
   api.get('/turmas/:id/participantes', exigirSessao, async (req, res) => {
     const sessao = req.sessao!;
     const id = String(req.params.id);
@@ -348,6 +357,11 @@ export function criarApp({ config, fonte, sessoes, quadro, uso = new ContagemUso
     if (codigo && !/^[\w.-]{1,30}$/.test(codigo)) throw erros.invalido('Código inválido.');
     const pedido = { curso: curso || null, codigo: codigo || null };
     res.json(await req.sessao!.emCache(`estrutura:${curso}:${codigo}`, VALIDADE.turmas, (c) => c.estrutura(pedido)));
+  });
+
+  /** Turmas de todos os anos (só a lista, sem notas), para o progresso no curso. */
+  api.get('/turmas-de-todos-os-anos', exigirSessao, async (req, res) => {
+    res.json(await req.sessao!.emCache('turmas-todas', VALIDADE.turmas, (c) => c.turmasDeTodosOsAnos()));
   });
 
   /** ?ano=2025 para o boletim de um ano anterior; sem ano, o ano atual. */

@@ -77,23 +77,39 @@ function turmas(): Turma[] {
   }));
 }
 
-/** Anos anteriores: as mesmas disciplinas na 2ª (2025) e na 1ª série (2024), ids 2xx e 1xx. */
-const ANTERIORES: [ano: string, prefixo: string, serie: string][] = [
-  ['2025', '2', '2ª'],
-  ['2024', '1', '1ª']
+/** Disciplinas da 2ª série no exemplo (a 1ª está na estrutura curricular). Química é a 9ª: em 2025 precisou da R2. */
+const SEGUNDO_ANO: [codigo: string, nome: string, ch: number][] = [
+  ['7FG.155', 'Matemática — 2ª série', 160],
+  ['7FG.156', 'Língua Portuguesa — 2ª série', 80],
+  ['7FG.157', 'Física — 2ª série', 120],
+  ['7FG.158', 'Biologia — 2ª série', 80],
+  ['7FG.159', 'Geografia — 2ª série', 80],
+  ['7DSIS.016', 'Programação Orientada a Objetos', 160],
+  ['7DSIS.017', 'Banco de Dados', 120],
+  ['7DSIS.018', 'Programação para Web II', 80],
+  ['7FG.160', 'Química — 2ª série', 80],
+  ['7FG.161', 'Língua Estrangeira: Inglês — 2ª série', 80],
+  ['7FG.162', 'Educação Física — 2ª série', 80]
 ];
 
+/** Anos anteriores: as disciplinas da 1ª série (2024, ids 1xx) e da 2ª (2025, ids 2xx), já encerradas. */
 function turmasDeTodosOsAnos(): Turma[] {
-  const antigas = ANTERIORES.flatMap(([ano, prefixo, serie]) =>
-    turmas()
-      .filter((t) => t.id !== '304' && t.id !== '313')
-      .map((t) => ({
-        ...t,
-        id: prefixo + t.id.slice(1),
-        nome: t.nome.replace('3ª série', `${serie} série`),
-        periodo: ano,
-        faixas: []
-      }))
+  const anteriores: [ano: string, prefixo: string, lista: [string, string, number][]][] = [
+    ['2025', '2', SEGUNDO_ANO],
+    ['2024', '1', ESTRUTURA.anos[0]!.disciplinas.map((d) => [d.codigo, d.nome, d.cargaHoraria ?? 80] as [string, string, number])]
+  ];
+  const antigas = anteriores.flatMap(([ano, prefixo, lista]) =>
+    lista.map(([codigo, nome, ch], i): Turma => ({
+      id: prefixo + String(i + 1).padStart(2, '0'),
+      codigo,
+      nome,
+      numeroTurma: '01',
+      area: codigo.includes('DSIS') ? 'tecnica' : 'geral',
+      cargaHoraria: ch,
+      periodo: ano,
+      horarioOriginal: '',
+      faixas: []
+    }))
   );
   return [...turmas(), ...antigas];
 }
@@ -268,6 +284,7 @@ const ESTRUTURA: EstruturaCurricular = {
         ['7FG.148', 'Biologia — 1ª série', 120]
       ].map(([codigo, nome, ch]) => ({ codigo: codigo as string, nome: nome as string, cargaHoraria: ch as number }))
     },
+    { ano: 2, disciplinas: SEGUNDO_ANO.map(([codigo, nome, ch]) => ({ codigo, nome, cargaHoraria: ch })) },
     { ano: 3, disciplinas: TURMAS.map(([, codigo, nome, , , ch]) => ({ codigo, nome: formatarNome(nome), cargaHoraria: ch })) }
   ]
 };
@@ -275,6 +292,51 @@ const ESTRUTURA: EstruturaCurricular = {
 function data(dia: number, mes: number, hora = 23, min = 59): string {
   return new Date(2026, mes - 1, dia, hora, min).toISOString();
 }
+
+/** Data de alguns dias atrás, às tantas horas (para as notícias do exemplo parecerem recentes). */
+function haDias(dias: number, hora: number): string {
+  const d = new Date();
+  d.setDate(d.getDate() - dias);
+  d.setHours(hora, 12, 0, 0);
+  return d.toISOString();
+}
+
+/** Notícias inventadas, das mais recentes para as mais antigas (como o SIGAA lista). */
+const NOTICIAS: Record<string, { id: string; titulo: string; dias: number; hora: number; texto: string }[]> = {
+  '304': [
+    {
+      id: 'n1',
+      titulo: 'Atividade 05 — Apresentação',
+      dias: 0,
+      hora: 10,
+      texto: 'As apresentações da Atividade 05 serão na próxima aula, em ordem de chamada. Cada grupo tem 10 minutos.'
+    },
+    {
+      id: 'n2',
+      titulo: 'Planejamento — Próximas aulas',
+      dias: 6,
+      hora: 14,
+      texto: 'Nas próximas duas semanas vamos ver segurança com Spring Security e testes. O roteiro está na aba Arquivos.'
+    }
+  ],
+  '309': [
+    {
+      id: 'n3',
+      titulo: 'Seminário de polímeros: ordem dos grupos',
+      dias: 1,
+      hora: 19,
+      texto: 'A ordem das apresentações do seminário foi sorteada em sala. Quem faltou confira a lista no mural do laboratório.'
+    },
+    {
+      id: 'n4',
+      titulo: 'Uso obrigatório de jaleco no laboratório',
+      dias: 9,
+      hora: 8,
+      texto: 'A partir da próxima prática, só entra no laboratório quem estiver de jaleco e sapato fechado.'
+    }
+  ],
+  '307': [{ id: 'n5', titulo: 'Leitura para a próxima aula', dias: 3, hora: 16, texto: 'Leiam o capítulo 4 do livro (Era Vargas) antes da aula de quarta.' }]
+};
 
 const ATIVIDADES: Atividade[] = [
   {
@@ -357,15 +419,11 @@ class ContaFicticia implements ContaSigaa {
     return this.ok(this.ativo ? ATIVIDADES : []);
   }
 
-  async noticias(turmaId: string) {
+  async noticias(turmaId: string, completas = false) {
     this.existe(turmaId);
+    const lista = NOTICIAS[turmaId] ?? [];
     return this.ok(
-      turmaId === '304'
-        ? [
-            { id: 'n1', titulo: 'Atividade 05 — Apresentação' },
-            { id: 'n2', titulo: 'Planejamento — Próximas aulas' }
-          ]
-        : []
+      lista.map((n) => (completas ? { id: n.id, titulo: n.titulo, data: haDias(n.dias, n.hora), texto: n.texto } : { id: n.id, titulo: n.titulo }))
     );
   }
 

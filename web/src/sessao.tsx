@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import type { Aluno, RespostaSessao } from 'compartilhado';
 import { api, ErroDaApi, quandoPerderSessao } from './api';
 import { recarregarTarefas } from './tarefas';
+import { recarregarLidas } from './noticiasLidas';
 import { appInstalado, definirDono, estaEmCopia, lerCopia, limparDados, preencherComCopia, usarSoACopia } from './dados';
 
 interface EstadoSessao {
@@ -87,6 +88,7 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
     definirDono(null);
     apagarDoAparelho();
     recarregarTarefas();
+    recarregarLidas();
     setCopiaDe(null);
     setAluno(null);
   }, []);

@@ -76,6 +76,10 @@ export interface Atividade {
 export interface Noticia {
   id: string;
   titulo: string;
+  /** Só quando a notícia foi aberta (página "Notícias das turmas"): quando o professor publicou (ISO). */
+  data?: string | null;
+  /** Só quando a notícia foi aberta: o texto, sem formatação. */
+  texto?: string | null;
 }
 
 export interface Anexo {

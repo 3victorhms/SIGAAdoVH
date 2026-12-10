@@ -136,6 +136,10 @@ export function Inicio() {
             <Link to="/tarefas" style={{ display: 'inline-block', marginTop: 8 }}>
               Abrir A fazer, com as suas tarefas
             </Link>
+            <br />
+            <Link to="/noticias" style={{ display: 'inline-block', marginTop: 8 }}>
+              Ver as notícias de todas as turmas
+            </Link>
           </div>
         </aside>
       </div>

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
-import type { RespostaInicio, RespostaNotas, RespostaTurma } from 'compartilhado';
+import type { Noticia, RespostaInicio, RespostaNotas, RespostaTurma } from 'compartilhado';
 import { criarApp } from './app.js';
 import { lerConfig } from './config.js';
 import { erros } from './erros.js';
@@ -154,6 +154,17 @@ describe('dados', () => {
     expect((await request(app).get('/api/turmas/999').set('Cookie', c)).status).toBe(404);
   });
 
+  it('notícias abertas da turma trazem data e texto; a lista da turma, só títulos', async () => {
+    const { app } = montar();
+    const c = await entrar(app);
+    const abertas = (await request(app).get('/api/turmas/304/noticias').set('Cookie', c)).body as Noticia[];
+    expect(abertas[0]).toMatchObject({ id: 'n1', titulo: expect.any(String), texto: expect.any(String) });
+    expect(Number.isNaN(Date.parse(abertas[0]!.data!))).toBe(false);
+    const turma = (await request(app).get('/api/turmas/304').set('Cookie', c)).body as RespostaTurma;
+    expect(turma.noticias.ok && turma.noticias.dados[0]).toEqual({ id: 'n1', titulo: abertas[0]!.titulo });
+    expect((await request(app).get('/api/turmas/999/noticias').set('Cookie', c)).status).toBe(404);
+  });
+
   it('notas e faltas de todas as turmas', async () => {
     const { app } = montar();
     const c = await entrar(app);
@@ -172,7 +183,11 @@ describe('dados', () => {
     const p = (await request(app).get('/api/turmas/304/participantes').set('Cookie', c)).body;
     expect(p.discentes.length).toBeGreaterThan(0);
     const e = (await request(app).get('/api/estrutura').set('Cookie', c)).body;
-    expect(e.estrutura.anos.length).toBe(2);
+    expect(e.estrutura.anos.length).toBe(3);
+    const todas = (await request(app).get('/api/turmas-de-todos-os-anos').set('Cookie', c)).body as { codigo: string; periodo: string }[];
+    // As turmas dos anos anteriores do exemplo seguem a estrutura: a 1ª série dela está toda em 2024.
+    const de2024 = new Set(todas.filter((t) => t.periodo === '2024').map((t) => t.codigo));
+    expect(e.estrutura.anos[0].disciplinas.every((d: { codigo: string }) => de2024.has(d.codigo))).toBe(true);
     expect(e.codigoDoAluno).toBe(e.estrutura.codigo);
     const outra = (await request(app).get('/api/estrutura?curso=11').set('Cookie', c)).body;
     expect(outra.curso).toBe('11');

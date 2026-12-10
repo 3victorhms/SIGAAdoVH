@@ -53,6 +53,11 @@ export function Estrutura() {
             {dados.estrutura.turno ? ` · ${dados.estrutura.turno}` : ''}
           </p>
         )}
+        {ehDoAluno && (
+          <Link to="/progresso" style={{ display: 'inline-block', marginTop: 6 }}>
+            Ver quanto do curso você já fez
+          </Link>
+        )}
       </div>
 
       {opcoes && (opcoes.cursos.length > 1 || opcoes.versoes.length > 1) && (

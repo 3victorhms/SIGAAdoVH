@@ -35,7 +35,8 @@ export interface ContaSigaa {
   aluno(): Promise<Aluno>;
   turmas(): Promise<Turma[]>;
   atividades(): Promise<Atividade[]>;
-  noticias(turmaId: string): Promise<Noticia[]>;
+  /** Com `completas`, abre as mais recentes para trazer data e texto (uma página do SIGAA por notícia). */
+  noticias(turmaId: string, completas?: boolean): Promise<Noticia[]>;
   topicos(turmaId: string): Promise<Topico[]>;
   tarefas(turmaId: string): Promise<Tarefa[]>;
   notas(turmaId: string): Promise<GrupoNotas[]>;

@@ -33,6 +33,9 @@ import { PORTAL, itensDoMenu } from './portal.js';
 import { emitirDeclaracao, lerBoletimOficial, lerCalendario, lerEstrutura, type Documento, type NavegadorComArquivo, type PedidoEstrutura } from './telas.js';
 import type { ArquivoBaixado, ContaSigaa, FonteSigaa } from './tipos.js';
 
+/** Quantas notícias de cada turma abrir (as mais recentes) na página que junta as notícias. */
+const NOTICIAS_ABERTAS = 8;
+
 /** Disciplinas da formação geral têm código "7FG.*"; as demais (7DSIS.*, 7EDF.*…) são técnicas. */
 const CODIGO_GERAL = /^\d*FG\./i;
 
@@ -170,10 +173,28 @@ class ContaReal implements ContaSigaa {
     }
   }
 
-  async noticias(turmaId: string): Promise<Noticia[]> {
-    const lista = await this.comCurso(turmaId, (c) => c.getNews());
-    // A data de cada notícia exige abrir a notícia; aqui só os títulos.
-    return lista.map((n) => ({ id: n._instanceIndentifier, titulo: n.title }));
+  async noticias(turmaId: string, completas = false): Promise<Noticia[]> {
+    return this.comCurso(turmaId, async (c) => {
+      const lista = await c.getNews();
+      // A data e o texto exigem abrir cada notícia; sem `completas`, só os títulos.
+      const saida: Noticia[] = [];
+      for (const [i, n] of lista.entries()) {
+        const base: Noticia = { id: n._instanceIndentifier, titulo: n.title };
+        if (!completas || i >= NOTICIAS_ABERTAS) {
+          saida.push(base);
+          continue;
+        }
+        try {
+          const data = await n.getDate();
+          const texto = (await n.getContent()).replace(/\n{3,}/g, '\n\n').trim();
+          saida.push({ ...base, data: isNaN(data.getTime()) ? null : data.toISOString(), texto: texto.slice(0, 4000) });
+        } catch {
+          // Uma notícia que não abre não derruba as outras: fica só com o título.
+          saida.push({ ...base, data: null, texto: null });
+        }
+      }
+      return saida;
+    });
   }
 
   async topicos(turmaId: string): Promise<Topico[]> {
