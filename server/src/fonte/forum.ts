@@ -184,6 +184,92 @@ export async function formatoDoForum(nav: Navegador): Promise<string[]> {
   } else {
     linhas.push('formulário de resposta: nenhum');
   }
+
+  // "Visualizar todos os tópicos": a lista completa, a busca e a paginação dela.
+  const todosOnclick = todos.attr('onclick');
+  if (todosOnclick) {
+    const lista = await clicar(nav, await nav.get(PORTAL), todosOnclick);
+    linhas.push('');
+    linhas.push(`página "todos os tópicos": ${caminho(lista)}`);
+    const tab = tabelaDeTopicos(lista);
+    if (tab) {
+      const linhasLista = linhasDe(tab);
+      linhas.push(`tabela: ${descrever(lista, tab[0])}`);
+      linhas.push(
+        `colunas: ${tab
+          .find('th')
+          .map((_: number, th: El) => limpo(lista.$(th).text()))
+          .get()
+          .join(' | ')}`
+      );
+      linhas.push(`linhas: ${linhasLista.length}`);
+      if (linhasLista.length) {
+        linhas.push('primeira linha:');
+        linhas.push(...esqueleto(lista, linhasLista[0], 1, 5));
+      }
+      const busca = lista.$('input[type="text"]').first();
+      if (busca.length) {
+        linhas.push(`busca: ${descrever(lista, busca.closest('form')[0])}`);
+        busca
+          .closest('form')
+          .find('input, button, select')
+          .each((_: number, c: El) => {
+            linhas.push(`  ${descrever(lista, c)}`);
+          });
+      }
+      linhas.push(...paginacaoDe(lista, 'paginação da lista'));
+
+      // O tópico com mais respostas, para ver a paginação das mensagens.
+      let maior: El | null = null;
+      let maiorN = -1;
+      linhasLista.each((_: number, tr: El) => {
+        const n = Number(limpo(lista.$(tr).children('td').eq(2).text())) || 0;
+        if (n > maiorN && lista.$(tr).find('a[onclick]').length) {
+          maior = tr;
+          maiorN = n;
+        }
+      });
+      if (maior) {
+        const grande = await clicar(nav, lista, lista.$(maior).find('a[onclick]').first().attr('onclick')!);
+        linhas.push('');
+        linhas.push(`tópico com mais respostas (${String(maiorN).replace(/\d/g, '9')}): mensagens nesta página ${grande.$('table.formulario').length}`);
+        linhas.push(...paginacaoDe(grande, 'paginação das mensagens'));
+      }
+    } else {
+      linhas.push('tabela de tópicos: não encontrada');
+    }
+  }
+
+  // "Cadastrar novo tópico": só abre o formulário para ver os campos. Nada é enviado.
+  const novoOnclick = novo.attr('onclick');
+  if (novoOnclick) {
+    const form = await clicar(nav, await nav.get(PORTAL), novoOnclick);
+    linhas.push('');
+    linhas.push(`página "novo tópico": ${caminho(form)} (só aberta, nada enviado)`);
+    const campo = form.$('textarea').first();
+    const f = campo.length ? campo.closest('form') : null;
+    if (f?.length) {
+      linhas.push(`formulário: ${descrever(form, f[0])}`);
+      f.find('input, textarea, select, button').each((_: number, c: El) => {
+        linhas.push(`  ${descrever(form, c)}`);
+      });
+    } else {
+      linhas.push('formulário: não encontrado');
+    }
+  }
+  return linhas;
+}
+
+/** O que há em volta do "Página x / y": os links de outras páginas (setas, números) e como mudam de página. */
+function paginacaoDe(p: Page, nome: string): string[] {
+  const alvo = p
+    .$('*')
+    .filter((_: number, e: El) => /^\s*P[aá]gina\s+\d+\s*\/\s*\d+\s*$/i.test(textoProprio(p, e)))
+    .first();
+  if (!alvo.length) return [`${nome}: nenhuma`];
+  const linhas = [`${nome}: ${descrever(p, alvo[0])} texto "${limpo(textoProprio(p, alvo[0])).replace(/\d+/g, '9')}"`];
+  const caixa = alvo.parent();
+  linhas.push(...esqueleto(p, caixa[0], 1, 3));
   return linhas;
 }
 

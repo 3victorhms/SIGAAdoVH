@@ -25,6 +25,16 @@ const TOPICO = `<table class="formulario"><tr class="cabecalho"><td>18/11/2026 1
 <input type="submit" name="formResposta:postar" value="Postar Mensagem"><input type="hidden" name="javax.faces.ViewState" value="j_id12">
 </form>`;
 
+const TODOS = `<form id="formLista" name="formLista" method="post" action="/sigaa/portais/discente/discente.jsf">
+<input type="text" name="formLista:busca"><input type="submit" name="formLista:buscar" value="Buscar">
+<table class="listagem"><tr><th>Título</th><th>Autor</th><th>Respostas</th><th>Última postagem</th><th></th></tr>
+<tr><td><a href="#" onclick="jsfcljs(document.getElementById('formLista'),{'formLista:ver':'formLista:ver','idForumMensagem':'4813'},'');return false">Tópico grande de exemplo</a></td><td>FULANO GRANDE</td><td>67</td><td>17/11/2026 21:55</td><td></td></tr>
+</table></form>`;
+
+const NOVO = `<form id="formNovo" name="formNovo" method="post" action="/sigaa/portais/discente/discente.jsf">
+<input type="text" name="formNovo:titulo"><textarea name="formNovo:conteudo"></textarea>
+<input type="submit" name="formNovo:cadastrar" value="Cadastrar Tópico"><input type="submit" name="formNovo:voltar" value="<< Voltar"></form>`;
+
 describe('formato do fórum (diagnóstico)', () => {
   it('mostra a estrutura sem mensagens, nomes nem matrículas', async () => {
     const pedidos: string[] = [];
@@ -35,6 +45,8 @@ describe('formato do fórum (diagnóstico)', () => {
       },
       post: async (c, valores) => {
         pedidos.push('POST ' + c + ' ' + Object.keys(valores).join(','));
+        if ('formForum:todos' in valores) return pagina(TODOS, 'https://sig.cefetmg.br/sigaa/portais/discente/discente.jsf');
+        if ('formForum:novo' in valores) return pagina(NOVO, 'https://sig.cefetmg.br/sigaa/portais/discente/discente.jsf');
         return pagina(TOPICO, 'https://sig.cefetmg.br/sigaa/cv/forum/topico.jsf');
       }
     };
@@ -47,8 +59,14 @@ describe('formato do fórum (diagnóstico)', () => {
     expect(linhas).toContain('value="Postar Mensagem"');
     expect(linhas).toContain('texto "Página 9 / 9"');
     expect(pedidos[1]).toContain('idTopico');
+    expect(linhas).toContain('colunas: Título | Autor | Respostas | Última postagem |');
+    expect(linhas).toContain('name=formLista:busca');
+    expect(linhas).toContain('value="Cadastrar Tópico"');
+    expect(linhas).toContain('(só aberta, nada enviado)');
+    // Nenhum envio do formulário de novo tópico.
+    expect(pedidos.some((p) => p.includes('formNovo:cadastrar'))).toBe(false);
 
-    for (const segredo of ['FULANA', 'EXEMPLO', '20209990001', 'secret', 'Mensagem secreta', '4812', '18/11/2026']) {
+    for (const segredo of ['FULANA', 'FULANO', 'EXEMPLO', 'GRANDE', '20209990001', 'secret', 'Mensagem secreta', '4812', '4813', '18/11/2026', '17/11/2026']) {
       expect(linhas).not.toContain(segredo);
     }
   });
