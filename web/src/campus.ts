@@ -28,7 +28,24 @@ export interface Comodo {
   w: number;
   h: number;
   nome: string;
-  tipo?: 'sala' | 'lab' | 'banheiro' | 'escada' | 'apoio' | 'quadra' | 'corredor' | 'passeio' | 'jardim' | 'acesso' | 'predio' | 'rotulo';
+  tipo?:
+    | 'sala'
+    | 'lab'
+    | 'banheiro'
+    | 'escada'
+    | 'apoio'
+    | 'quadra'
+    | 'corredor'
+    | 'passeio'
+    | 'jardim'
+    | 'acesso'
+    | 'predio'
+    | 'rotulo'
+    | 'cozinha'
+    | 'balcao'
+    | 'mesa';
+  /** Onde escrever o nome, se não for no meio (ex.: salão com mesas no meio). */
+  rotulo?: [number, number];
 }
 
 export interface Andar {
@@ -49,6 +66,8 @@ export interface Lugar {
   mapeado: boolean;
   /** De onde vem o desenho, quando não é exemplo nem mapeamento completo. */
   nota?: string;
+  /** O zoom enquadra só a caixa, na proporção dela (prédio em pé), em vez da proporção do mapa. */
+  enquadramentoProprio?: boolean;
 }
 
 /** Linha de salas iguais lado a lado (para montar os exemplos). */
@@ -162,29 +181,79 @@ export const LUGARES: Record<string, Lugar> = {
       }
     ]
   },
-  // Do projeto do edital (planta de implantação, CEFET-MG, 25/06/2024, rev. 13/08/2024): prédio de
-  // 15,30 × 30,30 m, passeio de 1,50 m (2,55 m a oeste), jardim até a Rua 31 de Março com o portão de
-  // carga e descarga e o de saída de resíduos. Escala do desenho: ~1,58 unidade por metro.
+  // Do edital do restaurante (CEFET-MG, 2024): planta de implantação (prédio de 15,30 × 30,30 m entre o
+  // Bloco B e a Rua 31 de Março) e planta baixa (salão de 113 lugares, cozinha, câmaras, banheiros). A planta
+  // baixa vem deitada; aqui está girada como o prédio fica no terreno: salão para o lado do campus (oeste),
+  // hall de entrada ao sul, saída de usuários ao norte e área de serviço para a Rua 31 de Março (leste).
+  // Escala do desenho: ~1,58 unidade por metro.
   restaurante: {
     ponto: 'restaurante',
     nome: 'Restaurante',
     resumo: 'Em projeto: entre o Bloco B e a Rua 31 de Março',
-    tem: ['Prédio de 15,3 × 30,3 m', 'Portão de carga e descarga e saída de resíduos pela Rua 31 de Março'],
-    caixa: { x: 296, y: 162, w: 55, h: 57 },
+    tem: [
+      'Salão de refeições com 113 lugares e buffet',
+      'Hall de entrada ao sul; saída de usuários ao norte, para o lado do Bloco B',
+      'Banheiros (com PcD) junto ao hall',
+      'Cozinha, câmaras frias, estoque e lavagem do lado da Rua 31 de Março'
+    ],
+    caixa: { x: 307, y: 164, w: 30, h: 54 },
+    enquadramentoProprio: true,
     mapeado: true,
-    nota: 'Desenho do projeto do edital de 2024: contorno do prédio e acessos. A divisão de dentro não foi publicada.',
+    nota: 'Planta baixa do projeto do edital de 2024. O restaurante ainda não foi construído.',
     andares: [
       {
         nome: 'Térreo',
         comodos: [
-          { x: 296, y: 164.6, w: 14, h: 2.4, nome: '', tipo: 'passeio' },
           { x: 306, y: 164.6, w: 30.4, h: 52.8, nome: '', tipo: 'passeio' },
-          { x: 310, y: 167, w: 24, h: 48, nome: 'Restaurante estudantil', tipo: 'predio' },
-          { x: 336.4, y: 164.6, w: 14.6, h: 52.8, nome: '', tipo: 'jardim' },
+          { x: 310, y: 167, w: 24, h: 48, nome: '', tipo: 'predio' },
+          { x: 310.0, y: 167.0, w: 14.3, h: 38.38, nome: 'Salão de refeições', tipo: 'sala', rotulo: [319.4, 180] },
+          { x: 310.0, y: 205.38, w: 9.6, h: 9.62, nome: 'Hall de entrada', tipo: 'apoio' },
+          { x: 320.77, y: 212.28, w: 3.53, h: 2.72, nome: 'WC PcD fem.', tipo: 'banheiro' },
+          { x: 324.43, y: 212.28, w: 3.17, h: 2.72, nome: 'WC PcD masc.', tipo: 'banheiro' },
+          { x: 320.77, y: 210.25, w: 6.83, h: 1.9, nome: '', tipo: 'corredor' },
+          { x: 320.77, y: 205.56, w: 3.53, h: 4.62, nome: 'WC fem.', tipo: 'banheiro' },
+          { x: 324.43, y: 205.56, w: 3.17, h: 4.62, nome: 'WC masc.', tipo: 'banheiro' },
+          { x: 327.85, y: 209.87, w: 3.05, h: 5.13, nome: 'Banho fem.', tipo: 'banheiro' },
+          { x: 331.03, y: 209.87, w: 2.97, h: 5.13, nome: 'Banho masc.', tipo: 'banheiro' },
+          { x: 329.76, y: 207.71, w: 4.24, h: 2.16, nome: '', tipo: 'corredor' },
+          { x: 329.76, y: 205.56, w: 4.24, h: 2.16, nome: 'DML', tipo: 'cozinha' },
+          { x: 324.55, y: 202.0, w: 3.05, h: 3.25, nome: 'Câmara hortifruti', tipo: 'cozinha' },
+          { x: 324.55, y: 199.34, w: 3.56, h: 2.41, nome: 'Antecâmara', tipo: 'cozinha' },
+          { x: 324.55, y: 195.91, w: 3.05, h: 3.3, nome: 'Câmara fria', tipo: 'cozinha' },
+          { x: 324.55, y: 186.19, w: 3.81, h: 9.47, nome: 'Estoque', tipo: 'cozinha' },
+          { x: 327.98, y: 182.33, w: 1.78, h: 23.05, nome: 'Corredor', tipo: 'corredor' },
+          { x: 329.76, y: 201.37, w: 4.24, h: 3.88, nome: 'Recepção', tipo: 'cozinha' },
+          { x: 329.89, y: 195.66, w: 4.11, h: 3.68, nome: 'Açougue', tipo: 'cozinha' },
+          { x: 329.89, y: 190.07, w: 4.11, h: 4.19, nome: 'Nutricionista', tipo: 'cozinha' },
+          { x: 329.89, y: 184.87, w: 4.11, h: 4.95, nome: 'Saladas', tipo: 'cozinha' },
+          { x: 324.55, y: 176.59, w: 9.45, h: 9.59, nome: 'Cozinha', tipo: 'cozinha' },
+          { x: 324.55, y: 167.1, w: 3.81, h: 9.39, nome: 'Lavagem de louças', tipo: 'cozinha' },
+          { x: 328.49, y: 174.46, w: 5.51, h: 2.03, nome: '', tipo: 'corredor' },
+          { x: 328.62, y: 170.53, w: 5.38, h: 3.81, nome: 'Lavagem de panelas', tipo: 'cozinha' },
+          { x: 328.62, y: 167.1, w: 5.38, h: 3.3, nome: 'Resíduos', tipo: 'cozinha' },
+          { x: 320.49, y: 191.98, w: 1.65, h: 8.25, nome: 'Buffet', tipo: 'balcao' },
+          { x: 310.71, y: 201.83, w: 2.54, h: 1.12, nome: '', tipo: 'mesa' },
+          { x: 310.71, y: 198.15, w: 2.54, h: 1.12, nome: '', tipo: 'mesa' },
+          { x: 310.71, y: 194.46, w: 2.54, h: 1.12, nome: '', tipo: 'mesa' },
+          { x: 310.71, y: 190.78, w: 2.54, h: 1.12, nome: '', tipo: 'mesa' },
+          { x: 310.71, y: 187.41, w: 2.54, h: 1.12, nome: '', tipo: 'mesa' },
+          { x: 310.71, y: 183.75, w: 2.54, h: 1.12, nome: '', tipo: 'mesa' },
+          { x: 310.71, y: 180.07, w: 2.54, h: 1.12, nome: '', tipo: 'mesa' },
+          { x: 310.71, y: 176.49, w: 2.54, h: 1.12, nome: '', tipo: 'mesa' },
+          { x: 310.71, y: 172.81, w: 2.54, h: 1.12, nome: '', tipo: 'mesa' },
+          { x: 310.71, y: 169.06, w: 2.54, h: 1.12, nome: '', tipo: 'mesa' },
+          { x: 315.54, y: 201.7, w: 2.54, h: 1.12, nome: '', tipo: 'mesa' },
+          { x: 315.54, y: 197.94, w: 2.54, h: 1.12, nome: '', tipo: 'mesa' },
+          { x: 315.54, y: 194.21, w: 2.54, h: 1.12, nome: '', tipo: 'mesa' },
+          { x: 315.54, y: 190.53, w: 2.54, h: 1.12, nome: '', tipo: 'mesa' },
+          { x: 315.54, y: 186.98, w: 2.54, h: 1.12, nome: '', tipo: 'mesa' },
+          { x: 315.54, y: 180.83, w: 2.54, h: 1.12, nome: '', tipo: 'mesa' },
+          { x: 315.54, y: 177.08, w: 2.54, h: 1.12, nome: '', tipo: 'mesa' },
+          { x: 315.54, y: 173.32, w: 2.54, h: 1.12, nome: '', tipo: 'mesa' },
+          { x: 315.54, y: 169.54, w: 2.54, h: 1.12, nome: '', tipo: 'mesa' },
+
           { x: 336.4, y: 173.8, w: 14.6, h: 4.6, nome: '', tipo: 'acesso' },
-          { x: 336.4, y: 179.5, w: 14.6, h: 8, nome: 'Carga e descarga', tipo: 'rotulo' },
-          { x: 336.4, y: 201.8, w: 14.6, h: 4.6, nome: '', tipo: 'acesso' },
-          { x: 336.4, y: 207, w: 14.6, h: 8, nome: 'Saída de resíduos', tipo: 'rotulo' }
+          { x: 336.4, y: 201.8, w: 14.6, h: 4.6, nome: '', tipo: 'acesso' }
         ]
       }
     ]
@@ -200,7 +269,8 @@ export const PROPORCAO = 358 / 276;
 export const CAMPUS_TODO = { x: 0, y: 0, w: 358, h: 276 };
 
 /** Enquadramento do zoom: o prédio com pouca folga (os blocos são compridos), na proporção do desenho. */
-export function enquadrar(c: Lugar['caixa']) {
+export function enquadrar(c: Lugar['caixa'], proprio = false) {
+  if (proprio) return { x: c.x - 1, y: c.y - 1, w: c.w + 2, h: c.h + 2 };
   const w = Math.max(c.w * 1.08, c.h * 1.18 * PROPORCAO, 44);
   const h = w / PROPORCAO;
   return { x: c.x + c.w / 2 - w / 2, y: c.y + c.h / 2 - h / 2, w, h };

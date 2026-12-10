@@ -305,7 +305,7 @@ function MapaComZoom({
 }) {
   const [andar, setAndar] = useState(0);
   useEffect(() => setAndar(0), [foco]);
-  const alvo = foco ? enquadrar(foco.caixa) : CAMPUS_TODO;
+  const alvo = foco ? enquadrar(foco.caixa, foco.enquadramentoProprio) : CAMPUS_TODO;
   const caixa = useCaixaAnimada(alvo);
   const andares = foco?.andares ?? [];
   // Largura do desenho na tela: o texto da planta fica com ~12 px, no celular ou no computador.
@@ -318,7 +318,9 @@ function MapaComZoom({
     obs.observe(el);
     return () => obs.disconnect();
   }, []);
-  const fonte = 12 / (largura / alvo.w);
+  // Prédio em pé (enquadramento próprio): o desenho fica mais alto, até 72% da tela.
+  const alturaMax = typeof window === 'undefined' ? 600 : window.innerHeight * 0.72;
+  const fonte = 12 / Math.min(largura / alvo.w, alturaMax / alvo.h);
 
   return (
     <section className="cartao mapa-moldura" style={{ padding: 10 }}>
@@ -425,7 +427,7 @@ export function MapaCampus({
       viewBox={`${caixa.x} ${caixa.y} ${caixa.w} ${caixa.h}`}
       role={aoEscolher ? 'group' : 'img'}
       aria-label={descricao}
-      style={{ display: 'block', width: '100%', height: 'auto', aspectRatio: '358 / 276' }}
+      style={{ display: 'block', width: '100%', height: 'auto', aspectRatio: `${caixa.w} / ${caixa.h}`, maxHeight: '72vh' }}
     >
       <polygon points="10,239 182,10 294,10 294,109 351,109 351,239" fill="var(--superficie-2)" stroke="var(--borda)" strokeWidth="1.5" {...fino} />
       <g className={foco ? 'mapa-fundo' : undefined}>
@@ -515,13 +517,19 @@ const COR_DO_COMODO: Record<NonNullable<Comodo['tipo']>, string> = {
   jardim: 'var(--verde-fundo)',
   acesso: 'var(--laranja-fundo)',
   predio: 'var(--azul-fundo)',
-  rotulo: 'none'
+  rotulo: 'none',
+  cozinha: 'var(--laranja-fundo)',
+  balcao: 'var(--azul-fundo)',
+  mesa: 'var(--superficie-2)'
 };
 
 /** Planta de dentro do prédio em foco: os cômodos do andar, com nome. Entra depois do zoom. */
 function Planta({ lugar, comodos, fonte }: { lugar: Lugar; comodos: Comodo[]; fonte: number }) {
-  // Cômodo baixo: a letra diminui para caber na altura.
-  const tamanho = (c: Comodo) => Math.min(c.tipo === 'corredor' ? fonte * 0.85 : fonte, c.h * 0.42);
+  // Cômodo pequeno: a letra diminui para caber na altura e para a palavra mais longa caber na largura.
+  const tamanho = (c: Comodo) => {
+    const palavra = Math.max(...c.nome.split(' ').map((p) => p.length), 1);
+    return Math.min(c.tipo === 'corredor' ? fonte * 0.85 : fonte, c.h * 0.42, c.rotulo ? Infinity : (c.w * 0.92) / (palavra * 0.56));
+  };
   const f = fonte;
   if (comodos.length === 0) {
     const { x, y, w, h } = lugar.caixa;
@@ -556,8 +564,8 @@ function Planta({ lugar, comodos, fonte }: { lugar: Lugar; comodos: Comodo[]; fo
           )}
           {c.nome && (c.tipo !== 'corredor' || c.h > f * 1.4) && (
             <text
-              x={c.x + c.w / 2}
-              y={c.y + c.h / 2}
+              x={c.rotulo?.[0] ?? c.x + c.w / 2}
+              y={c.rotulo?.[1] ?? c.y + c.h / 2}
               textAnchor="middle"
               dominantBaseline="central"
               fontSize={tamanho(c)}
@@ -567,15 +575,15 @@ function Planta({ lugar, comodos, fonte }: { lugar: Lugar; comodos: Comodo[]; fo
                   ? 'var(--texto-mais-apagado)'
                   : c.tipo === 'apoio'
                     ? 'var(--verde)'
-                    : c.tipo === 'rotulo'
+                    : c.tipo === 'rotulo' || c.tipo === 'cozinha'
                       ? 'var(--laranja-texto)'
                       : c.tipo === 'predio'
                         ? 'var(--azul-claro)'
                         : 'var(--texto-suave)'
               }
             >
-              {quebrar(c.nome, c.w, tamanho(c)).map((linha, j, todas) => (
-                <tspan key={j} x={c.x + c.w / 2} dy={j === 0 ? `${-(todas.length - 1) * 0.6}em` : '1.2em'}>
+              {quebrar(c.nome, c.rotulo ? c.w * 3 : c.w, tamanho(c)).map((linha, j, todas) => (
+                <tspan key={j} x={c.rotulo?.[0] ?? c.x + c.w / 2} dy={j === 0 ? `${-(todas.length - 1) * 0.6}em` : '1.2em'}>
                   {linha}
                 </tspan>
               ))}
