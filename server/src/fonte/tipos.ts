@@ -55,6 +55,8 @@ export interface ContaSigaa {
   turmasDeTodosOsAnos(): Promise<Turma[]>;
   /** Situação final da turma no SIGAA (coluna "Sit."), lida junto com as notas. Chamar depois de notas(). */
   situacaoFinal(turmaId: string): Promise<string | null>;
+  /** Total e percentual de faltas do boletim do SIGAA no ano (null se a tela não abrir). */
+  boletimOficial(ano: string): Promise<{ total: number; percentual: number } | null>;
   /**
    * Baixa arquivos das aulas da turma, um de cada vez, numa pasta temporária. Para cada um chama
    * aoBaixar (o arquivo é apagado logo depois). Se aoBaixar lançar "download cancelado", para.

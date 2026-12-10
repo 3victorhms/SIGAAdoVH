@@ -79,11 +79,23 @@ export function entradaDoBimestre(grupo: { valor: number | null; notas: { valor:
 
 export interface ResumoFaltas {
   total: number;
-  /** Total de aulas do ano, se conhecido. */
+  /** Total de aulas do ano usado para o limite, se conhecido. */
   aulasNoAno: number | null;
   limite: number | null;
   restantes: number | null;
+  /** Fração de faltas (0 a 1). Com o boletim do SIGAA, é o percentual dele (sobre as aulas dadas). */
   percentual: number | null;
+  /** O percentual veio do boletim do SIGAA (e não da conta do app). */
+  oficial: boolean;
+}
+
+/** O que o boletim do SIGAA ("Emitir boletim") informa, mais quanto do ano letivo já passou. */
+export interface FaltasOficiais {
+  total: number;
+  /** Percentual de faltas como o SIGAA mostra (ex.: 16 para 16%). */
+  percentual: number;
+  /** Fração do ano letivo que já passou (0 a 1), pelo calendário acadêmico; null se não souber. */
+  fracaoDoAno: number | null;
 }
 
 /**
@@ -92,22 +104,62 @@ export interface ResumoFaltas {
  * `aulas = horas × 60 / 50` quando a carga está em horas-relógio, ou `aulas = horas`
  * quando o SIGAA já mostra em aulas. Sem essa informação, só o total é calculado.
  */
-export function resumirFaltas(faltas: number[], cargasHorarias: (number | null)[], cargaHorariaEm: 'aulas' | 'horas' | null): ResumoFaltas {
-  const total = faltas.reduce((s, f) => s + f, 0);
+export function resumirFaltas(
+  faltas: number[],
+  cargasHorarias: (number | null)[],
+  cargaHorariaEm: 'aulas' | 'horas' | null,
+  oficial: FaltasOficiais | null = null
+): ResumoFaltas {
+  const somadas = faltas.reduce((s, f) => s + f, 0);
   const conhecidas = cargasHorarias.filter((c): c is number => typeof c === 'number' && c > 0);
-  if (!cargaHorariaEm || conhecidas.length === 0 || conhecidas.length !== cargasHorarias.length) {
-    return { total, aulasNoAno: null, limite: null, restantes: null, percentual: null };
+  const previstas =
+    cargaHorariaEm && conhecidas.length > 0 && conhecidas.length === cargasHorarias.length
+      ? Math.round(cargaHorariaEm === 'aulas' ? conhecidas.reduce((s, c) => s + c, 0) : (conhecidas.reduce((s, c) => s + c, 0) * 60) / 50)
+      : null;
+
+  if (oficial) {
+    // O SIGAA divide as faltas pelas aulas já dadas, que são menos que as previstas na carga horária.
+    // Base do limite: as aulas dadas, projetadas até o fim do ano letivo, nunca mais que as previstas.
+    const total = oficial.total;
+    const p = oficial.percentual / 100;
+    let base = previstas;
+    if (p > 0) {
+      // Com o percentual arredondado, usa o maior percentual possível: o limite fica do lado seguro.
+      const dadas = total / (p + 0.005);
+      const f = oficial.fracaoDoAno;
+      const projetadas = f && f > 0.05 ? dadas / Math.min(1, f) : dadas;
+      base = Math.round(previstas ? Math.min(previstas, projetadas) : projetadas);
+    }
+    if (base === null || base <= 0) return { total, aulasNoAno: null, limite: null, restantes: null, percentual: p, oficial: true };
+    const limite = Math.floor(base * LIMITE_FALTAS);
+    return { total, aulasNoAno: base, limite, restantes: Math.max(0, limite - total), percentual: p, oficial: true };
   }
-  const horas = conhecidas.reduce((s, c) => s + c, 0);
-  const aulasNoAno = Math.round(cargaHorariaEm === 'aulas' ? horas : (horas * 60) / 50);
-  const limite = Math.floor(aulasNoAno * LIMITE_FALTAS);
+
+  if (previstas === null) return { total: somadas, aulasNoAno: null, limite: null, restantes: null, percentual: null, oficial: false };
+  const limite = Math.floor(previstas * LIMITE_FALTAS);
   return {
-    total,
-    aulasNoAno,
+    total: somadas,
+    aulasNoAno: previstas,
     limite,
-    restantes: Math.max(0, limite - total),
-    percentual: aulasNoAno ? total / aulasNoAno : null
+    restantes: Math.max(0, limite - somadas),
+    percentual: previstas ? somadas / previstas : null,
+    oficial: false
   };
+}
+
+/** Quanto do ano letivo já passou (0 a 1), contando só os dias dentro dos bimestres. */
+export function fracaoDoAnoLetivo(etapas: { inicio: string | null; fim: string | null }[], hoje: string): number | null {
+  const dia = (iso: string) => Date.parse(`${iso}T00:00:00Z`) / 86_400_000;
+  let total = 0;
+  let passados = 0;
+  for (const e of etapas) {
+    if (!e.inicio || !e.fim) continue;
+    const dur = dia(e.fim) - dia(e.inicio) + 1;
+    if (!(dur > 0)) continue;
+    total += dur;
+    passados += Math.min(dur, Math.max(0, dia(hoje) - dia(e.inicio) + 1));
+  }
+  return total > 0 ? passados / total : null;
 }
 
 function arredondar(n: number): number {

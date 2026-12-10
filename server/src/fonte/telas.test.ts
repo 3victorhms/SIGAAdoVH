@@ -265,4 +265,40 @@ describe('declaração que já vem em PDF pelo menu', () => {
     expect(doc.conteudo.toString()).toBe('%PDF-1.4 teste');
     expect(pedidos).toBe(1);
   });
+
+  it('quando vem uma página, usa a mesma resposta sem mandar o formulário de novo', async () => {
+    const { writeFile } = await import('node:fs/promises');
+    const portal =
+      pagina(`<html><body><form id="menu:form_menu_discente" name="menu:form_menu_discente" action="/sigaa/portais/discente/discente.jsf"><input type="hidden" name="jscook_action"></form>
+<div style="display:none"><ul><li><a href="#">Ensino</a><ul><li><a href="menu_form_menu_discente_j_id_jsp_1_98_menu:A]#{declaracaoVinculo.emitir}">Declara&#231;&#227;o de V&#237;nculo</a></li></ul></li></ul></div></body></html>`);
+    let pedidos = 0;
+    const nav = {
+      get: async () => portal,
+      post: async () => {
+        throw new Error('não devia mandar o formulário de novo');
+      },
+      baixarPorPost: async (_url: string, _valores: Record<string, string>, destino: string) => {
+        pedidos++;
+        await writeFile(
+          destino,
+          '<html><body><div id="conteudo"><h2>DECLARAÇÃO</h2><p>Declaramos o vínculo do aluno. Código de verificação: X.</p></div></body></html>'
+        );
+        return destino;
+      }
+    };
+    const doc = await emitirDeclaracao(nav);
+    expect(doc.tipo).toBe('html');
+    expect(doc.conteudo.toString('utf8')).toContain('DECLARAÇÃO');
+    expect(pedidos).toBe(1);
+  });
+});
+
+describe('boletim oficial', () => {
+  it('lê o total e o percentual de faltas do Boletim Escolar', async () => {
+    const { totaisDoBoletim } = await import('./telas.js');
+    const p = pagina(`<html><body><h2>Boletim Escolar - 2026</h2><table><tr><td>Total de Faltas:</td><td>156</td></tr>
+<tr><td>Percentual de Faltas:</td><td>16%</td></tr></table></body></html>`);
+    expect(totaisDoBoletim(p)).toEqual({ total: 156, percentual: 16 });
+    expect(totaisDoBoletim(pagina('<html><body>nada</body></html>'))).toBeNull();
+  });
 });

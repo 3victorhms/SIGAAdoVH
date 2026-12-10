@@ -15,6 +15,7 @@ export function Calendario() {
   const ehAnoAtual = dados ? dados.ano === String(agora.getFullYear()) : false;
   const momento = dados && ehAnoAtual ? momentoDoCalendario(dados, agora) : null;
   const proximas = dados && ehAnoAtual ? proximasDatas(dados, agora) : [];
+  const comuns = dados ? datasComuns(dados.etapas) : [];
 
   return (
     <main className="pagina">
@@ -89,9 +90,19 @@ export function Calendario() {
             <section className="principal" aria-label="Bimestres">
               <div className="grade-etapas">
                 {dados.etapas.map((e) => (
-                  <CartaoEtapa key={e.nome} etapa={e} atual={momento?.tipo === 'etapa' && momento.etapa.nome === e.nome} />
+                  <CartaoEtapa
+                    key={e.nome}
+                    etapa={e}
+                    atual={momento?.tipo === 'etapa' && momento.etapa.nome === e.nome}
+                    comuns={new Set(comuns.map((c) => `${c.data}|${c.nome}`))}
+                  />
                 ))}
               </div>
+              {comuns.map((c) => (
+                <p key={c.nome} className="apagado pequeno" style={{ marginTop: 10 }}>
+                  {nomeEvento(c.nome)} (vale para todos os bimestres): {curta(c.data)}
+                </p>
+              ))}
             </section>
             <aside className="lateral">
               {proximas.length > 0 && (
@@ -137,15 +148,23 @@ export function Calendario() {
               </ul>
             </aside>
           </div>
-          <p className="apagado pequeno">Datas do calendário oficial do SIGAA. Feriados e eventos da escola não aparecem aqui.</p>
+          <p className="apagado pequeno">Datas do calendário oficial do SIGAA. Feriados e eventos da escola que não estão lá também não aparecem aqui.</p>
         </>
       )}
     </main>
   );
 }
 
-function CartaoEtapa({ etapa, atual }: { etapa: EtapaCalendario; atual: boolean }) {
-  const outros = etapa.eventos.filter((e) => e.data !== etapa.inicio && e.data !== etapa.fim);
+/** Datas que se repetem iguais em todos os bimestres (ex.: um único fim de lançamento de notas): mostradas uma vez só. */
+function datasComuns(etapas: EtapaCalendario[]): { nome: string; data: string }[] {
+  if (etapas.length < 2) return [];
+  const chave = (e: { nome: string; data: string }) => `${e.data}|${e.nome}`;
+  const [primeira, ...resto] = etapas;
+  return primeira!.eventos.filter((e) => resto.every((r) => r.eventos.some((x) => chave(x) === chave(e))));
+}
+
+function CartaoEtapa({ etapa, atual, comuns }: { etapa: EtapaCalendario; atual: boolean; comuns: Set<string> }) {
+  const outros = etapa.eventos.filter((e) => e.data !== etapa.inicio && e.data !== etapa.fim && !comuns.has(`${e.data}|${e.nome}`));
   return (
     <section className={`cartao ${atual ? 'etapa-atual' : ''}`}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>

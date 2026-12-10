@@ -15,8 +15,12 @@ function plataforma(): Plataforma {
 }
 
 const OPCOES = [
-  ['aulas', 'Aulas da semana', 'Com sala e professor. Repetem toda semana dentro dos bimestres, pulando feriados e recessos.'],
-  ['datas', 'Datas do calendário acadêmico', 'Início e fim dos bimestres, feriados, recessos e prazos.'],
+  [
+    'aulas',
+    'Aulas da semana',
+    'Com sala e professor. Repetem toda semana dentro dos bimestres e pulam os recessos e feriados que estão no calendário do SIGAA.'
+  ],
+  ['datas', 'Datas do calendário acadêmico', 'Início e fim dos bimestres, prazos e as demais datas que o SIGAA traz.'],
   ['atividades', 'Atividades com prazo', 'Provas e trabalhos que ainda vão acontecer.']
 ] as const;
 

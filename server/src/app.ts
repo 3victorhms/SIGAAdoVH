@@ -7,6 +7,7 @@ import express, { type NextFunction, type Request, type Response } from 'express
 import { rateLimit, ipKeyGenerator } from 'express-rate-limit';
 import {
   aplicarAjustes,
+  fracaoDoAnoLetivo,
   gerarAgenda,
   validarAjustes,
   type NotasEFaltas,
@@ -156,7 +157,8 @@ export function criarApp({ config, fonte, sessoes, quadro, uso = new ContagemUso
   const exigirSessao = (req: Request, _res: Response, next: NextFunction) => {
     const cookie = lerCookie(req);
     const sessao = sessoes.obter(cookie);
-    if (!sessao) return next(cookie ? erros.sessaoEncerrada() : erros.naoAutenticado());
+    // Sessões ficam só na memória: cookie sem sessão logo depois de ligar é efeito de reinício, não de tempo sem uso.
+    if (!sessao) return next(cookie ? erros.sessaoEncerrada(sessoes.ligadoHaMs < 30 * MINUTO) : erros.naoAutenticado());
     req.sessao = sessao;
     next();
   };
@@ -296,7 +298,18 @@ export function criarApp({ config, fonte, sessoes, quadro, uso = new ContagemUso
         faltas: await secao(() => sessao.emCache(`faltas:${t.id}`, VALIDADE.notas, (c) => c.faltas(t.id)))
       });
     }
-    const corpo: RespostaNotas = { periodo, periodoAtual, anos, turmasDoAno: turmas, turmas: lista, cargaHorariaEm: config.cargaHorariaEm };
+    // O percentual oficial de faltas sai do boletim do SIGAA (só do ano atual). É um extra: sem ele, vale a conta do app.
+    let faltasOficiais: RespostaNotas['faltasOficiais'] = null;
+    if (periodo === periodoAtual) {
+      const ano = periodo.slice(0, 4);
+      const oficial = await sessao.emCache(`boletim-oficial:${ano}`, VALIDADE.notas, (c) => c.boletimOficial(ano)).catch(() => null);
+      if (oficial) {
+        const calendario = await sessao.emCache('calendario:atual', 6 * 60 * MINUTO, (c) => c.calendario(null)).catch(() => null);
+        const hoje = new Date(Date.now() - 3 * 3_600_000).toISOString().slice(0, 10);
+        faltasOficiais = { ...oficial, fracaoDoAno: calendario ? fracaoDoAnoLetivo(calendario.etapas, hoje) : null };
+      }
+    }
+    const corpo: RespostaNotas = { periodo, periodoAtual, anos, turmasDoAno: turmas, turmas: lista, cargaHorariaEm: config.cargaHorariaEm, faltasOficiais };
     marcarData(
       res,
       sessao,
@@ -512,6 +525,10 @@ export function criarApp({ config, fonte, sessoes, quadro, uso = new ContagemUso
         res.clearCookie(COOKIE, opcoesCookie(config));
       }
       if (traduzido.status >= 500) log('aviso', 'erro_api', { rota: req.route?.path ?? req.path, codigo: traduzido.codigo });
+      // A declaração abre numa aba nova: lá um JSON cru não diz nada, então vira uma página legível.
+      if (req.method === 'GET' && req.path === '/declaracao') {
+        return enviarPaginaDeErro(res, traduzido.status, traduzido.message, traduzido.codigo !== 'nao_encontrado' && traduzido.status !== 401, config.urlSigaa);
+      }
       return enviarErro(res, traduzido.status, traduzido.corpo);
     }
     if ((erro as { type?: string }).type === 'entity.parse.failed') {
@@ -522,6 +539,9 @@ export function criarApp({ config, fonte, sessoes, quadro, uso = new ContagemUso
       // Mensagens da biblioteca ("SIGAA: …") ajudam a ver quando o SIGAA mudou o HTML.
       mensagem: erro instanceof Error ? erro.message.slice(0, 200) : 'desconhecido'
     });
+    if (req.method === 'GET' && req.path === '/declaracao') {
+      return enviarPaginaDeErro(res, 500, 'Algo deu errado ao emitir a declaração.', true, config.urlSigaa);
+    }
     enviarErro(res, 500, { codigo: 'interno', mensagem: 'Algo deu errado. Tente de novo.' });
   });
 
@@ -621,4 +641,30 @@ function opcoesCookie(config: Config) {
 function definirCookie(res: Response, id: string, config: Config) {
   // Sem maxAge: o cookie some quando o navegador fecha; o servidor também expira por inatividade.
   res.cookie(COOKIE, id, opcoesCookie(config));
+}
+
+const escaparHtml = (texto: string) => texto.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+
+/** Página simples (sem script) para erros em endereços que o navegador abre direto, como a declaração. */
+function enviarPaginaDeErro(res: Response, status: number, mensagem: string, podeTentarDeNovo: boolean, urlSigaa: string) {
+  const sair = status === 401;
+  const acoes = [
+    podeTentarDeNovo ? '<a class="primario" href="/api/declaracao">Tentar de novo</a>' : '',
+    `<a href="/${sair ? 'entrar' : ''}">${sair ? 'Entrar de novo' : 'Voltar para o app'}</a>`,
+    `<a href="${escaparHtml(urlSigaa)}/sigaa/verTelaLogin.do" target="_blank" rel="noreferrer">Emitir no SIGAA original</a>`
+  ].join('');
+  res.status(status);
+  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
+  res.type('html').send(`<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Declaração de vínculo · SIGAA do VH</title>
+<style>
+body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;font:16px/1.5 system-ui,sans-serif;background:#0f1726;color:#e8edf5;padding:24px;box-sizing:border-box}
+main{max-width:440px}h1{font-size:22px;margin:0 0 8px}p{color:#aeb9cc;margin:0 0 20px}
+nav{display:flex;flex-wrap:wrap;gap:10px}a{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid #33415c;color:#e8edf5;text-decoration:none}
+a.primario{background:#2f6fe4;border-color:#2f6fe4}
+@media (prefers-color-scheme: light){body{background:#f5f7fb;color:#152036}p{color:#4a5670}a{color:#152036;border-color:#c9d2e3}a.primario{color:#fff}}
+</style></head>
+<body><main><h1>Não deu para emitir a declaração</h1><p>${escaparHtml(mensagem)}</p><nav>${acoes}</nav></main></body></html>`);
 }

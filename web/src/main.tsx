@@ -51,14 +51,34 @@ function Abrindo() {
   );
 }
 
+/** Sobre e Relatar abrem também sem login; com login, ficam dentro da moldura (menu e abas) como o resto. */
+function ComMolduraSeEntrou({ children }: { children: ReactNode }) {
+  const { aluno } = useSessao();
+  return aluno ? <Layout>{children}</Layout> : <>{children}</>;
+}
+
 createRoot(document.getElementById('raiz')!).render(
   <StrictMode>
     <BrowserRouter>
       <ProvedorSessao>
         <Routes>
           <Route path="/entrar" element={<Entrar />} />
-          <Route path="/sobre" element={<Sobre />} />
-          <Route path="/relatar" element={<Relatar />} />
+          <Route
+            path="/sobre"
+            element={
+              <ComMolduraSeEntrou>
+                <Sobre />
+              </ComMolduraSeEntrou>
+            }
+          />
+          <Route
+            path="/relatar"
+            element={
+              <ComMolduraSeEntrou>
+                <Relatar />
+              </ComMolduraSeEntrou>
+            }
+          />
           <Route
             element={
               <Protegida>

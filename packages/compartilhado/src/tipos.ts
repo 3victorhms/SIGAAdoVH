@@ -1,3 +1,4 @@
+import type { FaltasOficiais } from './notas.js';
 // Formato dos dados que o servidor entrega para a interface.
 // Datas vão como texto ISO 8601 (ex.: "2026-12-07T14:46:00.000Z").
 
@@ -270,6 +271,8 @@ export interface RespostaNotas {
    * a interface mostra só o total de faltas, sem estimar o limite).
    */
   cargaHorariaEm: 'aulas' | 'horas' | null;
+  /** Total e percentual de faltas do boletim do SIGAA (só no ano atual), se deu para ler. */
+  faltasOficiais?: FaltasOficiais | null;
 }
 
 export interface RespostaAgenda {

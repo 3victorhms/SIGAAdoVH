@@ -1,9 +1,9 @@
-import { Link, useNavigate, useSearchParams } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { lugarDaSala, nomeDoLugar, type LugarCampus, type RespostaInicio } from 'compartilhado';
 import { useDados } from '../dados';
 import { aplicarAjustes, useAjustes } from '../ajustes';
 import { Icone } from '../componentes/Icone';
-import { Migalhas } from '../componentes/Partes';
+import { Migalhas, Voltar } from '../componentes/Partes';
 
 /**
  * "Onde fica": mapa do campus com o bloco da sala em destaque e o caminho desde a portaria.
@@ -12,7 +12,6 @@ import { Migalhas } from '../componentes/Partes';
  */
 export function Mapa() {
   const [busca, setBusca] = useSearchParams();
-  const navegar = useNavigate();
   const { dados } = useDados<RespostaInicio>('/inicio');
   const ajustes = useAjustes();
   const sala = busca.get('sala');
@@ -32,9 +31,7 @@ export function Mapa() {
           ['Onde fica', null]
         ]}
       />
-      <button type="button" className="link-botao so-celular" onClick={() => navegar(-1)} style={{ minHeight: 44 }}>
-        <Icone nome="esquerda" /> Voltar
-      </button>
+      <Voltar soCelular />
       <h1 className="titulo">Onde fica</h1>
 
       {sala && (
@@ -66,7 +63,7 @@ export function Mapa() {
         </div>
         {lugar && lugar !== 'quadra' && (
           <div className="item">
-            <Icone nome="horario" />
+            <Icone nome="andar" />
             <span className="item-corpo">
               <strong>Andar:</strong> ainda não sabemos · o {nomeDoLugar(lugar)} tem 2 andares
             </span>

@@ -63,11 +63,19 @@ export class Sessoes {
   private mapa = new Map<string, Sessao>();
   private varredura: NodeJS.Timeout | null = null;
 
+  /** Quando este conjunto (e o servidor) começou: antes disso não há sessão que possa ter sobrado. */
+  private readonly criadoEm: number;
+  get ligadoHaMs(): number {
+    return this.relogio() - this.criadoEm;
+  }
+
   constructor(
     private readonly minutosInatividade: number,
     private readonly maximo = 500,
     private readonly relogio: () => number = Date.now
-  ) {}
+  ) {
+    this.criadoEm = relogio();
+  }
 
   get total(): number {
     return this.mapa.size;

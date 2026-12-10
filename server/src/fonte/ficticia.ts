@@ -397,6 +397,11 @@ class ContaFicticia implements ContaSigaa {
     ]);
   }
 
+  async boletimOficial(ano: string) {
+    // Como no SIGAA de verdade: o percentual é sobre as aulas já dadas (aqui, 9% de 80 faltas).
+    return ano === String(new Date().getFullYear()) ? { total: 80, percentual: 9 } : null;
+  }
+
   async baixarArquivos(turmaId: string, ids: string[], pasta: string, aoBaixar: (a: ArquivoBaixado) => Promise<void>) {
     this.existe(turmaId);
     const nomes: Record<string, string> = {

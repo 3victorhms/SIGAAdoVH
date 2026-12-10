@@ -150,6 +150,7 @@ p {
 .logo-marca {
   width: 36px;
   height: 36px;
+  flex: none;
   border-radius: 18px;
   background: var(--marinho);
   border: 1px solid var(--azul-borda);
@@ -157,6 +158,9 @@ p {
   align-items: center;
   justify-content: center;
   color: var(--marinho-texto);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
 }
 .topo-nav {
   display: flex;
@@ -360,6 +364,7 @@ p {
 .chip {
   display: inline-flex;
   align-items: center;
+  white-space: nowrap;
   height: 40px;
   padding: 0 14px;
   border-radius: 12px;
@@ -1404,9 +1409,26 @@ select.seletor {
   .grade-bimestres {
     grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
   }
+  /* Fora da visão geral, o cabeçalho da turma encolhe para o conteúdo da aba aparecer logo. */
+  .cabecalho-turma.compacto {
+    padding: 12px 16px;
+  }
+  .cabecalho-turma.compacto > div:first-child,
+  .cabecalho-turma.compacto .subtitulo {
+    display: none;
+  }
+  .cabecalho-turma.compacto .titulo {
+    font-size: 20px !important;
+  }
+  /* As abas da turma rolam para o lado: o esmaecido na borda mostra que há mais. */
+  .abas-turma {
+    mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
+    padding-right: 32px;
+  }
   .abas {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-auto-columns: 1fr;
+    grid-auto-flow: column;
     position: fixed;
     left: 0;
     right: 0;
@@ -1443,7 +1465,7 @@ select.seletor {
     background: var(--azul-fundo);
   }
   .pilula {
-    width: 56px;
+    width: min(56px, 100%);
     height: 30px;
     border-radius: 15px;
     display: flex;
@@ -2041,4 +2063,114 @@ mark {
   font-size: 12px;
   font-weight: 700;
   color: var(--texto);
+}
+
+/* ---------- boletim no celular: explicação em linha própria */
+.situacao-boletim {
+  display: block;
+  min-width: 190px;
+}
+.so-celular-linha {
+  display: none;
+}
+@media (max-width: 760px) {
+  .situacao-boletim {
+    min-width: 0;
+  }
+  .so-celular-linha {
+    display: table-row;
+  }
+  .tabela-boletim tr.clicavel:has(+ .so-celular-linha) td {
+    border-bottom: 0;
+  }
+}
+
+/* "‹ Voltar" (componente Voltar): mesmo tamanho de toque e posição em todas as telas. */
+.voltar {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 44px;
+  margin-left: -4px;
+  font-weight: 600;
+}
+.voltar.so-celular-flex {
+  display: none;
+}
+@media (max-width: 760px) {
+  .voltar.so-celular-flex {
+    display: inline-flex;
+  }
+}
+
+/* Frequência: além da cor, um símbolo (× falta, – sem registro), para quem não distingue as cores. */
+.mapa-frequencia span,
+.ponto.mapa-f,
+.ponto.mapa-nr,
+.ponto.mapa-p {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+}
+.ponto.mapa-f,
+.ponto.mapa-nr,
+.ponto.mapa-p {
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+}
+.mapa-frequencia .f::after,
+.ponto.mapa-f::after {
+  content: '×';
+  color: #fff;
+}
+.mapa-frequencia .nr::after,
+.ponto.mapa-nr::after {
+  content: '–';
+  color: var(--texto-suave);
+}
+
+/* Senha com botão de mostrar/esconder dentro do campo. */
+.campo-senha {
+  position: relative;
+}
+.campo-senha input {
+  padding-right: 52px;
+  width: 100%;
+}
+.campo-senha button {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 44px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  background: none;
+  color: var(--texto-suave);
+  cursor: pointer;
+  border-radius: 10px;
+}
+
+@media (max-width: 760px) {
+  /* Os anos do boletim não são dias da semana: ficam do tamanho do texto, sem cortar "2026 · atual". */
+  .dias.anos-boletim {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  .dias.anos-boletim .chip {
+    padding: 0 14px;
+    height: 40px;
+  }
+}
+@media (max-width: 760px) and (prefers-color-scheme: light) {
+  .abas {
+    background: rgba(255, 255, 255, 0.96);
+  }
 }

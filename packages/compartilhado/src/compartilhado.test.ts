@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { momentoDoCalendario, proximasDatas } from './calendario.js';
 import { lerHorario, rotuloHorario, situacaoAgora, aulasDoDia, estadoDaAula } from './horario.js';
-import { simular, resumirFaltas, separarNotas, entradaDoBimestre } from './notas.js';
+import { simular, resumirFaltas, separarNotas, entradaDoBimestre, fracaoDoAnoLetivo } from './notas.js';
 import { formatarNome, iniciais, rotuloGrupo, primeiroNome } from './nomes.js';
 import type { CalendarioAcademico, Turma } from './tipos.js';
 
@@ -223,6 +223,15 @@ describe('calendário acadêmico', () => {
   it('próximas datas', () => {
     expect(proximasDatas(cal, new Date(2026, 11, 1)).map((d) => d.data)).toEqual(['2026-12-04', '2026-12-09']);
   });
+  it('o mesmo prazo vindo de um bimestre e de um período aparece uma vez', () => {
+    const comPrazo: CalendarioAcademico = {
+      ...cal,
+      etapas: cal.etapas.map((e, i) => (i === 3 ? { ...e, eventos: [{ nome: 'Fim do Período de Lançamento de Notas', data: '2026-12-15' }] } : e)),
+      periodos: [{ nome: 'Período de Lançamento de Notas', inicio: '2026-12-01', fim: '2026-12-15' }]
+    };
+    const datas = proximasDatas(comPrazo, new Date(2026, 11, 10), 10).filter((d) => d.data === '2026-12-15');
+    expect(datas).toHaveLength(1);
+  });
 });
 
 // ---------------------------------------------------------------- agenda, salas e ajustes
@@ -331,5 +340,40 @@ describe('gerarAgenda', () => {
     expect(ics).toContain('DTEND;VALUE=DATE:20261017');
     expect(ics).not.toContain('Início do 3º bimestre'); // já passou
     expect(eventos).toBeGreaterThan(3);
+  });
+});
+
+describe('faltas pelo boletim do SIGAA', () => {
+  // Caso real: 156 faltas, 16% no SIGAA, 1.122 aulas previstas na carga horária.
+  const cargas = [1122];
+  it('no fim do ano, o limite sai das aulas dadas (menos que as previstas)', () => {
+    const r = resumirFaltas([156], cargas, 'aulas', { total: 156, percentual: 16, fracaoDoAno: 1 });
+    expect(r.oficial).toBe(true);
+    expect(r.percentual).toBeCloseTo(0.16);
+    expect(r.aulasNoAno).toBe(945);
+    expect(r.limite).toBe(236);
+    expect(r.restantes).toBe(80);
+  });
+  it('no meio do ano, projeta as aulas dadas até o fim, sem passar das previstas', () => {
+    const r = resumirFaltas([40], cargas, 'aulas', { total: 40, percentual: 8, fracaoDoAno: 0.5 });
+    // 40 / 0,085 ≈ 470 dadas; ÷ 0,5 = 941 no ano
+    expect(r.aulasNoAno).toBe(941);
+    const cedo = resumirFaltas([10], cargas, 'aulas', { total: 10, percentual: 2, fracaoDoAno: 0.3 });
+    expect(cedo.aulasNoAno).toBe(1122);
+  });
+  it('sem nenhuma falta, usa as previstas', () => {
+    expect(resumirFaltas([0], cargas, 'aulas', { total: 0, percentual: 0, fracaoDoAno: 0.4 })).toMatchObject({ limite: 280, restantes: 280, percentual: 0 });
+  });
+  it('fração do ano conta só os dias dos bimestres', () => {
+    const etapas = [
+      { inicio: '2026-02-23', fim: '2026-05-08' },
+      { inicio: '2026-05-11', fim: '2026-07-17' },
+      { inicio: '2026-08-03', fim: '2026-10-03' },
+      { inicio: '2026-10-05', fim: '2026-12-04' }
+    ];
+    expect(fracaoDoAnoLetivo(etapas, '2026-12-09')).toBe(1);
+    expect(fracaoDoAnoLetivo(etapas, '2026-01-10')).toBe(0);
+    expect(fracaoDoAnoLetivo(etapas, '2026-07-25')).toBeCloseTo(143 / 266, 3);
+    expect(fracaoDoAnoLetivo([], '2026-07-25')).toBeNull();
   });
 });

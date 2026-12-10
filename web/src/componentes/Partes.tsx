@@ -1,9 +1,10 @@
 import { useEffect, type ReactNode } from 'react';
-import { Link } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import type { Area, Secao } from 'compartilhado';
 import { Icone } from './Icone';
 import { useAgora } from '../dados';
 import { avisarErroDeTela } from '../uso';
+import { ErroDaApi } from '../api';
 
 export function Migalhas({ itens }: { itens: [string, string | null][] }) {
   return (
@@ -18,6 +19,28 @@ export function Migalhas({ itens }: { itens: [string, string | null][] }) {
   );
 }
 
+/**
+ * "‹ Voltar" igual em todas as telas. Sem `para`, volta uma tela no histórico (ou ao Início, se a tela
+ * foi aberta direto por um link). `soCelular` esconde no computador, onde as migalhas já mostram o caminho.
+ */
+export function Voltar({ para, rotulo = 'Voltar', soCelular = false }: { para?: string; rotulo?: string; soCelular?: boolean }) {
+  const navegar = useNavigate();
+  const classe = `voltar nao-imprimir${soCelular ? ' so-celular-flex' : ''}`;
+  if (para) {
+    return (
+      <Link to={para} className={classe}>
+        <Icone nome="esquerda" tamanho={18} /> {rotulo}
+      </Link>
+    );
+  }
+  const temHistorico = ((window.history.state as { idx?: number } | null)?.idx ?? 0) > 0;
+  return (
+    <button type="button" className={`link-botao ${classe}`} onClick={() => (temHistorico ? navegar(-1) : navegar('/'))}>
+      <Icone nome="esquerda" tamanho={18} /> {rotulo}
+    </button>
+  );
+}
+
 export function Esqueleto({ linhas = 3, altura = 18 }: { linhas?: number; altura?: number }) {
   return (
     <div aria-busy="true" aria-label="Carregando" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -28,12 +51,16 @@ export function Esqueleto({ linhas = 3, altura = 18 }: { linhas?: number; altura
   );
 }
 
+/** Erros que não mudam tentando de novo (a tela não existe no SIGAA, pedido inválido…): sem o botão. */
+const PERMANENTES = new Set(['nao_encontrado', 'invalido', 'credenciais', 'nao_autenticado']);
+
 export function ErroCarregar({ erro, tentarDeNovo }: { erro: Error; tentarDeNovo?: () => void }) {
   useEffect(() => avisarErroDeTela(), []);
+  const permanente = erro instanceof ErroDaApi && PERMANENTES.has(erro.codigo);
   return (
     <div className="aviso erro" role="alert">
       {erro.message}{' '}
-      {tentarDeNovo && (
+      {tentarDeNovo && !permanente && (
         <button type="button" className="link-botao" onClick={tentarDeNovo}>
           Tentar de novo
         </button>
@@ -71,9 +98,14 @@ export function dataPorExtenso(d: Date): string {
   return t.charAt(0).toUpperCase() + t.slice(1);
 }
 
-/** Turma das disciplinas técnicas, que costumam ser divididas (G1/G2, T1/T2/T3). */
-export function textoTurma(numeroTurma: string | null): string | null {
-  return numeroTurma ? `Turma ${numeroTurma}` : null;
+/**
+ * Grupo das disciplinas técnicas, que costumam ser divididas (o SIGAA chama de "Turma 02").
+ * Nas outras o número não muda nada para o aluno, então não aparece. Mesmo texto em todas as telas.
+ */
+export function grupoDaTurma(turma: { area: string; numeroTurma: string | null }): string | null {
+  if (turma.area !== 'tecnica' || !turma.numeroTurma) return null;
+  const n = Number(turma.numeroTurma.replace(/\D/g, ''));
+  return Number.isFinite(n) && n > 0 ? `Grupo ${n}` : null;
 }
 
 /** "Atualizado agora mesmo" / "há 7 min" / "às 14:05": de quando são os dados mostrados. */

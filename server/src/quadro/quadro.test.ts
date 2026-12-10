@@ -222,4 +222,14 @@ describe('achar os PDFs na página de horários', () => {
     ]);
     expect(escolherPdfs('<p>nada</p>', 'https://x/')).toEqual([]);
   });
+
+  it('ignora PDFs que não são o horário das turmas', () => {
+    const html = `
+      <a href="/up/2026/08/diurno.pdf">Técnico diurno</a>
+      <a href="/up/2026/08/Horario-Docentes-2026.pdf">Professores</a>
+      <a href="/up/2026/08/horario-salas.pdf">Salas</a>
+      <a href="/up/2026/08/Tutorial-SIGAA.pdf">Tutorial</a>
+      <a href="/up/2026/08/Meio-Ambiente.pdf">Curso de Meio Ambiente</a>`;
+    expect(escolherPdfs(html, 'https://x.br/horarios/')).toEqual(['https://x.br/up/2026/08/diurno.pdf', 'https://x.br/up/2026/08/Meio-Ambiente.pdf']);
+  });
 });

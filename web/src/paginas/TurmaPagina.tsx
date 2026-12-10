@@ -21,7 +21,7 @@ import { useAgora, useDados } from '../dados';
 import { aplicarAjustes, useAjustes } from '../ajustes';
 import { AjustarHorario } from '../componentes/AjustarHorario';
 import { Icone } from '../componentes/Icone';
-import { ErroCarregar, Esqueleto, EtiquetaArea, Migalhas, MostrarSecao, dataCurta, dataHora } from '../componentes/Partes';
+import { ErroCarregar, Esqueleto, EtiquetaArea, Migalhas, MostrarSecao, dataCurta, dataHora, grupoDaTurma, Voltar } from '../componentes/Partes';
 import { Simulacao } from '../componentes/Simulacao';
 import { baixarArquivos } from '../baixar';
 import { GraficoNotas } from '../componentes/GraficoNotas';
@@ -74,11 +74,9 @@ export function TurmaPagina() {
           [turma?.nome ?? 'Turma', null]
         ]}
       />
-      <Link to="/" className="so-celular" style={{ display: 'inline-flex', alignItems: 'center', gap: 2, minHeight: 44 }}>
-        <Icone nome="esquerda" /> Início
-      </Link>
+      <Voltar soCelular />
 
-      <section className="cartao">
+      <section className={`cartao cabecalho-turma${aba === 'geral' ? '' : ' compacto'}`}>
         {!turma ? (
           <Esqueleto linhas={2} altura={24} />
         ) : (
@@ -87,7 +85,7 @@ export function TurmaPagina() {
               <EtiquetaArea area={turma.area} />
               <span className="etiqueta">
                 {turma.codigo}
-                {turma.numeroTurma ? ` · Turma ${turma.numeroTurma}` : ''} · {turma.periodo}
+                {grupoDaTurma(turma) ? ` · ${grupoDaTurma(turma)}` : ''} · {turma.periodo}
               </span>
             </div>
             <h1 className="titulo" style={{ fontSize: 28 }}>
@@ -299,7 +297,26 @@ function AbaGeral({ id, dados, abrir }: { id: string; dados?: RespostaTurma; abr
                     <div className="apagado" style={{ fontSize: 11 }}>
                       {i + 1}º
                     </div>
-                    <strong>{typeof e === 'number' ? formatarNota(e) : e ? formatarNota(e.obtido) : '—'}</strong>
+                    <strong>
+                      {typeof e === 'number' ? (
+                        formatarNota(e)
+                      ) : e ? (
+                        <>
+                          {formatarNota(e.obtido)}
+                          <span
+                            className="apagado"
+                            style={{ fontSize: 11, fontWeight: 400 }}
+                            title="Pontos tirados de quantos já foram lançados (bimestre em andamento)"
+                          >
+                            /{formatarNota(e.lancado)}
+                          </span>
+                        </>
+                      ) : (
+                        <span className="apagado" title="Ainda sem nota">
+                          —
+                        </span>
+                      )}
+                    </strong>
                   </div>
                 ))}
               </div>
@@ -318,12 +335,16 @@ function AbaGeral({ id, dados, abrir }: { id: string; dados?: RespostaTurma; abr
             <p style={{ marginTop: 4, fontWeight: 600 }}>{ultimaAula.titulo}</p>
             {ultimaAula.anexos.length > 0 && (
               <span style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 10 }}>
-                {ultimaAula.anexos.map((a, i) => (
-                  <span key={i} className="etiqueta" style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                    <Icone nome={a.tipo === 'tarefa' ? 'tarefa' : 'arquivo'} tamanho={12} />
-                    {a.titulo || a.tipo}
-                  </span>
-                ))}
+                {ultimaAula.anexos.map((a, i) =>
+                  a.tipo === 'arquivo' && a.id ? (
+                    <BotaoArquivo key={i} turmaId={id} id={a.id} titulo={a.titulo} />
+                  ) : (
+                    <span key={i} className="etiqueta" style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                      <Icone nome={a.tipo === 'tarefa' ? 'tarefa' : 'arquivo'} tamanho={12} />
+                      {a.titulo || a.tipo}
+                    </span>
+                  )
+                )}
               </span>
             )}
           </section>
@@ -647,8 +668,8 @@ function AbaAtividades({ lista }: { lista: Tarefa[] }) {
                 : g === 'pendentes'
                   ? ['Pendente', 'laranja']
                   : t.enviada === false
-                    ? ['Não enviada', 'vermelho']
-                    : ['Encerrada', ''];
+                    ? ['Não entregue · prazo encerrado', 'vermelho']
+                    : ['Prazo encerrado', ''];
             return (
               <li key={t.id ?? t.titulo} className="item" style={{ background: 'var(--superficie-2)' }}>
                 <span className="item-icone" style={{ background: 'var(--azul-fundo)', color: 'var(--azul-claro)' }}>
@@ -688,8 +709,8 @@ function AbaParticipantes({ id }: { id: string }) {
         <Titulo texto={`Docentes · ${dados.docentes.length}`} />
         {dados.docentes.map((d, i) => (
           <div key={d.email ?? i} className="item" style={{ background: 'var(--superficie-2)', marginBottom: 8, flexDirection: 'column', gap: 2 }}>
-            <strong>{d.nome || 'Docente'}</strong>
-            {d.email && (
+            <strong style={{ overflowWrap: 'anywhere' }}>{d.nome || d.email || 'Docente'}</strong>
+            {d.email && d.nome && (
               <a href={`mailto:${d.email}`} style={{ overflowWrap: 'anywhere' }}>
                 {d.email}
               </a>
@@ -716,7 +737,6 @@ function AbaParticipantes({ id }: { id: string }) {
                   <span className="item-titulo" style={{ display: 'block' }}>
                     {a.nome}
                   </span>
-                  {a.matricula && <span className="item-sub">Matrícula {a.matricula}</span>}
                 </span>
               </li>
             ))}
@@ -796,7 +816,7 @@ function AbaSobre({ id, cargaHoraria, codigo }: { id: string; cargaHoraria: numb
           {cargaHoraria !== null && (
             <div>
               <dt>Carga horária</dt>
-              <dd>{cargaHoraria} aulas</dd>
+              <dd style={{ whiteSpace: 'nowrap' }}>{cargaHoraria} h</dd>
             </div>
           )}
         </dl>

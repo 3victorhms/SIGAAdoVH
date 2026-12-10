@@ -289,7 +289,8 @@ function Frequencia({ turmas, notas, carregando, erro }: { turmas: Turma[]; nota
   const resumo = resumirFaltas(
     comFaltas.map((t) => (t.faltas.ok ? t.faltas.dados : 0)),
     comFaltas.map((t) => porId.get(t.turmaId)?.cargaHoraria ?? null),
-    comFaltas.length === notas.turmas.length ? notas.cargaHorariaEm : null
+    comFaltas.length === notas.turmas.length ? notas.cargaHorariaEm : null,
+    notas.faltasOficiais ?? null
   );
   return (
     <section className="cartao" aria-labelledby="titulo-frequencia">
@@ -305,7 +306,9 @@ function Frequencia({ turmas, notas, carregando, erro }: { turmas: Turma[]; nota
       {resumo.limite !== null && resumo.percentual !== null ? (
         <>
           <p style={{ marginTop: 4, color: 'var(--texto-suave)' }}>
-            {(resumo.percentual * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}% das aulas do ano · ainda pode faltar {resumo.restantes} aulas
+            {(resumo.percentual * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%{' '}
+            {resumo.oficial ? 'das aulas dadas, pelo SIGAA' : 'das aulas do ano'} ·{' '}
+            {resumo.restantes === 0 ? 'passou do limite de 25%' : `ainda pode faltar cerca de ${resumo.restantes}`}
           </p>
           <div className="medidor" aria-hidden="true">
             <span

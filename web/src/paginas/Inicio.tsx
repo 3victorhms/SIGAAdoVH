@@ -6,7 +6,7 @@ import { Resumos } from '../componentes/Resumos';
 import { AlertaFaltas } from '../componentes/AlertaFaltas';
 import { Icone } from '../componentes/Icone';
 import { SIGAA_ORIGINAL } from '../componentes/Layout';
-import { Atualizado, ErroCarregar, Esqueleto, EtiquetaArea, MostrarSecao, dataHora, dataPorExtenso, textoTurma } from '../componentes/Partes';
+import { Atualizado, ErroCarregar, Esqueleto, EtiquetaArea, MostrarSecao, dataHora, dataPorExtenso, grupoDaTurma } from '../componentes/Partes';
 
 export function Inicio() {
   const { dados, erro, carregando, recarregar, atualizadoEm } = useDados<RespostaInicio>('/inicio');
@@ -26,9 +26,6 @@ export function Inicio() {
             <h1 className="titulo">Olá{dados ? `, ${dados.aluno.primeiroNome}` : ''}</h1>
           </div>
           <div className="nao-imprimir" style={{ display: 'flex', gap: 10 }}>
-            <Link to="/sobre" className="botao secundario">
-              Sobre
-            </Link>
             <button type="button" className="botao secundario" onClick={recarregar} disabled={carregando}>
               <Icone nome="atualizar" tamanho={18} />
               {carregando ? 'Atualizando…' : 'Atualizar'}
@@ -48,7 +45,7 @@ export function Inicio() {
             </p>
           </section>
         )}
-        <Resumos turmas={[]} atividades={undefined} agora={agora} ativo={false} />
+        <Resumos turmas={[]} agora={agora} ativo={false} />
       </main>
     );
   }
@@ -67,9 +64,6 @@ export function Inicio() {
           <h1 className="titulo">Olá{dados ? `, ${dados.aluno.primeiroNome}` : ''}</h1>
         </div>
         <div className="nao-imprimir" style={{ display: 'flex', gap: 10 }}>
-          <Link to="/sobre" className="botao secundario">
-            Sobre
-          </Link>
           <button type="button" className="botao secundario" onClick={recarregar} disabled={carregando}>
             <Icone nome="atualizar" tamanho={18} />
             {carregando ? 'Atualizando…' : 'Atualizar'}
@@ -93,22 +87,21 @@ export function Inicio() {
           </span>
           <Icone nome="direita" />
         </Link>
-      ) : situacao?.proxima ? (
-        <Link to="/hoje" className="faixa-agora">
-          <Icone nome="hoje" />
-          <span style={{ flex: 1 }}>
-            <strong>Próxima aula:</strong> {situacao.proxima.aula.turma.nome}
-            <span className="apagado">
-              {' '}
-              · {quando(situacao.proxima.emDias, situacao.proxima.aula.faixa.dia)}, {rotuloHorario(situacao.proxima.aula.faixa).split('–')[0]}
-            </span>
-          </span>
-          <Icone nome="direita" />
-        </Link>
       ) : null}
 
       {dados && <AlertaFaltas />}
-      {dados && <Resumos turmas={turmas} atividades={dados.atividades} agora={agora} ativo />}
+      {dados && (
+        <Resumos
+          turmas={turmas}
+          agora={agora}
+          ativo
+          proxima={
+            !situacao?.agora && situacao?.proxima
+              ? `Próxima: ${quando(situacao.proxima.emDias, situacao.proxima.aula.faixa.dia)} às ${rotuloHorario(situacao.proxima.aula.faixa).split('–')[0]}, ${situacao.proxima.aula.turma.nome}`
+              : null
+          }
+        />
+      )}
 
       <div className="colunas lateral-primeiro">
         <section className="principal" aria-labelledby="titulo-turmas">
@@ -154,7 +147,7 @@ function ordenar(turmas: Turma[]): Turma[] {
 }
 
 function CartaoTurma({ turma }: { turma: Turma }) {
-  const grupo = turma.area === 'tecnica' ? textoTurma(turma.numeroTurma) : null;
+  const grupo = grupoDaTurma(turma);
   const faixa = turma.faixas[0];
   return (
     <Link to={`/turmas/${turma.id}`} className="cartao-turma">

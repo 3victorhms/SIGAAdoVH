@@ -16,7 +16,8 @@ export function AlertaFaltas() {
       return item?.faltas.ok ? item.faltas.dados : 0;
     }),
     dados.turmasDoAno.map((t) => t.cargaHoraria),
-    dados.cargaHorariaEm
+    dados.cargaHorariaEm,
+    dados.faltasOficiais ?? null
   );
   if (r.limite === null || r.restantes === null || r.limite === 0) return null;
   const uso = r.total / r.limite;
@@ -28,12 +29,13 @@ export function AlertaFaltas() {
       <span style={{ flex: 1 }}>
         {r.restantes === 0 ? (
           <>
-            <strong>Você passou do limite de faltas.</strong> São {r.total} faltas para um limite de {r.limite} (25% das aulas do ano). Procure a coordenação.
+            <strong>Você passou do limite de faltas.</strong> São {r.total} faltas para um limite de cerca de {r.limite} (25% das aulas). Confira no SIGAA e
+            procure a coordenação.
           </>
         ) : (
           <>
-            <strong>{r.restantes === 1 ? 'Falta 1 falta' : `Faltam ${r.restantes} faltas`} para o limite de 25%.</strong> Você tem {r.total} de {r.limite}{' '}
-            permitidas no ano.
+            <strong>{r.restantes === 1 ? 'Falta cerca de 1 falta' : `Faltam cerca de ${r.restantes} faltas`} para o limite de 25%.</strong> Você tem {r.total}{' '}
+            de {r.limite} permitidas no ano{r.oficial ? ', pela conta do SIGAA' : ''}.
           </>
         )}
       </span>

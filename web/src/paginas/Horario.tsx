@@ -18,7 +18,7 @@ import { useAgora, useDados } from '../dados';
 import { aplicarAjustes, useAjustes } from '../ajustes';
 import { Icone } from '../componentes/Icone';
 import { PorNaAgenda } from '../componentes/PorNaAgenda';
-import { ErroCarregar, Esqueleto, Migalhas, corDaArea, textoTurma } from '../componentes/Partes';
+import { ErroCarregar, Esqueleto, Migalhas, corDaArea, grupoDaTurma } from '../componentes/Partes';
 
 const DIAS: DiaSigaa[] = [2, 3, 4, 5, 6];
 
@@ -56,7 +56,7 @@ export function Horario() {
           <h1 className="titulo">Horário da semana</h1>
           <p className="subtitulo">
             {dados?.turmas[0] ? `Ano letivo ${dados.turmas[0].periodo}` : ' '}
-            {quadro && ` · horário do quadro do campus (${quadro})`}
+            {quadro && ` · horário do quadro do campus, turma ${quadro}`}
           </p>
         </div>
         <div className="nao-imprimir" style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
@@ -134,17 +134,7 @@ export function Horario() {
                 })}
               </div>
             </div>
-            <div className="legenda">
-              <span>
-                <span className="ponto" style={{ background: 'var(--azul)' }} />
-                Técnica
-              </span>
-              <span>
-                <span className="ponto" style={{ background: 'var(--laranja)', borderRadius: 2 }} />
-                Formação geral
-              </span>
-              <span>Nas técnicas, a turma (01, 02, 03) é o seu grupo: G1/G2 ou T1/T2/T3.</span>
-            </div>
+            <LegendaHorario />
           </section>
 
           {/* Celular: dias empilhados */}
@@ -182,6 +172,7 @@ export function Horario() {
                 </section>
               );
             })}
+            <LegendaHorario />
           </div>
 
           {semHorario.length > 0 && <p className="aviso">Sem horário no SIGAA: {semHorario.map((t) => t.nome).join(', ')}.</p>}
@@ -192,7 +183,7 @@ export function Horario() {
 }
 
 function grupoTexto(turma: Turma): string {
-  return turma.area === 'tecnica' ? (textoTurma(turma.numeroTurma) ?? '') : '';
+  return grupoDaTurma(turma) ?? '';
 }
 
 type LinhaGrade = { tipo: 'aula'; codigo: string } | { tipo: 'pausa'; texto: string };
@@ -270,4 +261,20 @@ function montarGrade(turmas: Turma[], tabela: TabelaHorarios, doQuadro: string[]
     cartoes.push(...doDia);
   });
   return { linhas, cartoes };
+}
+
+function LegendaHorario() {
+  return (
+    <div className="legenda">
+      <span>
+        <span className="ponto" style={{ background: 'var(--azul)' }} />
+        Técnica
+      </span>
+      <span>
+        <span className="ponto" style={{ background: 'var(--laranja)', borderRadius: 2 }} />
+        Formação geral
+      </span>
+      <span>Nas técnicas, “Grupo 2” é a divisão da turma que o SIGAA chama de “Turma 02”.</span>
+    </div>
+  );
 }

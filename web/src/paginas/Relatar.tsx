@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 import type { RespostaRelato } from 'compartilhado';
 import { api } from '../api';
 import { useSessao } from '../sessao';
+import { Voltar } from '../componentes/Partes';
 import { nomeDaTela } from '../uso';
 
 const TIPOS = [
@@ -118,9 +119,7 @@ export function Relatar() {
 
   return (
     <main className="pagina" style={{ maxWidth: 640 }}>
-      <Link to={aluno ? de : '/entrar'} style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44 }}>
-        ← Voltar
-      </Link>
+      <Voltar para={aluno ? de : '/entrar'} />
       <h1 className="titulo">Relatar problema</h1>
 
       <section className="cartao">
@@ -149,7 +148,7 @@ export function Relatar() {
       <section className="cartao">
         <p className="rotulo-secao">Vai junto, para ajudar a achar o erro</p>
         <p style={{ color: 'var(--texto-suave)' }}>
-          Tela em que você estava ({tela}) · versão do app ({__VERSAO__}) · {aparelho()}
+          Tela em que você estava ({telaLegivel(tela)}) · versão do app ({__VERSAO__}) · {aparelho()}
         </p>
         <p className="rotulo-secao" style={{ marginTop: 12 }}>
           Não vai
@@ -166,9 +165,42 @@ export function Relatar() {
           {erro}
         </p>
       )}
-      <button type="button" className="botao" style={{ width: '100%' }} disabled={texto.trim().length < 5 || estado === 'enviando'} onClick={enviar}>
+      <button
+        type="button"
+        className="botao"
+        style={{ width: '100%' }}
+        disabled={texto.trim().length < 5 || estado === 'enviando'}
+        onClick={enviar}
+        aria-describedby={texto.trim().length < 5 ? 'dica-enviar' : undefined}
+      >
         {estado === 'enviando' ? 'Enviando…' : 'Enviar'}
       </button>
+      {texto.trim().length < 5 && (
+        <p id="dica-enviar" className="apagado pequeno" style={{ marginTop: 8, textAlign: 'center' }}>
+          Conte em poucas palavras o que aconteceu para poder enviar.
+        </p>
+      )}
     </main>
   );
+}
+
+const TELAS: [RegExp, string][] = [
+  [/^\/$/, 'Início'],
+  [/^\/hoje/, 'Hoje'],
+  [/^\/horario/, 'Horário'],
+  [/^\/boletim/, 'Boletim'],
+  [/^\/turmas\//, 'página de uma turma'],
+  [/^\/calendario/, 'Calendário acadêmico'],
+  [/^\/estrutura/, 'Estrutura curricular'],
+  [/^\/busca/, 'Buscar'],
+  [/^\/mapa/, 'Mapa do campus'],
+  [/^\/sobre/, 'Sobre'],
+  [/^\/entrar/, 'Entrar']
+];
+
+/** Nome da tela para a pessoa ler ("/turmas/:id/aulas" → "página de uma turma, aba aulas"). O código técnico vai no relato. */
+function telaLegivel(tela: string): string {
+  const nome = TELAS.find(([re]) => re.test(tela))?.[1] ?? tela;
+  const aba = tela.match(/^\/turmas\/[^/]+\/(\w+)/)?.[1];
+  return aba ? `${nome}, aba ${aba}` : nome;
 }

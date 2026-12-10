@@ -3,6 +3,7 @@ import { SIGAA_ORIGINAL } from '../componentes/Layout';
 import { Link } from 'react-router';
 import { reverBoasVindas } from '../componentes/BoasVindas';
 import { useSessao } from '../sessao';
+import { Voltar } from '../componentes/Partes';
 import { definirUso, usoLigado } from '../uso';
 
 const REPOSITORIO = 'https://github.com/3victorhms/sigaadovh';
@@ -12,16 +13,14 @@ export function Sobre() {
   const [contagem, setContagem] = useState(usoLigado);
   return (
     <main className="pagina" style={{ maxWidth: 760 }}>
-      <Link to={aluno ? '/' : '/entrar'} style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44 }}>
-        ← {aluno ? 'Início' : 'Entrar'}
-      </Link>
+      {aluno ? <Voltar /> : <Voltar para="/entrar" rotulo="Entrar" />}
       <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-        <span className="logo-marca" style={{ width: 52, height: 52, borderRadius: 26, fontSize: 22, fontWeight: 700 }}>
-          S
+        <span className="logo-marca" aria-hidden="true" style={{ width: 52, height: 52, borderRadius: 26, fontSize: 18, fontWeight: 700 }}>
+          VH
         </span>
         <div>
-          <h1 className="titulo">Sobre</h1>
-          <p className="subtitulo">SIGAA do VH</p>
+          <h1 className="titulo">SIGAA do VH</h1>
+          <p className="subtitulo">Sobre este app</p>
         </div>
       </div>
 

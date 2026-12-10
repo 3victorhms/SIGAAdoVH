@@ -24,7 +24,7 @@ import {
 import { ErroApi, erros, traduzirErro } from '../erros.js';
 import { log } from '../log.js';
 import { PORTAL, itensDoMenu } from './portal.js';
-import { emitirDeclaracao, lerCalendario, lerEstrutura, type Documento, type NavegadorComArquivo } from './telas.js';
+import { emitirDeclaracao, lerBoletimOficial, lerCalendario, lerEstrutura, type Documento, type NavegadorComArquivo } from './telas.js';
 import type { ArquivoBaixado, ContaSigaa, FonteSigaa } from './tipos.js';
 
 /** Disciplinas da formação geral têm código "7FG.*"; as demais (7DSIS.*, 7EDF.*…) são técnicas. */
@@ -289,6 +289,12 @@ class ContaReal implements ContaSigaa {
     await this.vinculo();
     const atual = String(new Date().getFullYear());
     return lerCalendario(this.navegador(), ano, atual);
+  }
+
+  async boletimOficial(ano: string): Promise<{ total: number; percentual: number } | null> {
+    await this.vinculo();
+    if (!this.vinculoAtivo) return null;
+    return lerBoletimOficial(this.navegador(), ano);
   }
 
   async declaracao(): Promise<Documento> {

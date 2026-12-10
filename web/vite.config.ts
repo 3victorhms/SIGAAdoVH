@@ -5,7 +5,7 @@ import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig({
   // Data da compilação: aparece em "Sobre" e vai junto num relato de problema.
-  define: { __VERSAO__: JSON.stringify(new Date().toISOString().slice(0, 10)) },
+  define: { __VERSAO__: JSON.stringify(new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' })) },
   plugins: [
     react(),
     // App instalável (tela inicial do celular, janela própria no computador).
@@ -16,7 +16,7 @@ export default defineConfig({
       includeAssets: ['icone.svg', 'apple-touch-icon.png'],
       manifest: {
         name: 'SIGAA do VH',
-        short_name: 'SIGAA',
+        short_name: 'SIGAA do VH',
         description: 'Interface não oficial para o SIGAA do CEFET-MG (campus Timóteo).',
         lang: 'pt-BR',
         theme_color: '#0f1117',

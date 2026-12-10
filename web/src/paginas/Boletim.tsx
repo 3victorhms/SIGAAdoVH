@@ -38,7 +38,8 @@ export function Boletim() {
 
   const turmas = notas.dados?.turmasDoAno ?? [];
   // Ano já encerrado: mostra o resultado final, sem simulação.
-  const anterior = !!notas.dados && notas.dados.periodo !== notas.dados.periodoAtual;
+  // Enquanto carrega, um ano pedido na URL já conta como encerrado (o subtítulo não muda de repente).
+  const anterior = notas.dados ? notas.dados.periodo !== notas.dados.periodoAtual : Boolean(anoPedido);
   const porId = new Map((notas.dados?.turmas ?? []).map((t) => [t.turmaId, t]));
   const linhas: Linha[] = turmas.map((turma) => {
     const item = porId.get(turma.id);
@@ -72,12 +73,13 @@ export function Boletim() {
   ];
 
   const aprovadas = linhas.filter((l) => (anterior ? resultadoFinal(l).aprovado : l.s.situacao === 'aprovado')).length;
-  const maisDificil = [...linhas].filter((l) => !l.erro && l.s.situacao !== 'aprovado').sort((a, b) => dificuldade(b.s) - dificuldade(a.s))[0];
   const faltas = resumirFaltas(
     linhas.map((l) => l.faltas ?? 0),
     linhas.map((l) => l.turma.cargaHoraria),
-    notas.dados?.cargaHorariaEm ?? null
+    notas.dados?.cargaHorariaEm ?? null,
+    anterior ? null : (notas.dados?.faltasOficiais ?? null)
   );
+  const pct = (x: number) => `${(x * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`;
   const erro = notas.erro;
   const ano = notas.dados?.periodo ?? anoPedido ?? '';
   const anos = notas.dados?.anos ?? [];
@@ -104,18 +106,19 @@ export function Boletim() {
           </p>
         </div>
         <div className="nao-imprimir" style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-          <button type="button" className="botao secundario" onClick={() => window.print()}>
+          <button type="button" className="botao secundario so-largo" onClick={() => window.print()}>
             <Icone nome="imprimir" tamanho={18} />
             Imprimir
           </button>
-          <button type="button" className="botao secundario" onClick={notas.recarregar} disabled={notas.carregando} aria-label="Atualizar">
+          <button type="button" className="botao secundario" onClick={notas.recarregar} disabled={notas.carregando}>
             <Icone nome="atualizar" tamanho={18} />
+            Atualizar
           </button>
         </div>
       </div>
 
       {anos.length > 1 && (
-        <div className="dias nao-imprimir" role="group" aria-label="Ano do boletim" style={{ marginBottom: 16 }}>
+        <div className="dias anos-boletim nao-imprimir" role="group" aria-label="Ano do boletim" style={{ marginBottom: 16 }}>
           {anos.map((a) => (
             <Link
               key={a}
@@ -159,17 +162,13 @@ export function Boletim() {
               </div>
             </div>
             <div className="cartao">
-              <div className="apagado pequeno">{anterior ? 'Frequência no ano' : 'Frequência até agora'}</div>
-              <div className="numero-grande">
-                {faltas.percentual !== null ? `${((1 - faltas.percentual) * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%` : '—'}
-              </div>
-            </div>
-            <div className="cartao">
-              <div className="apagado pequeno">Total de faltas</div>
+              <div className="apagado pequeno">Faltas {anterior ? 'no ano' : 'até agora'}</div>
               <div className="numero-grande">
                 {faltas.total}{' '}
                 {faltas.percentual !== null && (
-                  <span className="apagado pequeno">({(faltas.percentual * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}% das aulas)</span>
+                  <span className="apagado pequeno">
+                    ({pct(faltas.percentual)} das aulas{faltas.oficial ? ' dadas, pelo SIGAA' : ''} · frequência {pct(1 - faltas.percentual)})
+                  </span>
                 )}
               </div>
               {!anterior && faltas.restantes !== null && faltas.limite !== null && (
@@ -184,29 +183,10 @@ export function Boletim() {
                           : 'var(--texto-suave)'
                   }}
                 >
-                  {faltas.restantes === 0 ? 'Passou do limite de 25%' : `${faltas.restantes} até o limite de 25% (${faltas.limite})`}
+                  {faltas.restantes === 0 ? 'Passou do limite de 25%' : `Ainda pode faltar cerca de ${faltas.restantes} (limite de 25%: ${faltas.limite})`}
                 </div>
               )}
             </div>
-            {!anterior && (
-              <div className="cartao">
-                <div className="apagado pequeno">Mais difícil de passar</div>
-                {maisDificil ? (
-                  <>
-                    <div className="numero-grande" style={{ color: 'var(--laranja-texto)', fontSize: 20 }}>
-                      {maisDificil.turma.nome}
-                    </div>
-                    <div className="pequeno" style={{ color: 'var(--texto-suave)' }}>
-                      {textoFalta(maisDificil.s)}
-                    </div>
-                  </>
-                ) : (
-                  <div className="numero-grande" style={{ color: 'var(--verde)' }}>
-                    Nenhuma
-                  </div>
-                )}
-              </div>
-            )}
           </div>
 
           <section className="cartao compacto">
@@ -292,11 +272,11 @@ function Situacao({ s }: { s: ResultadoSimulacao }) {
   const fracao = Math.min(1, s.aproveitamentoNecessario ?? 1);
   const cor = grave || fracao >= 0.5 ? 'var(--vermelho-texto)' : fracao >= 0.3 ? 'var(--laranja-texto)' : 'var(--azul)';
   return (
-    <span style={{ display: 'block', minWidth: 190 }}>
+    <span className="situacao-boletim">
       <span className={`etiqueta ${grave ? 'vermelho' : 'laranja'}`}>
         {s.situacao === 'reprovado' ? 'Abaixo da média' : grave ? 'Não dá para passar direto' : 'Ainda não passou'}
       </span>
-      <span className="pequeno" style={{ display: 'block', marginTop: 4, color: 'var(--texto-suave)' }}>
+      <span className="pequeno so-largo" style={{ display: 'block', marginTop: 4, color: 'var(--texto-suave)' }}>
         {textoFalta(s)}
       </span>
       <span className="barra-falta" aria-hidden="true">
@@ -370,6 +350,14 @@ function LinhaTurma({ l, anterior, aberta, alternar }: { l: Linha; anterior: boo
           {l.erro ? <span className="apagado pequeno">Sem notas</span> : anterior ? <SituacaoFinal l={l} /> : <Situacao s={l.s} />}
         </td>
       </tr>
+      {/* No celular, a explicação vai numa linha inteira embaixo (na coluna estreita ela era cortada). */}
+      {!anterior && !l.erro && l.s.situacao !== 'aprovado' && (
+        <tr className="so-celular-linha clicavel" onClick={alternar}>
+          <td colSpan={10} className="pequeno" style={{ color: 'var(--texto-suave)', paddingTop: 0 }}>
+            {textoFalta(l.s)}
+          </td>
+        </tr>
+      )}
       {aberta && (
         <tr>
           <td colSpan={10} style={{ textAlign: 'left', padding: 14, background: 'var(--fundo)' }}>

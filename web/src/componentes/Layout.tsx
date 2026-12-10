@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { iniciais } from 'compartilhado';
 import { useSessao } from '../sessao';
@@ -9,17 +9,20 @@ import { Icone, type NomeIcone } from './Icone';
 // Tela de login do próprio SIGAA (o endereço raiz cai no portal de todos os sistemas do CEFET-MG).
 export const SIGAA_ORIGINAL = 'https://sig.cefetmg.br/sigaa/verTelaLogin.do';
 
+/** Sempre à vista (no topo no computador, embaixo no celular), por isso não se repetem no menu. */
 const ABAS: [string, string, NomeIcone][] = [
   ['/', 'Início', 'inicio'],
   ['/hoje', 'Hoje', 'hoje'],
+  ['/horario', 'Horário', 'horario'],
   ['/boletim', 'Boletim', 'boletim']
 ];
 
-export function Layout() {
+/** Moldura das telas de quem entrou. Sem `children`, mostra a rota filha. */
+export function Layout({ children }: { children?: ReactNode } = {}) {
   const { aluno, sair } = useSessao();
   // Vínculo encerrado (ex.: já se formou): sem Hoje nem Horário, só o que ainda vale (boletim).
   const ativo = aluno?.vinculoAtivo !== false;
-  const abas = ativo ? ABAS : ABAS.filter(([href]) => href !== '/hoje');
+  const abas = ativo ? ABAS : ABAS.filter(([href]) => href !== '/hoje' && href !== '/horario');
   const [menuAberto, setMenuAberto] = useState(false);
   const [boasVindas, setBoasVindas] = useState(() => !jaViuBoasVindas());
   const navegar = useNavigate();
@@ -45,11 +48,13 @@ export function Layout() {
           <Icone nome="menu" />
         </button>
         <NavLink to="/" className="logo">
-          <span className="logo-marca">S</span>
-          SIGAA
+          <span className="logo-marca" aria-hidden="true">
+            VH
+          </span>
+          SIGAA do VH
         </NavLink>
         <nav className="topo-nav" aria-label="Principal">
-          {[...abas, ...(ativo ? [['/horario', 'Horário', 'horario'] as [string, string, NomeIcone]] : [])].map(([href, rotulo]) => (
+          {abas.map(([href, rotulo]) => (
             <NavLink key={href} to={href} end={href === '/'} className={({ isActive }) => (isActive ? 'ativo' : '')}>
               {rotulo}
             </NavLink>
@@ -73,9 +78,9 @@ export function Layout() {
       </header>
 
       <div className="so-impressao cabecalho-impressao">
-        <span className="logo-marca">S</span>
+        <span className="logo-marca">VH</span>
         <span className="quem">
-          <strong>SIGAA · CEFET-MG Timóteo</strong>
+          <strong>CEFET-MG Timóteo · impresso pelo SIGAA do VH</strong>
           {aluno && (
             <span>
               {aluno.nome} · Matrícula {aluno.matricula}
@@ -85,7 +90,7 @@ export function Layout() {
         <span className="quando">Impresso em {new Date().toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}</span>
       </div>
 
-      <Outlet />
+      {children ?? <Outlet />}
       {boasVindas && ativo && <BoasVindas aoFechar={() => setBoasVindas(false)} />}
 
       <nav className="abas" aria-label="Principal">
@@ -132,15 +137,7 @@ export function Layout() {
               </div>
             )}
             <h3>Ensino</h3>
-            <ItemMenu href="/" icone="inicio" rotulo="Início" />
             <ItemMenu href="/busca" icone="busca" rotulo="Buscar" />
-            {ativo && (
-              <>
-                <ItemMenu href="/hoje" icone="hoje" rotulo="Hoje" />
-                <ItemMenu href="/horario" icone="horario" rotulo="Horário da semana" />
-              </>
-            )}
-            <ItemMenu href="/boletim" icone="boletim" rotulo="Boletim" />
             <ItemMenu href="/calendario" icone="calendario" rotulo="Calendário acadêmico" />
             <ItemMenu href="/estrutura" icone="arquivo" rotulo="Estrutura curricular" />
             {ativo && <ItemDocumento />}

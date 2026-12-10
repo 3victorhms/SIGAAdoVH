@@ -79,14 +79,14 @@ export function Estrutura() {
                 <tr>
                   <td style={{ fontWeight: 700 }}>Total do {escolhido.ano}º ano</td>
                   <td className="so-largo" />
-                  <td className="numeros" style={{ fontWeight: 700 }}>
+                  <td className="numeros" style={{ fontWeight: 700, whiteSpace: 'nowrap' }}>
                     {total} h
                   </td>
                 </tr>
               </tfoot>
             </table>
           </section>
-          <p className="apagado pequeno">No CEFET-MG cada hora desta tabela é uma aula de 50 minutos. O limite de faltas é 25% do total do ano.</p>
+          <p className="apagado pequeno">Carga horária como o SIGAA mostra. O limite de faltas (25%) é calculado pelo SIGAA sobre as aulas dadas no ano.</p>
         </>
       )}
     </main>

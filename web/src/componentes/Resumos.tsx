@@ -9,28 +9,24 @@ import {
   momentoDoCalendario,
   separarNotas,
   simular,
-  type Atividade,
   type CalendarioAcademico,
   type RespostaNotas,
-  type Secao,
   type Turma
 } from 'compartilhado';
 import { useDados } from '../dados';
 import { Icone, type NomeIcone } from './Icone';
-import { dataHora } from './Partes';
 
 /**
  * Cartões da tela inicial: cada um mostra um resumo e leva à tela completa.
  * O do boletim busca as notas de todas as disciplinas (demora alguns segundos), então carrega por último
  * sem segurar os outros.
  */
-export function Resumos({ turmas, atividades, agora, ativo }: { turmas: Turma[]; atividades: Secao<Atividade[]> | undefined; agora: Date; ativo: boolean }) {
+export function Resumos({ turmas, agora, ativo, proxima = null }: { turmas: Turma[]; agora: Date; ativo: boolean; proxima?: string | null }) {
   return (
     <div className="resumos">
-      {ativo && <ResumoHoje turmas={turmas} agora={agora} />}
+      {ativo && <ResumoHoje turmas={turmas} agora={agora} proxima={proxima} />}
       <ResumoBoletim />
       <ResumoCalendario agora={agora} />
-      {ativo && <ResumoAtividades atividades={atividades} />}
     </div>
   );
 }
@@ -89,7 +85,7 @@ function Destino({ para, className, children }: { para: string; className: strin
   );
 }
 
-function ResumoHoje({ turmas, agora }: { turmas: Turma[]; agora: Date }) {
+function ResumoHoje({ turmas, agora, proxima }: { turmas: Turma[]; agora: Date; proxima: string | null }) {
   const dia = diaSigaa(agora);
   const aulas = dia ? aulasDoDia(turmas, dia) : [];
   const restantes = aulas.filter((a) => estadoDaAula(a.faixa, agora) !== 'concluida');
@@ -103,7 +99,7 @@ function ResumoHoje({ turmas, agora }: { turmas: Turma[]; agora: Date }) {
       titulo={dia ? `Hoje · ${NOME_DIA[dia]}` : 'Hoje · Domingo'}
       numero={aulas.length}
       sufixo={aulas.length === 1 ? 'aula' : 'aulas'}
-      linha={aulas.length === 0 ? 'Sem aulas hoje' : restantes.length === 0 ? `${lista} · já acabaram` : lista}
+      linha={restantes.length > 0 ? lista : [aulas.length === 0 ? 'Sem aulas hoje' : 'As de hoje já acabaram', proxima].filter(Boolean).join(' · ')}
     />
   );
 }
@@ -208,22 +204,6 @@ function ResumoCalendario({ agora }: { agora: Date }) {
 }
 
 /** Só no celular: no computador a lista de atividades já fica ao lado. */
-function ResumoAtividades({ atividades }: { atividades: Secao<Atividade[]> | undefined }) {
-  const lista = atividades?.ok ? atividades.dados : null;
-  const pendentes = (lista ?? []).filter((a) => !a.concluida).sort((a, b) => a.data.localeCompare(b.data));
-  return (
-    <Cartao
-      para="#atividades"
-      icone="tarefa"
-      cor={['var(--laranja-fundo)', 'var(--laranja-texto)']}
-      titulo="Atividades"
-      classe="so-celular-flex"
-      numero={lista ? pendentes.length : '—'}
-      sufixo={pendentes.length === 1 ? 'pendente' : 'pendentes'}
-      linha={pendentes[0] ? `Próxima: ${pendentes[0].titulo} · até ${dataHora(pendentes[0].data)}` : lista ? 'Nada pendente' : 'Carregando…'}
-    />
-  );
-}
 
 /** "Língua Estrangeira: Inglês — 3ª série" → "Inglês". */
 function nomeCurto(nome: string): string {

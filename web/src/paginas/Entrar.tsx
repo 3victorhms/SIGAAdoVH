@@ -1,4 +1,5 @@
 import { SIGAA_ORIGINAL } from '../componentes/Layout';
+import { Icone } from '../componentes/Icone';
 import { useEffect, useState, type FormEvent } from 'react';
 import { acordarServidor, useDemora } from '../demora';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router';
@@ -9,6 +10,7 @@ export function Entrar() {
   const { aluno, aviso, entrar } = useSessao();
   const [usuario, setUsuario] = useState('');
   const [senha, setSenha] = useState('');
+  const [verSenha, setVerSenha] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
   const navegar = useNavigate();
@@ -39,12 +41,12 @@ export function Entrar() {
     <main style={{ minHeight: '100dvh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24 }}>
       <div className="cartao" style={{ width: 'min(420px, 100%)', padding: '36px 32px 24px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 24 }}>
-          <span className="logo-marca" style={{ width: 48, height: 48, borderRadius: 24, fontSize: 20, fontWeight: 700 }}>
-            S
+          <span className="logo-marca" aria-hidden="true" style={{ width: 48, height: 48, borderRadius: 24, fontSize: 17, fontWeight: 700 }}>
+            VH
           </span>
           <div>
-            <h1 style={{ fontSize: 24, fontWeight: 700 }}>SIGAA</h1>
-            <p className="apagado pequeno">CEFET-MG · Campus Timóteo</p>
+            <h1 style={{ fontSize: 24, fontWeight: 700 }}>SIGAA do VH</h1>
+            <p className="apagado pequeno">Outra cara para o SIGAA do CEFET-MG · Campus Timóteo</p>
           </div>
         </div>
 
@@ -70,15 +72,20 @@ export function Entrar() {
           </div>
           <div className="campo">
             <label htmlFor="senha">Senha</label>
-            <input
-              id="senha"
-              name="password"
-              type="password"
-              autoComplete="current-password"
-              required
-              value={senha}
-              onChange={(e) => setSenha(e.target.value)}
-            />
+            <div className="campo-senha">
+              <input
+                id="senha"
+                name="password"
+                type={verSenha ? 'text' : 'password'}
+                autoComplete="current-password"
+                required
+                value={senha}
+                onChange={(e) => setSenha(e.target.value)}
+              />
+              <button type="button" onClick={() => setVerSenha((v) => !v)} aria-label={verSenha ? 'Esconder senha' : 'Mostrar senha'} aria-pressed={verSenha}>
+                <Icone nome={verSenha ? 'olho-fechado' : 'olho'} tamanho={20} />
+              </button>
+            </div>
           </div>
           {erro && (
             <p className="aviso erro" role="alert">

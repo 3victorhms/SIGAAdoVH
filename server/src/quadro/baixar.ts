@@ -75,6 +75,12 @@ export class FonteQuadro {
  * Todos os PDFs da página, ficando só com o mais recente de cada nome
  * ("diurno.pdf" e "diurno-1.pdf" são o mesmo quadro; vale a pasta /AAAA/MM/ mais nova e, nela, o maior número).
  */
+/**
+ * PDFs da mesma página que não são o horário das turmas (de professores, de salas, tutoriais…):
+ * nem baixa, para não gastar tempo nem confundir a leitura do quadro.
+ */
+const NAO_E_HORARIO_DE_TURMA = /docentes?\b|professor|\bsalas\b|\bambientes\b|tutorial|regulamento|avalia[cç]|mestrado|pro-?t[eé]cnico|edital|manual/i;
+
 export function escolherPdfs(html: string, base: string, maximo = 12): string[] {
   const links = [...html.matchAll(/href\s*=\s*["']([^"']+\.pdf)(?:\?[^"']*)?["']/gi)]
     .map((m) => {
@@ -96,7 +102,7 @@ export function escolherPdfs(html: string, base: string, maximo = 12): string[] 
     return { raiz: raiz.toLowerCase(), ordem: `${data}${numero.padStart(4, '0')}` };
   };
   const porNome = new Map<string, { url: string; ordem: string }>();
-  for (const url of links) {
+  for (const url of links.filter((u) => !NAO_E_HORARIO_DE_TURMA.test(decodeURIComponent(u.split('/').pop() ?? '')))) {
     const { raiz, ordem } = chave(url);
     const atual = porNome.get(raiz);
     if (!atual || ordem > atual.ordem) porNome.set(raiz, { url, ordem });

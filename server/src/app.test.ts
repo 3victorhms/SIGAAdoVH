@@ -115,7 +115,16 @@ describe('sessão', () => {
     const { app } = montar(new FonteFicticia(0), sessoes);
     const c = await entrar(app);
     agora += 31 * 60_000;
-    expect((await request(app).get('/api/inicio').set('Cookie', c)).status).toBe(401);
+    const r = await request(app).get('/api/inicio').set('Cookie', c);
+    expect(r.status).toBe(401);
+    expect(r.body.mensagem).toMatch(/tempo sem usar/);
+  });
+
+  it('cookie sem sessão logo depois de ligar: explica que o app foi atualizado', async () => {
+    const { app } = montar();
+    const r = await request(app).get('/api/inicio').set('Cookie', 'sigaadovh_sessao=sessao-que-nao-existe');
+    expect(r.status).toBe(401);
+    expect(r.body.mensagem).toMatch(/reiniciou/);
   });
 });
 
@@ -224,6 +233,29 @@ describe('dados', () => {
     const r = await request(app).get('/api/inicio').set('Cookie', c);
     expect(r.status).toBe(500);
     expect(JSON.stringify(r.body)).not.toContain('Invalid courses table');
+  });
+
+  it('a declaração que falha vira uma página legível (abre numa aba nova)', async () => {
+    const base = new FonteFicticia(0);
+    const fonte: FonteSigaa = {
+      async entrar(u, s) {
+        const conta = await base.entrar(u, s);
+        return {
+          ...bind(conta),
+          declaracao: async () => {
+            throw new Error('SIGAA: Invalid page <script>');
+          }
+        };
+      }
+    };
+    const { app } = montar(fonte);
+    const c = await entrar(app);
+    const r = await request(app).get('/api/declaracao').set('Cookie', c);
+    expect(r.status).toBe(500);
+    expect(r.headers['content-type']).toMatch(/text\/html/);
+    expect(r.text).toContain('Não deu para emitir a declaração');
+    expect(r.text).toContain('Tentar de novo');
+    expect(r.text).not.toContain('<script>');
   });
 });
 

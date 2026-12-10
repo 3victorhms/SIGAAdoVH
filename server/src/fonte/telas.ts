@@ -1,7 +1,7 @@
 import { tmpdir } from 'node:os';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { Page } from 'sigaa-api-cefet';
+import { SigaaPageIFSC, type Page } from 'sigaa-api-cefet';
 import { formatarNome, type CalendarioAcademico, type EstruturaCurricular, type EtapaCalendario } from 'compartilhado';
 import { ErroApi, erros } from '../erros.js';
 import { log } from '../log.js';
@@ -188,6 +188,65 @@ export function listarEstruturas(pagina: Page): LinhaEstrutura[] {
 }
 
 /**
+ * Total e percentual de faltas do "Boletim Escolar" do SIGAA (Ensino › Emitir boletim). É o número
+ * oficial: o SIGAA divide pelas aulas já dadas, e não pelas previstas na carga horária.
+ */
+export async function lerBoletimOficial(nav: Navegador, ano: string): Promise<{ total: number; percentual: number } | null> {
+  let pagina = (await abrirDoMenu(nav, /emitir boletim/i)) ?? (await abrirDoMenu(nav, /boletim/i));
+  if (!pagina) return null;
+  let lido = totaisDoBoletim(pagina);
+  if (lido) return lido;
+
+  // Tela que pede o ano antes de emitir.
+  const select = pagina
+    .$('select[name]')
+    .filter((_: number, el: El) =>
+      pagina!
+        .$(el)
+        .find('option')
+        .toArray()
+        .some((o: El) => texto(pagina!, o).includes(ano))
+    )
+    .first();
+  const form = select.closest('form');
+  if (select.length && form.length) {
+    const opcao = select
+      .find('option')
+      .toArray()
+      .find((o: El) => texto(pagina!, o).includes(ano));
+    const valores: Record<string, string> = {};
+    form.find('input[name], select[name]').each((_: number, el: El) => {
+      const e = pagina!.$(el);
+      const tipo = (e.attr('type') ?? '').toLowerCase();
+      if (['submit', 'button', 'image', 'checkbox', 'radio'].includes(tipo)) return;
+      valores[e.attr('name')!] = String(e.val() ?? '');
+    });
+    valores[select.attr('name')!] = String(pagina.$(opcao).attr('value') ?? '');
+    const botao = form
+      .find('input[type="submit"], button[name]')
+      .filter((_: number, b: El) => /emitir|gerar|visualizar|consultar|buscar/i.test(`${pagina!.$(b).val() ?? ''} ${pagina!.$(b).text()}`))
+      .first();
+    if (botao.attr('name')) valores[botao.attr('name')!] = String(botao.val() ?? '');
+    const nomeForm = form.attr('name') ?? form.attr('id');
+    if (nomeForm && !(nomeForm in valores)) valores[nomeForm] = nomeForm;
+    pagina = await nav.post(new URL(form.attr('action') ?? pagina.url.toString(), pagina.url).toString(), valores);
+    lido = totaisDoBoletim(pagina);
+    if (lido) return lido;
+  }
+  log('aviso', 'boletim_oficial_nao_lido', formatoDoFormulario(pagina));
+  return null;
+}
+
+/** "Total de Faltas: 156 … Percentual de Faltas: 16%". */
+export function totaisDoBoletim(pagina: Page): { total: number; percentual: number } | null {
+  const t = texto(pagina, pagina.$('body'));
+  const total = t.match(/Total de Faltas:?\s*(\d+)/i)?.[1];
+  const percentual = t.match(/Percentual de Faltas:?\s*(\d+(?:[.,]\d+)?)\s*%/i)?.[1];
+  if (total === undefined || percentual === undefined) return null;
+  return { total: Number(total), percentual: Number(percentual.replace(',', '.')) };
+}
+
+/**
  * Preenche a busca de estruturas curriculares: marca o filtro de curso, escolhe a opção mais
  * parecida com o curso do aluno e aperta "Buscar".
  */
@@ -361,11 +420,13 @@ export async function emitirDeclaracao(nav: NavegadorComArquivo): Promise<Docume
   const passo = await prepararDoMenu(nav, MENU);
   if (!passo) throw erros.naoEncontrado('Não achei a declaração de vínculo no menu do SIGAA.');
   // No CEFET-MG o item do menu já devolve o PDF: baixa direto, como arquivo (o texto de uma página estraga o PDF).
+  let jaAberta: Page | null = null;
   if (passo.tipo === 'post') {
-    const pdf = await tentarPdf(nav, passo.url, passo.valores);
-    if (pdf) return pdf;
+    const r = await tentarPdf(nav, passo.url, passo.valores);
+    if (ehDocumento(r)) return r;
+    jaAberta = r;
   }
-  let pagina = passo.tipo === 'link' ? await nav.get(passo.url) : await abrirDoMenu(nav, MENU);
+  let pagina = jaAberta ?? (passo.tipo === 'link' ? await nav.get(passo.url) : await abrirDoMenu(nav, MENU));
   if (!pagina) throw erros.naoEncontrado('Não achei a declaração de vínculo no menu do SIGAA.');
   if (!ehPdf(pagina) && !pareceDeclaracao(pagina)) {
     const botao = pagina
@@ -381,9 +442,9 @@ export async function emitirDeclaracao(nav: NavegadorComArquivo): Promise<Docume
       const nome = botao.attr('name');
       if (nome) valores[nome] = String(botao.val() ?? '');
       const acao = new URL(form.attr('action') ?? pagina.url.toString(), pagina.url).toString();
-      const pdf = await tentarPdf(nav, acao, valores);
-      if (pdf) return pdf;
-      pagina = await nav.post(acao, valores);
+      const r = await tentarPdf(nav, acao, valores);
+      if (ehDocumento(r)) return r;
+      pagina = r ?? (await nav.post(acao, valores));
     }
   }
   if (ehPdf(pagina)) throw new ErroApi(502, 'sigaa_indisponivel', 'O SIGAA mandou a declaração em PDF por um caminho que o app ainda não sabe baixar.');
@@ -404,7 +465,7 @@ function pareceDeclaracao(pagina: Page): boolean {
  * Envia o formulário e guarda a resposta num arquivo. Se for um PDF, devolve; senão, null (era
  * uma página, que o chamador abre do jeito normal).
  */
-async function tentarPdf(nav: NavegadorComArquivo, acao: string, valores: Record<string, string>): Promise<Documento | null> {
+async function tentarPdf(nav: NavegadorComArquivo, acao: string, valores: Record<string, string>): Promise<Documento | Page | null> {
   const pasta = await mkdtemp(join(tmpdir(), 'declaracao-'));
   try {
     // Um caminho de arquivo (e não uma pasta): assim não depende do SIGAA mandar o nome do arquivo.
@@ -412,13 +473,23 @@ async function tentarPdf(nav: NavegadorComArquivo, acao: string, valores: Record
     await writeFile(arquivo, '');
     await nav.baixarPorPost(acao, valores, arquivo);
     const conteudo = await readFile(arquivo);
-    return conteudo.subarray(0, 5).toString('latin1') === '%PDF-' ? { tipo: 'pdf', conteudo } : null;
+    if (conteudo.subarray(0, 5).toString('latin1') === '%PDF-') return { tipo: 'pdf', conteudo };
+    // Veio uma página: aproveita a resposta em vez de mandar o mesmo formulário de novo ao SIGAA.
+    // (A biblioteca já converte para texto o que tem charset, então o arquivo está em UTF-8.)
+    const html = conteudo.toString('utf8');
+    if (/<body[\s>]/i.test(html)) {
+      const url = new URL(acao);
+      return new SigaaPageIFSC({ url, body: html, headers: {}, statusCode: 200, requestOptions: { hostname: url.hostname, method: 'POST', headers: {} } });
+    }
+    return null;
   } catch {
     return null;
   } finally {
     await rm(pasta, { recursive: true, force: true });
   }
 }
+
+const ehDocumento = (r: Documento | Page | null): r is Documento => r !== null && 'tipo' in r && 'conteudo' in r && Buffer.isBuffer((r as Documento).conteudo);
 
 /**
  * Deixa só o documento: tira scripts, formulários, menus e botões, e aponta imagens e estilos

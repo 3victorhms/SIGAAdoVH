@@ -43,7 +43,13 @@ export function proximasDatas(c: CalendarioAcademico, agora: Date, quantas = 4):
   // A mesma data em vários bimestres (ex.: fim do lançamento de notas) aparece uma vez só, sem bimestre.
   const porChave = new Map<string, EventoCalendario & { etapa: string }>();
   for (const e of todas.filter((x) => x.data >= hoje).sort((a, b) => a.data.localeCompare(b.data))) {
-    const chave = `${e.data}|${e.nome.replace(/\d+o?\.?\s*/g, '')}`;
+    // "Fim: Período de Lançamento de Notas" (dos períodos) e "Fim do Período…" (dos bimestres) são a mesma data.
+    const nome = e.nome
+      .toLocaleLowerCase('pt-BR')
+      .replace(/^fim:\s*/, 'fim do ')
+      .replace(/\d+o?\.?\s*/g, '')
+      .replace(/\s+/g, ' ');
+    const chave = `${e.data}|${nome}`;
     const existente = porChave.get(chave);
     if (existente) existente.etapa = '';
     else porChave.set(chave, { ...e });

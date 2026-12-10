@@ -23,7 +23,11 @@ const CAMINHOS = {
   baixar: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
   agenda: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M12 13v5M9.5 15.5h5"/>',
   relatar: '<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>',
-  grafico: '<path d="M4 20h16M7 16v-5M12 16V7M17 16v-8"/>'
+  grafico: '<path d="M4 20h16M7 16v-5M12 16V7M17 16v-8"/>',
+  andar: '<path d="M4 20h4v-4h4v-4h4V8h4"/>',
+  olho: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  'olho-fechado':
+    '<path d="M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4.2M6.6 6.6A17 17 0 0 0 2 12s3.6 7 10 7a9.7 9.7 0 0 0 4.4-1M9.9 9.9a3 3 0 0 0 4.2 4.2"/>'
 } as const;
 
 export type NomeIcone = keyof typeof CAMINHOS;
