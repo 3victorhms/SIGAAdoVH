@@ -250,7 +250,7 @@ function comoChegar(lugar: Ponto | null, sala: string | null): string {
     return 'Entre pela portaria (Rua 19 de Novembro) e siga em frente pela rua interna, com o estacionamento à esquerda. O Bloco B fica logo à frente.';
   if (lugar === 'A') return 'Entre pela portaria (Rua 19 de Novembro) e vire à esquerda: o Bloco A fica ao longo da rua.';
   if (lugar === 'quadra') return 'Entre pela portaria e siga em frente até o fundo do terreno: o ginásio fica atrás do Bloco B.';
-  if (lugar === 'portaria') return 'Fica na Rua 19 de Novembro. É por onde todo mundo entra no campus.';
+  if (lugar === 'portaria') return 'Fica na Rua 19 de Novembro. Pedestres entram pelo portão do lado oeste; carros e vans, pela pista do lado leste.';
   if (lugar === 'cantina') return 'Entre pela portaria, siga pela rua interna e vire à esquerda antes do Bloco B, passando pelo estacionamento.';
   if (lugar === 'restaurante')
     return 'Vai ficar ao lado do Bloco B, no canto do terreno com a Rua 31 de Março, ligado ao passeio ao longo do bloco. Ainda não foi construído.';
