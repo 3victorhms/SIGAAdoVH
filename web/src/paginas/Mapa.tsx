@@ -252,7 +252,8 @@ function comoChegar(lugar: Ponto | null, sala: string | null): string {
   if (lugar === 'quadra') return 'Entre pela portaria e siga em frente até o fundo do terreno: o ginásio fica atrás do Bloco B.';
   if (lugar === 'portaria') return 'Fica na Rua 19 de Novembro. É por onde todo mundo entra no campus.';
   if (lugar === 'cantina') return 'Entre pela portaria, siga pela rua interna e vire à esquerda antes do Bloco B, passando pelo estacionamento.';
-  if (lugar === 'restaurante') return 'Vai ficar à direita da rua interna, perto da Rua 31 de Março. Ainda não foi construído.';
+  if (lugar === 'restaurante')
+    return 'Vai ficar ao lado do Bloco B, no canto do terreno com a Rua 31 de Março, ligado ao passeio ao longo do bloco. Ainda não foi construído.';
   if (sala) return 'O quadro de horários não diz em que bloco fica esta sala. Pergunte na portaria ou a um colega.';
   return 'Escolha uma aula em Hoje ou no Horário para ver onde fica a sala.';
 }
@@ -345,7 +346,9 @@ function MapaComZoom({
               ))}
             </div>
           )}
-          {!foco.mapeado && foco.andares.length > 0 && <p className="pequeno mapa-exemplo">Planta de exemplo: a posição das salas ainda não foi mapeada.</p>}
+          {(foco.nota || (!foco.mapeado && foco.andares.length > 0)) && (
+            <p className="pequeno mapa-exemplo">{foco.nota ?? 'Planta de exemplo: a posição das salas ainda não foi mapeada.'}</p>
+          )}
         </>
       ) : (
         <p className="apagado pequeno" style={{ margin: '6px 6px 2px' }}>
@@ -413,7 +416,7 @@ export function MapaCampus({
   const caminho = destaque && !foco ? CAMINHOS[destaque] : null;
   const rotulos = foco ? 'mapa-rotulo some' : 'mapa-rotulo';
   const descricao = foco
-    ? `Planta de exemplo do ${foco.nome}${andar ? `, ${andar.nome}` : ''}`
+    ? `${foco.mapeado ? 'Planta' : 'Planta de exemplo'} do ${foco.nome}${andar && foco.andares.length > 1 ? `, ${andar.nome}` : ''}`
     : destaque
       ? `Mapa do campus com ${LUGARES[slugDoPonto(destaque)]!.nome} em destaque${caminho ? ' e o caminho a partir da portaria' : ''}`
       : 'Mapa do campus';
@@ -507,7 +510,12 @@ const COR_DO_COMODO: Record<NonNullable<Comodo['tipo']>, string> = {
   escada: 'var(--mapa-sem-registro)',
   apoio: 'var(--verde-fundo)',
   quadra: 'var(--verde-fundo)',
-  corredor: 'var(--fundo)'
+  corredor: 'var(--fundo)',
+  passeio: 'var(--mapa-sem-registro)',
+  jardim: 'var(--verde-fundo)',
+  acesso: 'var(--laranja-fundo)',
+  predio: 'var(--azul-fundo)',
+  rotulo: 'none'
 };
 
 /** Planta de dentro do prédio em foco: os cômodos do andar, com nome. Entra depois do zoom. */
@@ -529,14 +537,24 @@ function Planta({ lugar, comodos, fonte }: { lugar: Lugar; comodos: Comodo[]; fo
     <g className="planta">
       {comodos.map((c, i) => (
         <g key={i}>
-          <rect x={c.x} y={c.y} width={c.w} height={c.h} fill={COR_DO_COMODO[c.tipo ?? 'sala']} stroke="var(--borda)" vectorEffect="non-scaling-stroke" />
+          {c.tipo !== 'rotulo' && (
+            <rect
+              x={c.x}
+              y={c.y}
+              width={c.w}
+              height={c.h}
+              fill={COR_DO_COMODO[c.tipo ?? 'sala']}
+              stroke={c.tipo === 'jardim' || c.tipo === 'passeio' ? 'none' : c.tipo === 'predio' ? 'var(--azul-claro)' : 'var(--borda)'}
+              vectorEffect="non-scaling-stroke"
+            />
+          )}
           {c.tipo === 'quadra' && (
             <g stroke="var(--verde)" fill="none" opacity={0.6}>
               <line x1={c.x} y1={c.y + c.h / 2} x2={c.x + c.w} y2={c.y + c.h / 2} vectorEffect="non-scaling-stroke" />
               <circle cx={c.x + c.w / 2} cy={c.y + c.h / 2} r={Math.min(c.w, c.h) / 6} vectorEffect="non-scaling-stroke" />
             </g>
           )}
-          {(c.tipo !== 'corredor' || c.h > f * 1.4) && (
+          {c.nome && (c.tipo !== 'corredor' || c.h > f * 1.4) && (
             <text
               x={c.x + c.w / 2}
               y={c.y + c.h / 2}
@@ -544,7 +562,17 @@ function Planta({ lugar, comodos, fonte }: { lugar: Lugar; comodos: Comodo[]; fo
               dominantBaseline="central"
               fontSize={tamanho(c)}
               fontWeight={c.tipo === 'apoio' ? 700 : 500}
-              fill={c.tipo === 'corredor' ? 'var(--texto-mais-apagado)' : c.tipo === 'apoio' ? 'var(--verde)' : 'var(--texto-suave)'}
+              fill={
+                c.tipo === 'corredor'
+                  ? 'var(--texto-mais-apagado)'
+                  : c.tipo === 'apoio'
+                    ? 'var(--verde)'
+                    : c.tipo === 'rotulo'
+                      ? 'var(--laranja-texto)'
+                      : c.tipo === 'predio'
+                        ? 'var(--azul-claro)'
+                        : 'var(--texto-suave)'
+              }
             >
               {quebrar(c.nome, c.w, tamanho(c)).map((linha, j, todas) => (
                 <tspan key={j} x={c.x + c.w / 2} dy={j === 0 ? `${-(todas.length - 1) * 0.6}em` : '1.2em'}>
