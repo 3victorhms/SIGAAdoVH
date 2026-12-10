@@ -5,7 +5,7 @@ import { SigaaPageIFSC, type Page } from 'sigaa-api-cefet';
 import { formatarNome, type CalendarioAcademico, type EstruturaCurricular, type EtapaCalendario } from 'compartilhado';
 import { ErroApi, erros } from '../erros.js';
 import { log } from '../log.js';
-import { abrirDoMenu, avisoDaPagina, clicar, dataIso, prepararDoMenu, texto, type Navegador } from './portal.js';
+import { abrirDoMenu, avisoDaPagina, clicar, dataIso, formularioDoClique, prepararDoMenu, texto, valorDoSelect, type Navegador } from './portal.js';
 
 // Elementos do cheerio (a biblioteca não exporta o tipo).
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -134,10 +134,17 @@ export async function lerEstrutura(nav: Navegador, curso: string, anoEntrada: nu
   }
   const escolhida = escolherEstrutura(linhas, curso, anoEntrada);
   if (!escolhida) throw erros.naoEncontrado('Não achei a estrutura curricular do seu curso.');
-  const pagina = await clicar(nav, lista, escolhida.onclick);
+  // O link "Visualizar" manda junto o filtro de curso da busca: sem um curso válido nele, o SIGAA
+  // responde "form:curso: Campo obrigatório". Se o filtro está vazio, preenche com o curso do aluno.
+  const ajuste = cursoDoFiltro(lista, escolhida.onclick, [curso, escolhida.curso]);
+  const pagina = await clicar(nav, lista, escolhida.onclick, ajuste);
   const lida = tentar(() => lerResumoEstrutura(pagina));
   if (lida) return lida;
-  log('aviso', 'estrutura_resumo_falhou', { linhas: linhas.length, ...formatoDoFormulario(pagina) });
+  log('aviso', 'estrutura_resumo_falhou', {
+    linhas: linhas.length,
+    filtroDeCurso: Object.keys(ajuste).length ? 'preenchido_pelo_app' : 'ja_escolhido_ou_ausente',
+    ...formatoDoFormulario(pagina)
+  });
   throw erros.naoEncontrado(avisoDaPagina(pagina) ?? 'Não consegui ler a estrutura curricular.');
 }
 
@@ -250,6 +257,36 @@ export function totaisDoBoletim(pagina: Page): { total: number; percentual: numb
  * Preenche a busca de estruturas curriculares: marca o filtro de curso, escolhe a opção mais
  * parecida com o curso do aluno e aperta "Buscar".
  */
+/** Opções de um select de curso que são cursos de verdade (sem "-- SELECIONE --", 0, -1). */
+function opcoesDeCurso(pagina: Page, select: El): { valor: string; texto: string }[] {
+  return select
+    .find('option')
+    .toArray()
+    .map((o: El) => ({ valor: String(pagina.$(o).attr('value') ?? ''), texto: texto(pagina, o) }))
+    .filter((o: { valor: string; texto: string }) => o.valor && !/^(0|-1)$/.test(o.valor) && !/selecione/i.test(o.texto));
+}
+
+/**
+ * Se o formulário do clique tem um select de curso sem curso válido escolhido, devolve o ajuste
+ * com a opção que mais combina com os nomes dados (curso do aluno, curso da linha clicada).
+ */
+export function cursoDoFiltro(pagina: Page, onclick: string, nomes: string[]): Record<string, string> {
+  const form = formularioDoClique(pagina, onclick);
+  const select = (form ?? pagina.$('body'))
+    .find('select[name]')
+    .filter((_: number, el: El) => /curso/i.test(pagina.$(el).attr('name') ?? ''))
+    .first();
+  if (!select.length) return {};
+  const opcoes = opcoesDeCurso(pagina, select);
+  const atual = valorDoSelect(pagina, select);
+  if (opcoes.some((o) => o.valor === atual)) return {};
+  for (const nome of nomes.filter(Boolean)) {
+    const opcao = melhorOpcao(opcoes, nome);
+    if (opcao) return { [select.attr('name')!]: opcao.valor };
+  }
+  return opcoes.length === 1 ? { [select.attr('name')!]: opcoes[0]!.valor } : {};
+}
+
 export async function buscarEstruturaDoCurso(nav: Navegador, pagina: Page, curso: string): Promise<Page | null> {
   const select = pagina
     .$('select[name]')
@@ -257,12 +294,7 @@ export async function buscarEstruturaDoCurso(nav: Navegador, pagina: Page, curso
     .first();
   const form = select.closest('form');
   if (select.length === 0 || form.length === 0) return null;
-  const opcoes: { valor: string; texto: string }[] = select
-    .find('option')
-    .toArray()
-    .map((o: El) => ({ valor: String(pagina.$(o).attr('value') ?? ''), texto: texto(pagina, o) }))
-    .filter((o: { valor: string; texto: string }) => o.valor && !/^(0|-1)$/.test(o.valor) && !/selecione/i.test(o.texto));
-  const opcao = melhorOpcao(opcoes, curso);
+  const opcao = melhorOpcao(opcoesDeCurso(pagina, select), curso);
   if (!opcao) return null;
 
   const valores: Record<string, string> = {};
@@ -271,7 +303,7 @@ export async function buscarEstruturaDoCurso(nav: Navegador, pagina: Page, curso
     const tipo = (e.attr('type') ?? '').toLowerCase();
     if (tipo === 'submit' || tipo === 'button' || tipo === 'image') return;
     if ((tipo === 'checkbox' || tipo === 'radio') && e.attr('checked') === undefined) return;
-    valores[e.attr('name')!] = String(e.val() ?? '');
+    valores[e.attr('name')!] = e.is('select') ? valorDoSelect(pagina, el) : String(e.val() ?? '');
   });
   valores[select.attr('name')!] = opcao.valor;
   // O filtro de curso costuma ter uma caixa para marcar ao lado.
@@ -354,8 +386,17 @@ export function escolherEstrutura(linhas: LinhaEstrutura[], curso: string, anoEn
       .replace(/\s+/g, ' ')
       .trim();
   const alvo = norm(curso);
-  const doCurso = linhas.filter((l) => norm(l.curso) === alvo || norm(l.curso).includes(alvo) || alvo.includes(norm(l.curso)));
-  const candidatas = doCurso.length ? doCurso : [];
+  let doCurso = linhas.filter((l) => norm(l.curso) === alvo || norm(l.curso).includes(alvo) || alvo.includes(norm(l.curso)));
+  if (doCurso.length === 0) {
+    // Nomes escritos diferente ("Técnico em Desenvolvimento de Sistemas" × "DESENVOLVIMENTO DE SISTEMAS (INTEGRADO)"):
+    // fica com o curso que tem mais palavras em comum.
+    const parecido = melhorOpcao(
+      linhas.map((l) => ({ texto: l.curso })),
+      curso
+    );
+    if (parecido) doCurso = linhas.filter((l) => l.curso === parecido.texto);
+  }
+  const candidatas = doCurso;
   const ate = anoEntrada ? candidatas.filter((l) => l.ano !== null && l.ano <= anoEntrada) : candidatas;
   const ordem = (a: LinhaEstrutura, b: LinhaEstrutura) => (b.ano ?? 0) - (a.ano ?? 0);
   return [...ate].sort(ordem)[0] ?? [...candidatas].sort(ordem)[0] ?? null;

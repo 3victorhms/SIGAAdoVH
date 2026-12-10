@@ -3,6 +3,7 @@ import { SigaaPageIFSC } from 'sigaa-api-cefet';
 import { abrirDoMenu, itensDoMenu, resumoDoMenu, type Navegador } from './portal.js';
 import {
   buscarEstruturaDoCurso,
+  lerEstrutura,
   emitirDeclaracao,
   melhorOpcao,
   escolherEstrutura,
@@ -212,6 +213,44 @@ describe('menu desenhado a partir de HTML', () => {
       'menu_form_menu_discente_j_id_jsp_1_98_menu:A]#{declaracaoVinculo.emitir}'
     );
     expect(resumoDoMenu(p).itensHtml).toContain('Calendário Acadêmico → #{calendario.iniciarBusca}');
+  });
+});
+
+describe('estrutura curricular listada direto, com o filtro de curso vazio', () => {
+  // Formato da tela real (lista.jsf): formulário "form" com o filtro de curso e a lista embaixo.
+  const LISTA = `<html><body><form id="form" name="form" action="/sigaa/ensino/tecnico_integrado/estrutura/lista.jsf" method="post">
+<input type="hidden" name="form" value="form"><input type="hidden" name="form:j_id_jsp_1227401537_2" value="">
+<h3>Busca de Estrutura Curricular</h3>Curso:
+<select name="form:curso" id="form:curso"><option value="0">-- SELECIONE --</option><option value="11">EDIFICAÇÕES (INTEGRADO) - TIMÓTEO</option>
+<option value="22">DESENVOLVIMENTO DE SISTEMAS (INTEGRADO) - TIMÓTEO</option></select>
+<input type="checkbox" name="form:filtroAtivas" value="true">
+<input type="submit" name="form:buscar" value="Buscar"><input type="submit" name="form:cancelar" value="Cancelar">
+<table class="listagem"><caption>Estruturas Curriculares (1)</caption><tbody>
+<tr><td>DESENVOLVIMENTO DE SISTEMAS (INTEGRADO) - TIMÓTEO</td><td>DSI-2024</td><td>2024</td><td>1</td><td>Sim</td>
+<td><a href="#" title="Visualizar Estrutura" onclick="if(typeof jsfcljs == 'function'){jsfcljs(document.getElementById('form'),{'form:j_id_jsp_1227401537_9':'form:j_id_jsp_1227401537_9','id':'77'},'');}return false"><img src="/sigaa/img/view.gif"></a></td></tr>
+</tbody></table><input type="hidden" name="javax.faces.ViewState" value="j_id5"></form></body></html>`;
+
+  it('manda o curso do aluno no filtro ao abrir a estrutura', async () => {
+    const lista = pagina(LISTA, 'https://sig.cefetmg.br/sigaa/ensino/tecnico_integrado/estrutura/lista.jsf');
+    const enviados: Record<string, string>[] = [];
+    const menu = pagina(
+      `<html><body><form id="menu:form_menu_discente" name="menu:form_menu_discente" action="/sigaa/portais/discente/discente.jsf"><input type="hidden" name="jscook_action"></form>
+<div style="display:none"><ul><li><a href="#">Ensino</a><ul><li><a href="menu_form_menu_discente_j_id_jsp_1_98_menu:A]#{estruturaCurricular.listar}">Estruturas Curriculares</a></li></ul></li></ul></div></body></html>`
+    );
+    const nav: Navegador = {
+      get: async () => menu,
+      post: async (_url, v) => {
+        enviados.push(v);
+        return enviados.length === 1 ? lista : pagina('<html><body>nada</body></html>');
+      }
+    };
+    await expect(lerEstrutura(nav, 'Técnico em Desenvolvimento de Sistemas', 2024)).rejects.toThrow();
+    const clique = enviados[1]!;
+    expect(clique['form:curso']).toBe('22');
+    expect(clique.id).toBe('77');
+    expect(clique['form:j_id_jsp_1227401537_9']).toBe('form:j_id_jsp_1227401537_9');
+    expect(clique).not.toHaveProperty('form:filtroAtivas');
+    expect(clique).not.toHaveProperty('form:buscar');
   });
 });
 

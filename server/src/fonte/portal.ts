@@ -296,10 +296,44 @@ export async function abrirDoMenu(nav: Navegador, padrao: RegExp): Promise<Page 
   return passo.tipo === 'link' ? nav.get(passo.url) : nav.post(passo.url, passo.valores);
 }
 
-/** Segue um link JSF (onclick com jsfcljs) de uma página. */
-export async function clicar(nav: Navegador, pagina: Page, onclick: string): Promise<Page> {
+/**
+ * Aperta um link JSF (onclick com jsfcljs) mandando o formulário como um navegador mandaria.
+ * A biblioteca pega só os <input> (até caixas desmarcadas) e esquece os <select>: aqui a
+ * caixa desmarcada sai e cada select vai com a opção escolhida (ou a primeira, sem escolha).
+ * `ajustes` troca o valor de campos antes de enviar.
+ */
+export async function clicar(nav: Navegador, pagina: Page, onclick: string, ajustes: Record<string, string> = {}): Promise<Page> {
   const form: SigaaForm = pagina.parseJSFCLJS(onclick);
-  return nav.post(form.action.toString(), form.postValues);
+  const el = formularioDoClique(pagina, onclick);
+  const valores = { ...form.postValues };
+  if (el?.length) {
+    el.find('input[type="checkbox"][name], input[type="radio"][name]').each((_: number, c: El) => {
+      if (pagina.$(c).attr('checked') === undefined) delete valores[pagina.$(c).attr('name')!];
+    });
+    el.find('input[type="checkbox"][name][checked], input[type="radio"][name][checked]').each((_: number, c: El) => {
+      valores[pagina.$(c).attr('name')!] = String(pagina.$(c).attr('value') ?? 'on');
+    });
+    el.find('select[name]').each((_: number, sel: El) => {
+      valores[pagina.$(sel).attr('name')!] = valorDoSelect(pagina, sel);
+    });
+  }
+  return nav.post(form.action.toString(), { ...valores, ...ajustes });
+}
+
+/** O formulário que o onclick envia (document.getElementById('x') ou document.forms['x']). */
+export function formularioDoClique(pagina: Page, onclick: string): El | null {
+  const m = onclick.match(/document\.(?:getElementById\(\s*'([^']+)'\s*\)|forms\[\s*'([^']+)'\s*\])/);
+  if (!m) return null;
+  const el = m[1] ? pagina.$(`[id="${m[1]}"]`) : pagina.$(`form[name="${m[2]}"]`);
+  return el.length ? el : null;
+}
+
+/** Valor que o navegador mandaria: a opção marcada como selected, senão a primeira. */
+export function valorDoSelect(pagina: Page, sel: El): string {
+  const opcoes = pagina.$(sel).find('option');
+  const escolhida = opcoes.filter('[selected]').first();
+  const o = escolhida.length ? escolhida : opcoes.first();
+  return o.length ? String(pagina.$(o).attr('value') ?? pagina.$(o).text()) : '';
 }
 
 /** Texto de um elemento, sem espaços repetidos. */
