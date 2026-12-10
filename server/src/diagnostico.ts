@@ -235,6 +235,15 @@ async function diagnosticar(conta: ContaSigaa) {
     );
     if (k === 0) await mostrarFormato(conta, t.id, 'plano', 'página do plano de curso');
   }
+
+  if (conta.formatoDoForum) {
+    console.log('\n4. Fórum do curso (só o formato: sem mensagens, nomes nem matrículas)');
+    await etapa(
+      'Fórum do curso e um tópico',
+      () => conta.formatoDoForum!(),
+      (linhas) => linhas
+    );
+  }
 }
 
 /** Mostra o formato (sem dados pessoais) da última página lida, quando a fonte informa. */

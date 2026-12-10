@@ -52,6 +52,8 @@ export interface ContaSigaa {
    * por exemplo os títulos da tabela de notas. A fonte fictícia não tem.
    */
   formatos?(turmaId?: string): Promise<Record<string, string[]>>;
+  /** Só para o diagnóstico: formato do fórum do curso e de um tópico (sem textos, nomes nem matrículas). */
+  formatoDoForum?(): Promise<string[]>;
   /** Turmas de todos os anos (para boletins de anos anteriores). */
   turmasDeTodosOsAnos(): Promise<Turma[]>;
   /** Situação final da turma no SIGAA (coluna "Sit."), lida junto com as notas. Chamar depois de notas(). */

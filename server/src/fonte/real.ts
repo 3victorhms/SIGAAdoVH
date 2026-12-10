@@ -1,3 +1,4 @@
+import { formatoDoForum } from './forum.js';
 import { mkdtemp, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { Sigaa } from 'sigaa-api-cefet';
@@ -315,6 +316,12 @@ class ContaReal implements ContaSigaa {
     return itensDoMenu(portal, /calendario|estrutura|declara|atestado|vinculo/i).map(
       (i) => `${i.rotulo} → ${i.acao ? 'ação do menu' : i.link ? 'link' : 'sem ação'}`
     );
+  }
+
+  /** Formato do fórum do curso e de um tópico (sem textos nem nomes), para o diagnóstico. */
+  async formatoDoForum(): Promise<string[]> {
+    await this.vinculo();
+    return formatoDoForum(this.navegador());
   }
 
   async sair(): Promise<void> {
