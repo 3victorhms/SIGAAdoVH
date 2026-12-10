@@ -3,7 +3,7 @@ import { Link, Navigate, useParams, useSearchParams } from 'react-router';
 import { lugarDaSala, nomeDoLugar, type RespostaInicio } from 'compartilhado';
 import { useDados } from '../dados';
 import { aplicarAjustes, useAjustes } from '../ajustes';
-import { CAMPUS_TODO, LUGARES, ORDEM_DOS_LUGARES, enquadrar, slugDoPonto, type Comodo, type Lugar, type Ponto } from '../campus';
+import { CAMPI, CAMPUS_PADRAO, CAMPUS_TODO, LUGARES, ORDEM_DOS_LUGARES, enquadrar, slugDoPonto, type Comodo, type Lugar, type Ponto } from '../campus';
 import { Icone } from '../componentes/Icone';
 import { Migalhas, Voltar } from '../componentes/Partes';
 
@@ -37,6 +37,7 @@ export function Mapa() {
   const slugFoco = busca.get('lugar');
   const foco = slugFoco ? (LUGARES[slugFoco] ?? null) : null;
   const aula = busca.get('aula') ?? (sala ? salas.get(sala)?.join(', ') : null);
+  const campus = CAMPI.find((c) => c.id === busca.get('campus')) ?? CAMPI.find((c) => c.id === CAMPUS_PADRAO)!;
 
   // Novo item no histórico: o "voltar" do celular tira o zoom.
   const focar = (p: Ponto) => setBusca({ lugar: slugDoPonto(p) });
@@ -64,50 +65,90 @@ export function Mapa() {
         {foco && <p className="subtitulo">{foco.resumo}</p>}
       </div>
 
-      {sala && !foco && (
-        <section className="cartao destaque-sala" aria-live="polite">
-          <p className="rotulo">{lugarSala ? nomeDoLugar(lugarSala) : 'Sala'}</p>
-          <p style={{ fontSize: 22, fontWeight: 700, marginTop: 4 }}>{sala}</p>
-          {aula && <p style={{ color: 'var(--texto-suave)', marginTop: 2 }}>{aula}</p>}
-        </section>
+      {!foco && !sala && (
+        <label className="campo-estrutura" style={{ maxWidth: 360 }}>
+          <span className="rotulo-campo">Campus</span>
+          <select
+            className="seletor"
+            value={campus.id}
+            onChange={(e) => setBusca(e.target.value === CAMPUS_PADRAO ? {} : { campus: e.target.value }, { replace: true })}
+          >
+            {CAMPI.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.cidade}
+                {c.pronto ? '' : ' (em breve)'}
+              </option>
+            ))}
+          </select>
+        </label>
       )}
 
-      {!foco && salas.size > 1 && (
-        <div className="fila-chips" role="group" aria-label="Suas salas nesta semana">
-          {[...salas.keys()].map((s) => (
-            <button key={s} type="button" className="chip" aria-pressed={s === sala} onClick={() => setBusca({ sala: s }, { replace: true })}>
-              {s.split(' · ').slice(0, 2).join(' · ')}
+      {!campus.pronto ? (
+        <section className="cartao vazio-campus">
+          <Icone nome="mapa" tamanho={28} />
+          <h2>Campus {campus.cidade}: em breve</h2>
+          <p className="apagado">
+            Por enquanto só o mapa do campus Timóteo está pronto. Se você estuda em {campus.cidade} e conhece o campus, dá para ajudar a desenhar.
+          </p>
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'center' }}>
+            <button type="button" className="botao" onClick={() => setBusca({}, { replace: true })}>
+              Ver o de Timóteo
             </button>
-          ))}
-        </div>
-      )}
-
-      <MapaComZoom destaque={foco?.ponto ?? lugarSala} foco={foco} aoEscolher={focar} aoTirarZoom={tirarZoom} />
-
-      {foco ? (
-        <SobreOLugar lugar={foco} salas={salas} />
-      ) : sala ? (
-        <section className="cartao lista-mapa">
-          <div className="item">
-            <Icone nome="inicio" />
-            <span className="item-corpo">{comoChegar(lugarSala, sala)}</span>
+            <Link to="/relatar" className="botao secundario">
+              Quero ajudar
+            </Link>
           </div>
-          {lugarSala && (
-            <button type="button" className="item clicavel" onClick={() => focar(lugarSala)}>
-              <Icone nome="busca" />
-              <span className="item-corpo item-titulo">Ver por dentro do {nomeDoLugar(lugarSala)}</span>
-              <Icone nome="direita" tamanho={18} />
-            </button>
-          )}
         </section>
       ) : (
-        <ListaDeLugares salas={salas} aoEscolher={focar} />
+        <>
+          {sala && !foco && (
+            <section className="cartao destaque-sala" aria-live="polite">
+              <p className="rotulo">{lugarSala ? nomeDoLugar(lugarSala) : 'Sala'}</p>
+              <p style={{ fontSize: 22, fontWeight: 700, marginTop: 4 }}>{sala}</p>
+              {aula && <p style={{ color: 'var(--texto-suave)', marginTop: 2 }}>{aula}</p>}
+            </section>
+          )}
+
+          {!foco && salas.size > 1 && (
+            <div className="fila-chips" role="group" aria-label="Suas salas nesta semana">
+              {[...salas.keys()].map((s) => (
+                <button key={s} type="button" className="chip" aria-pressed={s === sala} onClick={() => setBusca({ sala: s }, { replace: true })}>
+                  {s.split(' · ').slice(0, 2).join(' · ')}
+                </button>
+              ))}
+            </div>
+          )}
+
+          <MapaComZoom destaque={foco?.ponto ?? lugarSala} foco={foco} aoEscolher={focar} aoTirarZoom={tirarZoom} />
+
+          {foco ? (
+            <SobreOLugar lugar={foco} salas={salas} />
+          ) : sala ? (
+            <section className="cartao lista-mapa">
+              <div className="item">
+                <Icone nome="inicio" />
+                <span className="item-corpo">{comoChegar(lugarSala, sala)}</span>
+              </div>
+              {lugarSala && (
+                <button type="button" className="item clicavel" onClick={() => focar(lugarSala)}>
+                  <Icone nome="busca" />
+                  <span className="item-corpo item-titulo">Ver por dentro do {nomeDoLugar(lugarSala)}</span>
+                  <Icone nome="direita" tamanho={18} />
+                </button>
+              )}
+            </section>
+          ) : (
+            <ListaDeLugares salas={salas} aoEscolher={focar} />
+          )}
+        </>
       )}
 
-      <p className="apagado pequeno">
-        Prédios desenhados a partir da planta de implantação do campus (CEFET-MG, 2024). O restaurante ainda é projeto. Viu algo errado?{' '}
-        <Link to="/relatar">Avise aqui</Link>.
-      </p>
+      {campus.pronto && (
+        <p className="apagado pequeno">
+          Prédios desenhados a partir da planta de implantação do campus (CEFET-MG, 2024). O restaurante ainda é projeto. Viu algo errado?{' '}
+          <Link to="/relatar">Avise aqui</Link>.
+        </p>
+      )}
     </main>
   );
 }

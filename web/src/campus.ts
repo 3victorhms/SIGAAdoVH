@@ -6,6 +6,20 @@ import type { LugarCampus } from 'compartilhado';
  * mapeada. Quando o campus for mapeado, é só trocar `salas` de cada andar (x, y, largura, altura e
  * nome) e marcar `mapeado: true`; a tela usa estes dados como estão.
  */
+/** Campi do CEFET-MG, por cidade. Só Timóteo tem mapa por enquanto. */
+export const CAMPI: { id: string; cidade: string; pronto: boolean }[] = [
+  { id: 'araxa', cidade: 'Araxá', pronto: false },
+  { id: 'belo-horizonte', cidade: 'Belo Horizonte', pronto: false },
+  { id: 'contagem', cidade: 'Contagem', pronto: false },
+  { id: 'curvelo', cidade: 'Curvelo', pronto: false },
+  { id: 'divinopolis', cidade: 'Divinópolis', pronto: false },
+  { id: 'leopoldina', cidade: 'Leopoldina', pronto: false },
+  { id: 'nepomuceno', cidade: 'Nepomuceno', pronto: false },
+  { id: 'timoteo', cidade: 'Timóteo', pronto: true },
+  { id: 'varginha', cidade: 'Varginha', pronto: false }
+];
+export const CAMPUS_PADRAO = 'timoteo';
+
 export type Ponto = LugarCampus | 'portaria' | 'cantina' | 'restaurante';
 
 export interface Comodo {
