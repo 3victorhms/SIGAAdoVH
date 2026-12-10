@@ -256,7 +256,7 @@ function comoChegar(lugar: Ponto | null, sala: string | null): string {
   if (lugar === 'A') return 'Entre pela portaria (Rua 19 de Novembro) e vire à esquerda: o Bloco A fica ao longo da rua.';
   if (lugar === 'quadra') return 'Entre pela portaria e siga em frente até o fundo do terreno: o ginásio fica atrás do Bloco B.';
   if (lugar === 'portaria')
-    return 'Fica na Rua 19 de Novembro. Pedestres passam pela própria portaria, por baixo do pórtico; carros e vans entram pela pista ao lado.';
+    return 'Fica na Rua 19 de Novembro. Pedestres entram pela porta dentro da própria portaria, junto à guarita; carros e vans entram pela pista ao lado.';
   if (lugar === 'cantina') return 'Entre pela portaria, siga pela rua interna e vire à esquerda antes do Bloco B, passando pelo estacionamento.';
   if (lugar === 'gramado') return 'Logo depois da portaria, à direita da via de entrada. Vai até o Bloco B e o restaurante.';
   if (lugar === 'restaurante')
@@ -378,7 +378,7 @@ const CAMINHOS: Partial<Record<Ponto, string>> = {
   quadra: 'M204 233 V160 H200 V115 H251 V102',
   cantina: 'M204 233 V160 H127',
   restaurante: 'M204 233 V191 H308',
-  gramado: 'M204 233 V205 H214'
+  gramado: 'M204 233 V205 H224'
 };
 
 /**
@@ -458,7 +458,7 @@ export function MapaCampus({
           stroke={foco?.ponto === 'gramado' ? 'var(--azul-claro)' : 'none'}
           {...fino}
         />
-        <text x="262" y="203" textAnchor="middle" fontSize="9" fill="var(--verde)" className={rotulos}>
+        <text x="266" y="203" textAnchor="middle" fontSize="9" fill="var(--verde)" className={rotulos}>
           Gramado
         </text>
       </g>

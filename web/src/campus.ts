@@ -117,7 +117,7 @@ export const LUGARES: Record<string, Lugar> = {
       }
     ]
   },
-  // Portaria (foto do Victor): um pórtico com a guarita à esquerda; os pedestres passam por baixo dele e
+  // Portaria (foto do Victor): um prédio só; a porta dos pedestres fica dentro dele, junto à guarita, e
   // os carros e vans entram ao lado (a leste). O achados e perdidos fica no vão entre a pista de
   // veículos e o gramado.
   portaria: {
@@ -131,11 +131,11 @@ export const LUGARES: Record<string, Lugar> = {
       {
         nome: 'Térreo',
         comodos: [
-          { x: 188, y: 228, w: 7, h: 9, nome: 'Guarita', tipo: 'apoio' },
-          { x: 195, y: 228, w: 11, h: 12, nome: 'Pedestres', tipo: 'corredor' },
-          { x: 206, y: 228, w: 3, h: 9, nome: '', tipo: 'predio' },
-          { x: 210, y: 226, w: 12, h: 14, nome: 'Carros e vans', tipo: 'corredor' },
-          { x: 222.5, y: 226, w: 5, h: 14, nome: 'Achados e perdidos', tipo: 'cozinha' }
+          { x: 188, y: 228, w: 20, h: 10, nome: '', tipo: 'predio' },
+          { x: 188.6, y: 228.6, w: 8.4, h: 8.8, nome: 'Entrada de pedestres', tipo: 'corredor' },
+          { x: 197.6, y: 228.6, w: 9.8, h: 8.8, nome: 'Guarita', tipo: 'apoio' },
+          { x: 209, y: 226, w: 9.5, h: 14, nome: 'Carros e vans', tipo: 'corredor' },
+          { x: 218.7, y: 226, w: 5, h: 14, nome: 'Achados e perdidos', tipo: 'cozinha' }
         ]
       }
     ]
@@ -148,15 +148,15 @@ export const LUGARES: Record<string, Lugar> = {
     nome: 'Gramado',
     resumo: 'Logo depois da portaria, entre a via de entrada, o Bloco B e o restaurante',
     tem: ['Bicicletário: fileira dupla na borda oeste, uma de cada lado da beira do gramado'],
-    caixa: { x: 212, y: 160, w: 96, h: 79 },
+    caixa: { x: 219, y: 160, w: 89, h: 79 },
     mapeado: true,
     andares: [
       {
         nome: 'Térreo',
         comodos: [
-          { x: 210.7, y: 172, w: 2.2, h: 44, nome: '', tipo: 'predio' },
-          { x: 213.1, y: 172, w: 2.2, h: 44, nome: '', tipo: 'predio' },
-          { x: 216.5, y: 186, w: 30, h: 16, nome: 'Bicicletário', tipo: 'rotulo' }
+          { x: 221.7, y: 172, w: 2.2, h: 44, nome: '', tipo: 'predio' },
+          { x: 224.1, y: 172, w: 2.2, h: 44, nome: '', tipo: 'predio' },
+          { x: 227.5, y: 186, w: 30, h: 16, nome: 'Bicicletário', tipo: 'rotulo' }
         ]
       }
     ]
