@@ -27,7 +27,7 @@ function useSalasDaSemana(): Map<string, string[]> {
  * (por andar) e o que tem lá; "Campus todo" (ou voltar) tira o zoom. O prédio em foco fica no
  * endereço (?lugar=bloco-a). Com ?sala=, destaca o bloco da sala e o caminho desde a portaria.
  * Prédios desenhados a partir da planta de implantação do campus (CEFET-MG, 2024); as plantas
- * de dentro ainda são exemplos (ver campus.ts).
+ * de dentro vêm de campus.ts (a do restaurante é do edital; blocos A e B ainda "em breve").
  */
 export function Mapa() {
   const [busca, setBusca] = useSearchParams();
@@ -145,8 +145,12 @@ export function Mapa() {
 
       {campus.pronto && (
         <p className="apagado pequeno">
-          Prédios desenhados a partir da planta de implantação do campus (CEFET-MG, 2024). O restaurante ainda é projeto. Viu algo errado?{' '}
-          <Link to="/relatar">Avise aqui</Link>.
+          {foco ? (
+            <>Sabe de mais alguma coisa que tem aqui, ou viu algo errado? </>
+          ) : (
+            <>Prédios desenhados a partir da planta de implantação do campus (CEFET-MG, 2024). Viu algo errado? </>
+          )}
+          <Link to="/relatar">Conte para a gente</Link>.
         </p>
       )}
     </main>
@@ -242,9 +246,6 @@ function SobreOLugar({ lugar, salas }: { lugar: Lugar; salas: Map<string, string
           {lugar.tem.length === 0 && minhas.length === 0 && <p className="vazio">Ainda não sabemos o que tem aqui.</p>}
         </div>
       </section>
-      <p className="apagado pequeno">
-        Sabe de mais alguma coisa que tem aqui (uma sala, um laboratório, a secretaria)? <Link to="/relatar">Conte para a gente</Link>.
-      </p>
     </>
   );
 }

@@ -137,21 +137,22 @@ export const LUGARES: Record<string, Lugar> = {
     ]
   },
   // Gramado entre a via de entrada, o Bloco B e o restaurante (planta de implantação). O bicicletário é
-  // uma fileira dupla na borda oeste, junto à via (informação do Victor).
+  // uma fileira dupla na borda oeste: uma do lado de fora, encostada no gramado, e outra já no gramado,
+  // encostada no cinza (informação do Victor).
   gramado: {
     ponto: 'gramado',
     nome: 'Gramado',
     resumo: 'Logo depois da portaria, entre a via de entrada, o Bloco B e o restaurante',
-    tem: ['Bicicletário: fileira dupla na borda do gramado, junto à via de entrada'],
+    tem: ['Bicicletário: fileira dupla na borda oeste, uma de cada lado da beira do gramado'],
     caixa: { x: 212, y: 160, w: 96, h: 79 },
     mapeado: true,
     andares: [
       {
         nome: 'Térreo',
         comodos: [
-          { x: 214, y: 172, w: 2.2, h: 44, nome: '', tipo: 'predio' },
-          { x: 216.6, y: 172, w: 2.2, h: 44, nome: '', tipo: 'predio' },
-          { x: 219.5, y: 186, w: 30, h: 16, nome: 'Bicicletário', tipo: 'rotulo' }
+          { x: 210.7, y: 172, w: 2.2, h: 44, nome: '', tipo: 'predio' },
+          { x: 213.1, y: 172, w: 2.2, h: 44, nome: '', tipo: 'predio' },
+          { x: 216.5, y: 186, w: 30, h: 16, nome: 'Bicicletário', tipo: 'rotulo' }
         ]
       }
     ]
