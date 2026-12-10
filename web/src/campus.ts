@@ -20,7 +20,7 @@ export const CAMPI: { id: string; cidade: string; pronto: boolean }[] = [
 ];
 export const CAMPUS_PADRAO = 'timoteo';
 
-export type Ponto = LugarCampus | 'portaria' | 'cantina' | 'restaurante';
+export type Ponto = LugarCampus | 'portaria' | 'cantina' | 'restaurante' | 'gramado';
 
 export interface Comodo {
   x: number;
@@ -68,12 +68,10 @@ export interface Lugar {
   nota?: string;
   /** O zoom enquadra só a caixa, na proporção dela (prédio em pé), em vez da proporção do mapa. */
   enquadramentoProprio?: boolean;
-}
-
-/** Linha de salas iguais lado a lado (para montar os exemplos). */
-function fileira(x: number, y: number, larguraTotal: number, h: number, nomes: [string, Comodo['tipo']?][]): Comodo[] {
-  const w = larguraTotal / nomes.length;
-  return nomes.map(([nome, tipo = 'sala'], i) => ({ x: x + i * w, y, w, h, nome, tipo }));
+  /** Quantos andares o prédio tem, mesmo sem a planta deles. */
+  numeroDeAndares?: number;
+  /** Planta ainda não mapeada: o zoom mostra "Planta em breve" neste ponto, no lugar de salas inventadas. */
+  emBreve?: [number, number];
 }
 
 export const LUGARES: Record<string, Lugar> = {
@@ -84,23 +82,11 @@ export const LUGARES: Record<string, Lugar> = {
     tem: [],
     caixa: { x: 203, y: 128, w: 142, h: 23 },
     mapeado: false,
-    andares: [
-      {
-        nome: 'Térreo',
-        comodos: [
-          ...fileira(203, 128, 142, 15, [['Sala'], ['Sala'], ['Sala'], ['Escada', 'escada'], ['Sala'], ['Sala'], ['WC', 'banheiro'], ['Sala']]),
-          { x: 203, y: 143, w: 142, h: 8, nome: 'Corredor', tipo: 'corredor' }
-        ]
-      },
-      {
-        nome: '1º andar',
-        comodos: [
-          ...fileira(203, 128, 142, 15, [['Sala'], ['Lab.', 'lab'], ['Lab.', 'lab'], ['Escada', 'escada'], ['Sala'], ['Sala'], ['WC', 'banheiro'], ['Sala']]),
-          { x: 203, y: 143, w: 142, h: 8, nome: 'Corredor', tipo: 'corredor' }
-        ]
-      }
-    ]
+    numeroDeAndares: 2,
+    emBreve: [274, 139.5],
+    andares: []
   },
+
   'bloco-a': {
     ponto: 'A',
     nome: 'Bloco A',
@@ -108,27 +94,11 @@ export const LUGARES: Record<string, Lugar> = {
     tem: ['Sala do Grêmio'],
     caixa: { x: 41, y: 179, w: 144, h: 47 },
     mapeado: false,
-    andares: [
-      {
-        nome: 'Térreo',
-        comodos: [
-          ...fileira(41, 208, 144, 11, [['Sala'], ['Sala'], ['Grêmio', 'apoio'], ['Sala'], ['WC', 'banheiro'], ['Sala'], ['Sala']]),
-          { x: 41, y: 219, w: 144, h: 7, nome: 'Corredor', tipo: 'corredor' },
-          { x: 69, y: 179, w: 15, h: 15, nome: 'Sala' },
-          { x: 69, y: 194, w: 15, h: 14, nome: 'Escada', tipo: 'escada' }
-        ]
-      },
-      {
-        nome: '1º andar',
-        comodos: [
-          ...fileira(41, 208, 144, 11, [['Sala'], ['Lab.', 'lab'], ['Sala'], ['Sala'], ['WC', 'banheiro'], ['Sala'], ['Sala']]),
-          { x: 41, y: 219, w: 144, h: 7, nome: 'Corredor', tipo: 'corredor' },
-          { x: 69, y: 179, w: 15, h: 15, nome: 'Sala' },
-          { x: 69, y: 194, w: 15, h: 14, nome: 'Escada', tipo: 'escada' }
-        ]
-      }
-    ]
+    numeroDeAndares: 2,
+    emBreve: [113, 217],
+    andares: []
   },
+
   ginasio: {
     ponto: 'quadra',
     nome: 'Ginásio poliesportivo',
@@ -162,6 +132,26 @@ export const LUGARES: Record<string, Lugar> = {
           { x: 198, y: 228, w: 14, h: 9, nome: 'Portaria', tipo: 'apoio' },
           { x: 212, y: 228, w: 10, h: 12, nome: 'Veículos', tipo: 'corredor' },
           { x: 222.5, y: 226, w: 5, h: 14, nome: 'Achados e perdidos', tipo: 'cozinha' }
+        ]
+      }
+    ]
+  },
+  // Gramado entre a via de entrada, o Bloco B e o restaurante (planta de implantação). O bicicletário é
+  // uma fileira dupla na borda oeste, junto à via (informação do Victor).
+  gramado: {
+    ponto: 'gramado',
+    nome: 'Gramado',
+    resumo: 'Logo depois da portaria, entre a via de entrada, o Bloco B e o restaurante',
+    tem: ['Bicicletário: fileira dupla na borda do gramado, junto à via de entrada'],
+    caixa: { x: 212, y: 160, w: 96, h: 79 },
+    mapeado: true,
+    andares: [
+      {
+        nome: 'Térreo',
+        comodos: [
+          { x: 214, y: 172, w: 2.2, h: 44, nome: '', tipo: 'predio' },
+          { x: 216.6, y: 172, w: 2.2, h: 44, nome: '', tipo: 'predio' },
+          { x: 219.5, y: 186, w: 30, h: 16, nome: 'Bicicletário', tipo: 'rotulo' }
         ]
       }
     ]
@@ -262,7 +252,7 @@ export const LUGARES: Record<string, Lugar> = {
   }
 };
 
-export const ORDEM_DOS_LUGARES = ['bloco-b', 'bloco-a', 'ginasio', 'portaria', 'cantina', 'restaurante'];
+export const ORDEM_DOS_LUGARES = ['bloco-b', 'bloco-a', 'ginasio', 'portaria', 'gramado', 'cantina', 'restaurante'];
 
 export const slugDoPonto = (p: Ponto) => ORDEM_DOS_LUGARES.find((s) => LUGARES[s]!.ponto === p)!;
 

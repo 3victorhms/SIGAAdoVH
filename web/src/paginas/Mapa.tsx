@@ -198,12 +198,16 @@ function SobreOLugar({ lugar, salas }: { lugar: Lugar; salas: Map<string, string
           <Icone nome="inicio" />
           <span className="item-corpo">{comoChegar(lugar.ponto, null)}</span>
         </div>
-        {lugar.andares.length > 1 && (
+        {(lugar.numeroDeAndares ?? lugar.andares.length) > 1 && (
           <div className="item">
             <Icone nome="andar" />
             <span className="item-corpo">
-              <strong>{lugar.andares.length} andares.</strong>{' '}
-              {lugar.mapeado ? '' : 'A planta acima é um exemplo: em que andar fica cada sala ainda não foi mapeado.'}
+              <strong>{lugar.numeroDeAndares ?? lugar.andares.length} andares.</strong>{' '}
+              {lugar.emBreve
+                ? 'A planta de dentro (salas e andares) ainda vai ser mapeada.'
+                : lugar.mapeado
+                  ? ''
+                  : 'A planta acima é um exemplo: em que andar fica cada sala ainda não foi mapeado.'}
             </span>
           </div>
         )}
@@ -252,6 +256,7 @@ function comoChegar(lugar: Ponto | null, sala: string | null): string {
   if (lugar === 'quadra') return 'Entre pela portaria e siga em frente até o fundo do terreno: o ginásio fica atrás do Bloco B.';
   if (lugar === 'portaria') return 'Fica na Rua 19 de Novembro. Pedestres entram pelo portão do lado oeste; carros e vans, pela pista do lado leste.';
   if (lugar === 'cantina') return 'Entre pela portaria, siga pela rua interna e vire à esquerda antes do Bloco B, passando pelo estacionamento.';
+  if (lugar === 'gramado') return 'Logo depois da portaria, à direita da via de entrada. Vai até o Bloco B e o restaurante.';
   if (lugar === 'restaurante')
     return 'Vai ficar ao lado do Bloco B, no canto do terreno com a Rua 31 de Março, ligado ao passeio ao longo do bloco. Ainda não foi construído.';
   if (sala) return 'O quadro de horários não diz em que bloco fica esta sala. Pergunte na portaria ou a um colega.';
@@ -348,8 +353,11 @@ function MapaComZoom({
               ))}
             </div>
           )}
-          {(foco.nota || (!foco.mapeado && foco.andares.length > 0)) && (
-            <p className="pequeno mapa-exemplo">{foco.nota ?? 'Planta de exemplo: a posição das salas ainda não foi mapeada.'}</p>
+          {(foco.nota || foco.emBreve || (!foco.mapeado && foco.andares.length > 0)) && (
+            <p className="pequeno mapa-exemplo">
+              {foco.nota ??
+                (foco.emBreve ? 'A planta de dentro deste prédio ainda vai ser mapeada.' : 'Planta de exemplo: a posição das salas ainda não foi mapeada.')}
+            </p>
           )}
         </>
       ) : (
@@ -367,7 +375,8 @@ const CAMINHOS: Partial<Record<Ponto, string>> = {
   A: 'M200 233 V218 H186',
   quadra: 'M204 233 V160 H200 V115 H251 V102',
   cantina: 'M204 233 V160 H127',
-  restaurante: 'M204 233 V191 H308'
+  restaurante: 'M204 233 V191 H308',
+  gramado: 'M204 233 V205 H214'
 };
 
 /**
@@ -418,7 +427,7 @@ export function MapaCampus({
   const caminho = destaque && !foco ? CAMINHOS[destaque] : null;
   const rotulos = foco ? 'mapa-rotulo some' : 'mapa-rotulo';
   const descricao = foco
-    ? `${foco.mapeado ? 'Planta' : 'Planta de exemplo'} do ${foco.nome}${andar && foco.andares.length > 1 ? `, ${andar.nome}` : ''}`
+    ? `${foco.emBreve ? 'Zoom no' : foco.mapeado ? 'Planta do' : 'Planta de exemplo do'} ${foco.nome}${andar && foco.andares.length > 1 ? `, ${andar.nome}` : ''}`
     : destaque
       ? `Mapa do campus com ${LUGARES[slugDoPonto(destaque)]!.nome} em destaque${caminho ? ' e o caminho a partir da portaria' : ''}`
       : 'Mapa do campus';
@@ -436,6 +445,21 @@ export function MapaCampus({
       <text x="140" y="189" textAnchor="middle" fontSize="9" fill="var(--texto-mais-apagado)" className={rotulos}>
         Estacionamento
       </text>
+      <g {...tocavel('gramado', 'Gramado')}>
+        <rect
+          x="213"
+          y="161"
+          width="94"
+          height="77"
+          rx="2"
+          fill="var(--verde-fundo)"
+          stroke={foco?.ponto === 'gramado' ? 'var(--azul-claro)' : 'none'}
+          {...fino}
+        />
+        <text x="262" y="203" textAnchor="middle" fontSize="9" fill="var(--verde)" className={rotulos}>
+          Gramado
+        </text>
+      </g>
       <g {...tocavel('quadra', 'Ginásio')}>
         <rect x="228" y="41" width="47" height="60" rx="3" fill={g.fill} stroke={g.stroke} strokeWidth="1.5" {...fino} />
         <text x="251" y="74" textAnchor="middle" fontSize="9" fontWeight="600" fill={g.texto} className={rotulos}>
@@ -533,10 +557,11 @@ function Planta({ lugar, comodos, fonte }: { lugar: Lugar; comodos: Comodo[]; fo
   const f = fonte;
   if (comodos.length === 0) {
     const { x, y, w, h } = lugar.caixa;
+    const [px, py] = lugar.emBreve ?? [x + w / 2, y + h / 2];
     return (
       <g className="planta">
-        <text x={x + w / 2} y={y + h / 2} textAnchor="middle" dominantBaseline="central" fontSize={f * 1.2} fill="var(--texto-suave)">
-          Em projeto
+        <text x={px} y={py} textAnchor="middle" dominantBaseline="central" fontSize={f * 1.2} fontWeight={600} fill="var(--texto-suave)">
+          {lugar.emBreve ? 'Planta em breve' : 'Em projeto'}
         </text>
       </g>
     );
