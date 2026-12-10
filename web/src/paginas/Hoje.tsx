@@ -24,6 +24,7 @@ import { Icone } from '../componentes/Icone';
 import { ErroCarregar, Esqueleto, Migalhas, corDaArea, dataHora, dataPorExtenso } from '../componentes/Partes';
 import { LinkSala } from './Mapa';
 import { calcularNovidades, lerFoto, salvarFoto, tirarFoto, type Foto } from '../novidades';
+import { atualizarSelo, pedirPermissaoDeAviso, permissaoDeAviso } from '../avisos';
 
 const DIAS_UTEIS: DiaSigaa[] = [2, 3, 4, 5, 6];
 
@@ -214,6 +215,7 @@ function Novidades({ inicio, notas }: { inicio?: RespostaInicio; notas?: Respost
   const atividades = inicio?.atividades.ok ? inicio.atividades.dados : undefined;
   const [foto, setFoto] = useState<Foto | null>(null);
   const [lida, setLida] = useState(false);
+  const [permissao, setPermissao] = useState(permissaoDeAviso);
 
   useEffect(() => {
     if (!matricula) return;
@@ -237,6 +239,11 @@ function Novidades({ inicio, notas }: { inicio?: RespostaInicio; notas?: Respost
     const nova = tirarFoto(notas, atividades, foto);
     salvarFoto(matricula, nova);
     setFoto(nova);
+    atualizarSelo(0);
+  }
+
+  async function ligarAvisos() {
+    setPermissao(await pedirPermissaoDeAviso());
   }
 
   return (
@@ -247,6 +254,16 @@ function Novidades({ inicio, notas }: { inicio?: RespostaInicio; notas?: Respost
         </h2>
         <span className="apagado pequeno">desde seu último acesso</span>
       </div>
+      {permissao === 'default' && (
+        <div style={{ padding: '0 12px 8px' }}>
+          <button type="button" className="botao secundario" onClick={ligarAvisos} style={{ minHeight: 36, fontSize: 13 }}>
+            <Icone nome="sino" tamanho={16} /> Avisar no aparelho quando sair nota
+          </button>
+          <p className="apagado pequeno" style={{ marginTop: 4 }}>
+            O aviso sai quando você abre o app: sem a sua senha, ele não consegue olhar o SIGAA fechado.
+          </p>
+        </div>
+      )}
       {!notas || !inicio ? (
         <div style={{ padding: 12 }}>
           <Esqueleto linhas={2} />

@@ -30,7 +30,9 @@ export default defineConfig({
         ]
       },
       workbox: {
-        navigateFallbackDenylist: [/^\/api\//]
+        navigateFallbackDenylist: [/^\/api\//],
+        // Toque no aviso de nota nova abre o app em Hoje (web/public/sw-avisos.js).
+        importScripts: ['sw-avisos.js']
       }
     })
   ],

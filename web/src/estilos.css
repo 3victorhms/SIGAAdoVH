@@ -2464,3 +2464,14 @@ html[data-direcao='voltar']::view-transition-new(.tela-entra) {
   font-weight: 700;
   color: var(--texto);
 }
+
+/* ---------- Cópia guardada (app instalado, SIGAA fora do ar) */
+.faixa-copia {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin: 12px 16px 0;
+  border-color: var(--laranja);
+}

@@ -13,6 +13,7 @@ const CAMINHOS = {
   nota: '<path d="M5 3h10l4 4v14H5z"/><path d="M9 12h6M9 16h6"/>',
   tarefa: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 11l2 2 4-4"/>',
   aviso: '<path d="M4 5h16v11H8l-4 4z"/>',
+  sino: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
   externo: '<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
   arquivo: '<path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4"/>',
   calendario: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/><path d="M8 14h2M14 14h2M8 17h2"/>',

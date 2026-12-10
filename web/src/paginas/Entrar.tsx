@@ -7,7 +7,7 @@ import { ErroDaApi } from '../api';
 import { useSessao } from '../sessao';
 
 export function Entrar() {
-  const { aluno, aviso, entrar } = useSessao();
+  const { aluno, aviso, entrar, copiaDe, abrirCopia } = useSessao();
   const [usuario, setUsuario] = useState('');
   const [senha, setSenha] = useState('');
   const [verSenha, setVerSenha] = useState(false);
@@ -101,6 +101,18 @@ export function Entrar() {
             </p>
           )}
         </form>
+
+        {copiaDe && (
+          <div className="aviso" style={{ marginTop: 16, display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <span>
+              O SIGAA está fora do ar? Dá para ver o horário, as notas e o calendário guardados neste aparelho em{' '}
+              {copiaDe.toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}.
+            </span>
+            <button type="button" className="botao secundario" onClick={abrirCopia} style={{ minHeight: 40 }}>
+              Ver a cópia guardada
+            </button>
+          </div>
+        )}
 
         <p className="pequeno apagado" style={{ marginTop: 20, lineHeight: 1.5 }}>
           Use o mesmo usuário e senha do SIGAA. A senha vai direto para o SIGAA e não fica guardada aqui.

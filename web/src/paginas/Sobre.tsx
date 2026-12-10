@@ -64,8 +64,13 @@ export function Sobre() {
           <li>Notas, faltas e o resto não são salvos no servidor: são buscados no SIGAA e mostrados para você.</li>
           <li>Para mostrar as novidades desde o último acesso, o seu navegador guarda as notas que você já viu. Isso fica só no seu aparelho.</li>
           <li>
-            Ao sair da conta, o app apaga deste aparelho as notas vistas e os ajustes de horário. Ficam só esta escolha abaixo e a marca de que a apresentação
-            já foi vista.
+            Se o app estiver instalado na tela inicial, ele guarda uma cópia do horário, das notas e do calendário, para abrir quando o SIGAA estiver fora do
+            ar. No navegador (como num computador do laboratório), essa cópia não é feita.
+          </li>
+          <li>Avisos de nota nova só aparecem se você ligar em Hoje, e saem quando o app abre: sem a sua senha, ele não consegue olhar o SIGAA fechado.</li>
+          <li>
+            Ao sair da conta, o app apaga deste aparelho as notas vistas, a cópia guardada e os ajustes de horário. Ficam só esta escolha abaixo e a marca de
+            que a apresentação já foi vista.
           </li>
         </ul>
       </section>

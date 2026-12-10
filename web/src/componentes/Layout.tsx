@@ -3,6 +3,8 @@ import { NavLink, Outlet, useLocation, useNavigate, useNavigationType } from 're
 import { iniciais } from 'compartilhado';
 import { useSessao } from '../sessao';
 import { BoasVindas, jaViuBoasVindas } from './BoasVindas';
+import { AvisoDeNotas } from './AvisoDeNotas';
+import { lerCopia } from '../dados';
 import { Icone, type NomeIcone } from './Icone';
 
 /** Endereço do SIGAA original, para o que esta interface ainda não faz. */
@@ -19,7 +21,7 @@ const ABAS: [string, string, NomeIcone][] = [
 
 /** Moldura das telas de quem entrou. Sem `children`, mostra a rota filha. */
 export function Layout({ children }: { children?: ReactNode } = {}) {
-  const { aluno, sair } = useSessao();
+  const { aluno, sair, emCopia, sairDaCopia } = useSessao();
   // Vínculo encerrado (ex.: já se formou): sem Hoje nem Horário, só o que ainda vale (boletim).
   const ativo = aluno?.vinculoAtivo !== false;
   const abas = ativo ? ABAS : ABAS.filter(([href]) => href !== '/hoje' && href !== '/horario');
@@ -93,6 +95,18 @@ export function Layout({ children }: { children?: ReactNode } = {}) {
 
       {/* Troca de tela: a antiga sai rápido e a nova entra deslizando pouco, no sentido da navegação
           (CSS em estilos.css, "Transição entre telas"). As navegações do React Router já são transições. */}
+      {emCopia && (
+        <div className="aviso faixa-copia" role="status">
+          <span>
+            Cópia guardada em {new Date(lerCopia()?.quando ?? Date.now()).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}, sem consultar o
+            SIGAA. Notas e faltas podem ter mudado.
+          </span>
+          <button type="button" className="botao secundario" onClick={sairDaCopia} style={{ minHeight: 36, fontSize: 13 }}>
+            Entrar de novo
+          </button>
+        </div>
+      )}
+      <AvisoDeNotas desligado={emCopia} />
       <ViewTransition key={local.pathname} enter="tela-entra" exit="tela-sai" default="none">
         <div className="tela">{children ?? <Outlet />}</div>
       </ViewTransition>
