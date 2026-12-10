@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { momentoDoCalendario, proximasDatas } from './calendario.js';
+import { diaLetivo, momentoDoCalendario, proximasDatas } from './calendario.js';
 import { lerHorario, rotuloHorario, situacaoAgora, aulasDoDia, estadoDaAula } from './horario.js';
 import { simular, resumirFaltas, separarNotas, entradaDoBimestre, fracaoDoAnoLetivo } from './notas.js';
 import { formatarNome, iniciais, rotuloGrupo, primeiroNome } from './nomes.js';
@@ -223,6 +223,22 @@ describe('calendário acadêmico', () => {
   it('próximas datas', () => {
     expect(proximasDatas(cal, new Date(2026, 11, 1)).map((d) => d.data)).toEqual(['2026-12-04', '2026-12-09']);
   });
+  it('dia letivo: dentro do bimestre, recesso entre bimestres, feriado e fim do ano', () => {
+    const comFeriado: CalendarioAcademico = {
+      ...cal,
+      etapas: cal.etapas.map((e, i) => (i === 3 ? { ...e, eventos: [...e.eventos, { nome: 'Feriado: Proclamação da República', data: '2026-11-20' }] } : e))
+    };
+    expect(diaLetivo(comFeriado, new Date(2026, 10, 19))).toEqual({ aula: true });
+    expect(diaLetivo(comFeriado, new Date(2026, 10, 20))).toMatchObject({ aula: false, tipo: 'feriado' });
+    const recesso = diaLetivo(cal, new Date(2026, 6, 25));
+    expect(recesso).toMatchObject({ aula: false, tipo: 'pausa', volta: '2026-08-03' });
+    const fim = diaLetivo(cal, new Date(2026, 11, 10));
+    expect(fim).toMatchObject({ aula: false, tipo: 'fim', volta: null });
+    expect(fim.aula ? '' : fim.motivo).toContain('04/12');
+    expect(diaLetivo(cal, new Date(2026, 0, 10))).toMatchObject({ aula: false, tipo: 'antes', volta: '2026-02-23' });
+    expect(diaLetivo({ ...cal, etapas: [] }, new Date(2026, 11, 10))).toEqual({ aula: true });
+  });
+
   it('o mesmo prazo vindo de um bimestre e de um período aparece uma vez', () => {
     const comPrazo: CalendarioAcademico = {
       ...cal,

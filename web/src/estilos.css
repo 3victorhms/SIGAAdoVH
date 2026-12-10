@@ -2448,3 +2448,19 @@ html[data-direcao='voltar']::view-transition-new(.tela-entra) {
   max-width: 420px;
   margin: 0 0 6px;
 }
+
+/* Hoje sem aula (recesso, feriado, fim do ano): o motivo no lugar do horário. */
+.sem-aulas {
+  display: grid;
+  gap: 6px;
+  padding: 18px 4px 6px;
+}
+.sem-aulas p {
+  margin: 0;
+  color: var(--texto-suave);
+}
+.sem-aulas .sem-aulas-titulo {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--texto);
+}

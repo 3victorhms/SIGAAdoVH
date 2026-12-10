@@ -11,13 +11,14 @@ import {
   rotuloHorario,
   situacaoAgora,
   tirarZero,
+  type DiaLetivo,
   type DiaSigaa,
   type RespostaInicio,
   type RespostaNotas,
   type Turma
 } from 'compartilhado';
 import { useAgora, useDados } from '../dados';
-import { useAulasDoAnoAcabaram } from '../anoLetivo';
+import { useAulasDoAnoAcabaram, useDiaLetivo } from '../anoLetivo';
 import { aplicarAjustes, useAjustes } from '../ajustes';
 import { Icone } from '../componentes/Icone';
 import { ErroCarregar, Esqueleto, Migalhas, corDaArea, dataHora, dataPorExtenso } from '../componentes/Partes';
@@ -36,7 +37,17 @@ export function Hoje() {
 
   const ajustes = useAjustes();
   const turmas = aplicarAjustes(inicio.dados?.turmas ?? [], ajustes, inicio.dados?.horarios);
-  const situacao = situacaoAgora(turmas, agora, inicio.dados?.horarios);
+  const bruta = situacaoAgora(turmas, agora, inicio.dados?.horarios);
+  // O horário é o da semana; o calendário diz se há aula de fato (bimestre, recesso, feriado, fim do ano).
+  const letivo = useDiaLetivo();
+  const diaDeHoje = letivo.hoje;
+  const semAulaHoje = diaDeHoje && !diaDeHoje.aula ? diaDeHoje : null;
+  // Fora dos bimestres (recesso, antes ou depois do ano), a semana toda está sem aula; num feriado, só hoje.
+  const semanaParada = semAulaHoje && semAulaHoje.tipo !== 'feriado' ? semAulaHoje : null;
+  const situacao = {
+    agora: diaDeHoje?.aula ? bruta.agora : null,
+    proxima: bruta.proxima && letivo.em(bruta.proxima.emDias)?.aula ? bruta.proxima : null
+  };
   const ehHoje = dia === hoje;
   const aulas = aulasDoDia(turmas, dia).map((a) => ({ ...a, estado: ehHoje ? estadoDaAula(a.faixa, agora) : ('futura' as const) }));
   const concluidas = aulas.filter((a) => a.estado === 'concluida').length;
@@ -116,65 +127,73 @@ export function Hoje() {
                 Ver semana completa <Icone nome="direita" tamanho={16} espessura={2} />
               </Link>
             </div>
-            <div className="dias" role="group" aria-label="Dia da semana" style={{ marginBottom: 12 }}>
-              {DIAS_UTEIS.map((d) => (
-                <button key={d} type="button" className="chip" aria-pressed={d === dia} onClick={() => setDia(d)}>
-                  {SIGLA_DIA[d]}
-                  {d === hoje ? <span className="so-largo">&nbsp;· hoje</span> : null}
-                </button>
-              ))}
-            </div>
-
-            {!inicio.dados ? (
-              <Esqueleto forma="itens" linhas={3} />
+            {semanaParada ? (
+              <SemAulas dia={semanaParada} />
             ) : (
               <>
-                {concluidas > 0 && (
-                  <button type="button" className="recolher" aria-expanded={mostrarConcluidas} onClick={() => setMostrarConcluidas(!mostrarConcluidas)}>
-                    <span>
-                      {concluidas} {concluidas === 1 ? 'aula concluída' : 'aulas concluídas'} hoje
-                    </span>
-                    <span style={{ color: 'var(--azul-link)' }}>{mostrarConcluidas ? 'Esconder' : 'Mostrar'}</span>
-                  </button>
-                )}
-                <ol className="lista">
-                  {visiveis.map(({ turma, faixa, estado }) => (
-                    <li key={turma.id + faixa.codigos.join()} className={`aula ${estado === 'agora' ? 'agora-aula' : ''} ${estado}`}>
-                      <span className="barra" style={{ background: estado === 'concluida' ? 'var(--borda)' : corDaArea(turma.area) }} />
-                      <span className="hora">
-                        <strong className="numeros" style={{ display: 'block', fontSize: 14 }}>
-                          {rotuloHorario(faixa)}
-                        </strong>
-                        <span className="apagado pequeno">{rotuloCodigos(faixa)}</span>
-                      </span>
-                      <span style={{ flex: 1, minWidth: 0 }}>
-                        <Link
-                          to={`/turmas/${turma.id}`}
-                          className="nome"
-                          style={{ display: 'block', fontWeight: 700, color: estado === 'concluida' ? 'var(--texto-apagado)' : 'var(--texto)' }}
-                        >
-                          {turma.nome}
-                        </Link>
-                        <span className="apagado pequeno">
-                          {faixa.sala ? (
-                            <>
-                              <LinkSala sala={faixa.sala} aula={turma.nome} />
-                              {faixa.professor ? ` · ${faixa.professor}` : ''}
-                            </>
-                          ) : (
-                            turma.codigo
-                          )}
-                        </span>
-                      </span>
-                      {estado === 'agora' && (
-                        <span className="etiqueta azul" style={{ alignSelf: 'center' }}>
-                          Agora
-                        </span>
-                      )}
-                    </li>
+                <div className="dias" role="group" aria-label="Dia da semana" style={{ marginBottom: 12 }}>
+                  {DIAS_UTEIS.map((d) => (
+                    <button key={d} type="button" className="chip" aria-pressed={d === dia} onClick={() => setDia(d)}>
+                      {SIGLA_DIA[d]}
+                      {d === hoje ? <span className="so-largo">&nbsp;· hoje</span> : null}
+                    </button>
                   ))}
-                </ol>
-                {aulas.length === 0 && <p className="vazio">Sem aulas neste dia.</p>}
+                </div>
+
+                {!inicio.dados || (ehHoje && diaDeHoje === null) ? (
+                  <Esqueleto forma="itens" linhas={3} />
+                ) : ehHoje && semAulaHoje ? (
+                  <SemAulas dia={semAulaHoje} />
+                ) : (
+                  <>
+                    {concluidas > 0 && (
+                      <button type="button" className="recolher" aria-expanded={mostrarConcluidas} onClick={() => setMostrarConcluidas(!mostrarConcluidas)}>
+                        <span>
+                          {concluidas} {concluidas === 1 ? 'aula concluída' : 'aulas concluídas'} hoje
+                        </span>
+                        <span style={{ color: 'var(--azul-link)' }}>{mostrarConcluidas ? 'Esconder' : 'Mostrar'}</span>
+                      </button>
+                    )}
+                    <ol className="lista">
+                      {visiveis.map(({ turma, faixa, estado }) => (
+                        <li key={turma.id + faixa.codigos.join()} className={`aula ${estado === 'agora' ? 'agora-aula' : ''} ${estado}`}>
+                          <span className="barra" style={{ background: estado === 'concluida' ? 'var(--borda)' : corDaArea(turma.area) }} />
+                          <span className="hora">
+                            <strong className="numeros" style={{ display: 'block', fontSize: 14 }}>
+                              {rotuloHorario(faixa)}
+                            </strong>
+                            <span className="apagado pequeno">{rotuloCodigos(faixa)}</span>
+                          </span>
+                          <span style={{ flex: 1, minWidth: 0 }}>
+                            <Link
+                              to={`/turmas/${turma.id}`}
+                              className="nome"
+                              style={{ display: 'block', fontWeight: 700, color: estado === 'concluida' ? 'var(--texto-apagado)' : 'var(--texto)' }}
+                            >
+                              {turma.nome}
+                            </Link>
+                            <span className="apagado pequeno">
+                              {faixa.sala ? (
+                                <>
+                                  <LinkSala sala={faixa.sala} aula={turma.nome} />
+                                  {faixa.professor ? ` · ${faixa.professor}` : ''}
+                                </>
+                              ) : (
+                                turma.codigo
+                              )}
+                            </span>
+                          </span>
+                          {estado === 'agora' && (
+                            <span className="etiqueta azul" style={{ alignSelf: 'center' }}>
+                              Agora
+                            </span>
+                          )}
+                        </li>
+                      ))}
+                    </ol>
+                    {aulas.length === 0 && <p className="vazio">Sem aulas neste dia.</p>}
+                  </>
+                )}
               </>
             )}
           </section>
@@ -372,3 +391,19 @@ function Prazos({ inicio }: { inicio?: RespostaInicio }) {
     </section>
   );
 }
+
+/** Dia (ou semana) sem aula pelo calendário: diz por quê e quando volta, em vez do horário da semana. */
+function SemAulas({ dia }: { dia: Extract<DiaLetivo, { aula: false }> }) {
+  return (
+    <div className="sem-aulas">
+      <p className="sem-aulas-titulo">{dia.tipo === 'fim' ? 'Sem aulas: o ano acabou' : dia.tipo === 'feriado' ? 'Sem aula hoje' : 'Sem aulas por enquanto'}</p>
+      <p>{dia.motivo}</p>
+      {dia.volta && <p>As aulas voltam em {dataCurtaIso(dia.volta)}.</p>}
+      <p className="pequeno apagado">
+        Pelo calendário acadêmico do SIGAA. O horário da semana continua em <Link to="/horario">Horário</Link>.
+      </p>
+    </div>
+  );
+}
+
+const dataCurtaIso = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });

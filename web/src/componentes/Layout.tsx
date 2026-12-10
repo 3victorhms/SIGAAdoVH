@@ -154,9 +154,6 @@ export function Layout({ children }: { children?: ReactNode } = {}) {
               <span className="item-corpo item-titulo">Relatar problema</span>
             </NavLink>
             <h3>No SIGAA original</h3>
-            <p className="pequeno apagado" style={{ margin: '0 8px 4px' }}>
-              Histórico, alterar senha e chamados ainda abrem o SIGAA (é preciso entrar lá também).
-            </p>
             <a className="item clicavel" href={SIGAA_ORIGINAL} target="_blank" rel="noreferrer">
               <Icone nome="externo" />
               <span className="item-corpo item-titulo">Abrir o SIGAA</span>
@@ -188,12 +185,7 @@ function ItemDocumento() {
   return (
     <a className="item clicavel" href="/api/declaracao" target="_blank" rel="noopener">
       <Icone nome="declaracao" />
-      <span className="item-corpo">
-        <span className="item-titulo" style={{ display: 'block' }}>
-          Declaração de vínculo
-        </span>
-        <span className="item-sub">Documento oficial do SIGAA, abre numa aba nova</span>
-      </span>
+      <span className="item-corpo item-titulo">Declaração de vínculo</span>
     </a>
   );
 }

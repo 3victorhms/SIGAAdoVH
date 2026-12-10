@@ -1,4 +1,4 @@
-import { momentoDoCalendario, type CalendarioAcademico, type MomentoCalendario } from 'compartilhado';
+import { diaLetivo, momentoDoCalendario, type CalendarioAcademico, type DiaLetivo, type MomentoCalendario } from 'compartilhado';
 import { useAgora, useDados } from './dados';
 
 /** Onde estamos no ano letivo (bimestre, recesso, fim), pelo calendário do SIGAA. Null enquanto carrega. */
@@ -19,6 +19,23 @@ export function useAulasDoAnoAcabaram(): boolean | null {
   if (!dados) return erro ? false : null;
   const m = momentoDoCalendario(dados, agora);
   return m.tipo === 'fechamento' || m.tipo === 'encerrado';
+}
+
+/**
+ * Se há aula hoje pelo calendário do SIGAA (bimestres, recessos, feriados). `null` enquanto o
+ * calendário carrega; se ele não abrir, considera que há aula (mostra o horário normal).
+ * `emDias` olha outro dia a partir de hoje (ex.: o dia da próxima aula).
+ */
+export function useDiaLetivo(): { hoje: DiaLetivo | null; em: (dias: number) => DiaLetivo | null } {
+  const { dados, erro } = useDados<CalendarioAcademico>('/calendario');
+  const agora = useAgora();
+  const em = (dias: number): DiaLetivo | null => {
+    if (!dados) return erro ? { aula: true } : null;
+    const d = new Date(agora);
+    d.setDate(d.getDate() + dias);
+    return diaLetivo(dados, d);
+  };
+  return { hoje: em(0), em };
 }
 
 const emDias = (n: number) => (n === 0 ? 'hoje' : n === 1 ? 'amanhã' : `em ${n} dias`);

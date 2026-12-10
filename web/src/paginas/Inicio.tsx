@@ -2,7 +2,7 @@ import { Link } from 'react-router';
 import { NOME_DIA, SIGLA_DIA, rotuloHorario, situacaoAgora, type Atividade, type RespostaInicio, type Turma } from 'compartilhado';
 import { useAgora, useDados } from '../dados';
 import { aplicarAjustes, useAjustes } from '../ajustes';
-import { fraseDoMomento, useAulasDoAnoAcabaram, useMomentoDoAno } from '../anoLetivo';
+import { fraseDoMomento, useDiaLetivo, useMomentoDoAno } from '../anoLetivo';
 import { AlertaFaltas } from '../componentes/AlertaFaltas';
 import { Icone } from '../componentes/Icone';
 import { SIGAA_ORIGINAL } from '../componentes/Layout';
@@ -19,7 +19,8 @@ export function Inicio() {
   // Hoje, Boletim e Calendário já estão nas abas e no menu: aqui fica só o que muda o dia
   // (aula agora ou a próxima, aviso de faltas, em que ponto do ano estamos), sem repetir atalhos.
   const momento = useMomentoDoAno();
-  const aulasAcabaram = useAulasDoAnoAcabaram();
+  // Só fala de aula de agora ou próxima quando o calendário confirma que há aula nesse dia.
+  const letivo = useDiaLetivo();
 
   if (dados && !dados.aluno.vinculoAtivo) {
     return (
@@ -82,7 +83,7 @@ export function Inicio() {
 
       {erro && !dados && <ErroCarregar erro={erro} tentarDeNovo={recarregar} />}
 
-      {situacao?.agora ? (
+      {situacao?.agora && letivo.hoje?.aula ? (
         <Link to="/hoje" className="faixa-agora">
           <Icone nome="hoje" />
           <span style={{ flex: 1 }}>
@@ -91,7 +92,7 @@ export function Inicio() {
           </span>
           <Icone nome="direita" />
         </Link>
-      ) : situacao?.proxima && aulasAcabaram === false ? (
+      ) : situacao?.proxima && letivo.em(situacao.proxima.emDias)?.aula ? (
         <Link to="/hoje" className="faixa-agora">
           <Icone nome="hoje" />
           <span style={{ flex: 1 }}>

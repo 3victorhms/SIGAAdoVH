@@ -35,6 +35,53 @@ export function momentoDoCalendario(c: CalendarioAcademico, agora: Date): Moment
   return { tipo: 'encerrado', fim: letivo?.fim ?? etapas[etapas.length - 1]?.fim ?? null };
 }
 
+/** Dia com aula ou não, pelo calendário (bimestres e feriados/recessos marcados nele). */
+export type DiaLetivo =
+  | { aula: true }
+  | {
+      aula: false;
+      /** feriado: só este dia; pausa: entre bimestres; antes/fim: antes do 1º ou depois do último bimestre. */
+      tipo: 'feriado' | 'pausa' | 'antes' | 'fim';
+      /** Frase pronta, como "O 4º bimestre terminou em 04/12." */
+      motivo: string;
+      /** Quando as aulas voltam (AAAA-MM-DD), se o calendário disser. */
+      volta: string | null;
+    };
+
+const SEM_AULA = /feriado|recesso|f[ée]rias|ponto facultativo|sem aula|suspens/i;
+const ddmm = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
+const minusculo = (nome: string) => nome.toLocaleLowerCase('pt-BR');
+
+/**
+ * Se há aula na data, pelo calendário: fora dos bimestres (antes do 1º, entre dois, depois do último)
+ * ou num feriado/recesso marcado no calendário, não há. Sem bimestres com datas, não dá para saber:
+ * considera que há aula (quem chama mostra o horário normal).
+ */
+export function diaLetivo(c: CalendarioAcademico, data: Date): DiaLetivo {
+  const dia = hojeIso(data);
+  const etapas = c.etapas.filter((e) => e.inicio && e.fim).sort((a, b) => a.inicio!.localeCompare(b.inicio!));
+  if (etapas.length === 0) return { aula: true };
+  const evento = c.etapas.flatMap((e) => e.eventos).find((e) => e.data === dia && SEM_AULA.test(e.nome));
+  const periodo = c.periodos.find((p) => p.inicio <= dia && p.fim >= dia && SEM_AULA.test(p.nome) && !/letivo/i.test(p.nome));
+  const dentro = etapas.find((e) => dia >= e.inicio! && dia <= e.fim!);
+  if (dentro) {
+    if (evento) return { aula: false, tipo: 'feriado', motivo: `${evento.nome}.`, volta: null };
+    if (periodo) return { aula: false, tipo: 'pausa', motivo: `${periodo.nome}.`, volta: periodo.fim };
+    return { aula: true };
+  }
+  const proxima = etapas.find((e) => e.inicio! > dia);
+  const anterior = [...etapas].reverse().find((e) => e.fim! < dia);
+  if (!anterior) return { aula: false, tipo: 'antes', motivo: `O ano letivo começa em ${ddmm(proxima!.inicio!)}.`, volta: proxima!.inicio };
+  if (proxima)
+    return {
+      aula: false,
+      tipo: 'pausa',
+      motivo: `Recesso: o ${minusculo(anterior.nome)} terminou em ${ddmm(anterior.fim!)} e o ${minusculo(proxima.nome)} começa em ${ddmm(proxima.inicio!)}.`,
+      volta: proxima.inicio
+    };
+  return { aula: false, tipo: 'fim', motivo: `O ${minusculo(anterior.nome)} terminou em ${ddmm(anterior.fim!)}.`, volta: null };
+}
+
 /** Próximas datas do calendário (de hoje em diante), sem repetir a mesma data e nome. */
 export function proximasDatas(c: CalendarioAcademico, agora: Date, quantas = 4): (EventoCalendario & { etapa: string })[] {
   const hoje = hojeIso(agora);
