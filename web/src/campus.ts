@@ -117,20 +117,24 @@ export const LUGARES: Record<string, Lugar> = {
       }
     ]
   },
+  // Portaria (foto do Victor): um pórtico com a guarita à esquerda; os pedestres passam por baixo dele e
+  // os carros e vans entram ao lado (a leste). O achados e perdidos fica no vão entre a pista de
+  // veículos e o gramado.
   portaria: {
     ponto: 'portaria',
     nome: 'Portaria',
-    resumo: 'Entrada pela Rua 19 de Novembro: pedestres do lado oeste, carros e vans do lado leste',
+    resumo: 'Entrada pela Rua 19 de Novembro: pedestres passam pela portaria; carros e vans entram ao lado',
     tem: ['Achados e perdidos, no vão entre a entrada de veículos e o gramado'],
     caixa: { x: 186, y: 224, w: 42, h: 20 },
-    mapeado: false,
+    mapeado: true,
     andares: [
       {
         nome: 'Térreo',
         comodos: [
-          { x: 188, y: 228, w: 10, h: 12, nome: 'Pedestres', tipo: 'corredor' },
-          { x: 198, y: 228, w: 14, h: 9, nome: 'Portaria', tipo: 'apoio' },
-          { x: 212, y: 228, w: 10, h: 12, nome: 'Veículos', tipo: 'corredor' },
+          { x: 188, y: 228, w: 7, h: 9, nome: 'Guarita', tipo: 'apoio' },
+          { x: 195, y: 228, w: 11, h: 12, nome: 'Pedestres', tipo: 'corredor' },
+          { x: 206, y: 228, w: 3, h: 9, nome: '', tipo: 'predio' },
+          { x: 210, y: 226, w: 12, h: 14, nome: 'Carros e vans', tipo: 'corredor' },
           { x: 222.5, y: 226, w: 5, h: 14, nome: 'Achados e perdidos', tipo: 'cozinha' }
         ]
       }
