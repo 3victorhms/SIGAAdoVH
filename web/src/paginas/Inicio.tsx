@@ -2,7 +2,7 @@ import { Link } from 'react-router';
 import { NOME_DIA, SIGLA_DIA, rotuloHorario, situacaoAgora, type Atividade, type RespostaInicio, type Turma } from 'compartilhado';
 import { useAgora, useDados } from '../dados';
 import { aplicarAjustes, useAjustes } from '../ajustes';
-import { Resumos } from '../componentes/Resumos';
+import { fraseDoMomento, useAulasDoAnoAcabaram, useMomentoDoAno } from '../anoLetivo';
 import { AlertaFaltas } from '../componentes/AlertaFaltas';
 import { Icone } from '../componentes/Icone';
 import { SIGAA_ORIGINAL } from '../componentes/Layout';
@@ -16,6 +16,10 @@ export function Inicio() {
   const ajustes = useAjustes();
   const turmas = aplicarAjustes(dados?.turmas ?? [], ajustes, dados?.horarios);
   const situacao = dados ? situacaoAgora(turmas, agora, dados.horarios) : null;
+  // Hoje, Boletim e Calendário já estão nas abas e no menu: aqui fica só o que muda o dia
+  // (aula agora ou a próxima, aviso de faltas, em que ponto do ano estamos), sem repetir atalhos.
+  const momento = useMomentoDoAno();
+  const aulasAcabaram = useAulasDoAnoAcabaram();
 
   if (dados && !dados.aluno.vinculoAtivo) {
     return (
@@ -45,7 +49,6 @@ export function Inicio() {
             </p>
           </section>
         )}
-        <Resumos turmas={[]} agora={agora} ativo={false} />
       </main>
     );
   }
@@ -56,6 +59,7 @@ export function Inicio() {
         <div>
           <p className="apagado">
             {data}
+            {momento && ` · ${fraseDoMomento(momento)}`}
             {atualizadoEm && <span className="so-largo"> · </span>}
             <span className="so-largo">
               <Atualizado em={atualizadoEm} />
@@ -87,21 +91,21 @@ export function Inicio() {
           </span>
           <Icone nome="direita" />
         </Link>
+      ) : situacao?.proxima && aulasAcabaram === false ? (
+        <Link to="/hoje" className="faixa-agora">
+          <Icone nome="hoje" />
+          <span style={{ flex: 1 }}>
+            <strong>Próxima aula:</strong> {situacao.proxima.aula.turma.nome}
+            <span className="apagado">
+              {' '}
+              · {quando(situacao.proxima.emDias, situacao.proxima.aula.faixa.dia)}, {rotuloHorario(situacao.proxima.aula.faixa).split('–')[0]}
+            </span>
+          </span>
+          <Icone nome="direita" />
+        </Link>
       ) : null}
 
       {dados && <AlertaFaltas />}
-      {dados && (
-        <Resumos
-          turmas={turmas}
-          agora={agora}
-          ativo
-          proxima={
-            !situacao?.agora && situacao?.proxima
-              ? `Próxima: ${quando(situacao.proxima.emDias, situacao.proxima.aula.faixa.dia)} às ${rotuloHorario(situacao.proxima.aula.faixa).split('–')[0]}, ${situacao.proxima.aula.turma.nome}`
-              : null
-          }
-        />
-      )}
 
       <div className="colunas lateral-primeiro">
         <section className="principal" aria-labelledby="titulo-turmas">

@@ -13,6 +13,7 @@ import {
   type Turma
 } from 'compartilhado';
 import { useDados } from '../dados';
+import { useAulasDoAnoAcabaram } from '../anoLetivo';
 import { Icone } from '../componentes/Icone';
 import { SIGAA_ORIGINAL } from '../componentes/Layout';
 import { Atualizado, ErroCarregar, Esqueleto, Migalhas } from '../componentes/Partes';
@@ -35,6 +36,7 @@ export function Boletim() {
   const anoPedido = busca.get('ano');
   const notas = useDados<RespostaNotas>(anoPedido ? `/notas?ano=${encodeURIComponent(anoPedido)}` : '/notas');
   const [aberta, setAberta] = useState<string | null>(null);
+  const aulasAcabaram = useAulasDoAnoAcabaram();
 
   const turmas = notas.dados?.turmasDoAno ?? [];
   // Ano já encerrado: mostra o resultado final, sem simulação.
@@ -176,14 +178,22 @@ export function Boletim() {
                   className="pequeno"
                   style={{
                     color:
-                      faltas.total / faltas.limite >= 0.8
-                        ? 'var(--vermelho-texto)'
-                        : faltas.total / faltas.limite >= 0.5
-                          ? 'var(--laranja-texto)'
-                          : 'var(--texto-suave)'
+                      aulasAcabaram !== false && faltas.restantes > 0
+                        ? 'var(--texto-suave)'
+                        : faltas.total / faltas.limite >= 0.8
+                          ? 'var(--vermelho-texto)'
+                          : faltas.total / faltas.limite >= 0.5
+                            ? 'var(--laranja-texto)'
+                            : 'var(--texto-suave)'
                   }}
                 >
-                  {faltas.restantes === 0 ? 'Passou do limite de 25%' : `Ainda pode faltar cerca de ${faltas.restantes} (limite de 25%: ${faltas.limite})`}
+                  {faltas.restantes === 0
+                    ? 'Passou do limite de 25%'
+                    : aulasAcabaram
+                      ? `Ano letivo encerrado, dentro do limite de 25% (${faltas.limite})`
+                      : aulasAcabaram === null
+                        ? `Limite de 25%: cerca de ${faltas.limite}`
+                        : `Ainda pode faltar cerca de ${faltas.restantes} (limite de 25%: ${faltas.limite})`}
                 </div>
               )}
             </div>

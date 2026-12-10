@@ -2333,3 +2333,18 @@ html[data-direcao='voltar']::view-transition-new(.tela-entra) {
 .campo-estrutura .rotulo-campo {
   margin-bottom: 0;
 }
+
+/* Prédios tocáveis no mapa do campus. */
+.mapa-tocavel {
+  cursor: pointer;
+  outline: none;
+}
+.mapa-tocavel:hover > rect,
+.mapa-tocavel:hover > path {
+  stroke: var(--azul-claro);
+}
+.mapa-tocavel:focus-visible > rect,
+.mapa-tocavel:focus-visible > path {
+  stroke: var(--azul-claro);
+  stroke-width: 3;
+}

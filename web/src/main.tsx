@@ -8,7 +8,7 @@ import { useDemora } from './demora';
 import { AvisoVersao } from './componentes/AvisoVersao';
 import { Boletim } from './paginas/Boletim';
 import { Busca } from './paginas/Busca';
-import { Mapa } from './paginas/Mapa';
+import { LugarDoCampus, Mapa } from './paginas/Mapa';
 import { Relatar } from './paginas/Relatar';
 import { ContagemDeUso } from './uso';
 import { Calendario } from './paginas/Calendario';
@@ -116,6 +116,7 @@ createRoot(document.getElementById('raiz')!).render(
             <Route path="calendario" element={<Calendario />} />
             <Route path="busca" element={<Busca />} />
             <Route path="mapa" element={<Mapa />} />
+            <Route path="mapa/:lugar" element={<LugarDoCampus />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Route>
         </Routes>

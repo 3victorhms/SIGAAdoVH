@@ -17,6 +17,7 @@ import {
   type Turma
 } from 'compartilhado';
 import { useAgora, useDados } from '../dados';
+import { useAulasDoAnoAcabaram } from '../anoLetivo';
 import { aplicarAjustes, useAjustes } from '../ajustes';
 import { Icone } from '../componentes/Icone';
 import { ErroCarregar, Esqueleto, Migalhas, corDaArea, dataHora, dataPorExtenso } from '../componentes/Partes';
@@ -276,6 +277,7 @@ function Novidades({ inicio, notas }: { inicio?: RespostaInicio; notas?: Respost
 }
 
 function Frequencia({ turmas, notas, carregando, erro }: { turmas: Turma[]; notas?: RespostaNotas; carregando: boolean; erro?: Error }) {
+  const aulasAcabaram = useAulasDoAnoAcabaram();
   if (!notas) {
     return (
       <section className="cartao" aria-label="Frequência no ano">
@@ -308,7 +310,13 @@ function Frequencia({ turmas, notas, carregando, erro }: { turmas: Turma[]; nota
           <p style={{ marginTop: 4, color: 'var(--texto-suave)' }}>
             {(resumo.percentual * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%{' '}
             {resumo.oficial ? 'das aulas dadas, pelo SIGAA' : 'das aulas do ano'} ·{' '}
-            {resumo.restantes === 0 ? 'passou do limite de 25%' : `ainda pode faltar cerca de ${resumo.restantes}`}
+            {resumo.restantes === 0
+              ? 'passou do limite de 25%'
+              : aulasAcabaram
+                ? 'ano letivo encerrado'
+                : aulasAcabaram === null
+                  ? `limite de 25%: cerca de ${resumo.limite}`
+                  : `ainda pode faltar cerca de ${resumo.restantes}`}
           </p>
           <div className="medidor" aria-hidden="true">
             <span

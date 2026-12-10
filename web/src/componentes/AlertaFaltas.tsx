@@ -2,14 +2,18 @@ import { Link } from 'react-router';
 import { resumirFaltas, type RespostaNotas } from 'compartilhado';
 import { useDados } from '../dados';
 import { Icone } from './Icone';
+import { useAulasDoAnoAcabaram } from '../anoLetivo';
 
 /**
  * Aviso de faltas antes de chegar ao limite de 25% do ano (reprovação por falta).
- * Aparece a partir de metade do limite; fica vermelho a partir de 80%.
+ * Aparece a partir de metade do limite; fica vermelho a partir de 80%. Some quando os bimestres acabam.
  */
 export function AlertaFaltas() {
   const { dados } = useDados<RespostaNotas>('/notas');
-  if (!dados || dados.periodo !== dados.periodoAtual) return null;
+  // Sem aulas pela frente (bimestres encerrados), o aviso não ajuda em nada. Enquanto o calendário
+  // carrega, não dá para saber: melhor não mostrar do que avisar e o aviso sumir em seguida.
+  const acabou = useAulasDoAnoAcabaram();
+  if (!dados || dados.periodo !== dados.periodoAtual || acabou !== false) return null;
   const r = resumirFaltas(
     dados.turmasDoAno.map((t) => {
       const item = dados.turmas.find((x) => x.turmaId === t.id);
