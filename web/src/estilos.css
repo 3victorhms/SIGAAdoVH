@@ -2348,3 +2348,83 @@ html[data-direcao='voltar']::view-transition-new(.tela-entra) {
   stroke: var(--azul-claro);
   stroke-width: 3;
 }
+
+/* ---------- Mapa com zoom: o prédio tocado ocupa o mapa e mostra a planta de dentro. */
+.mapa-moldura {
+  position: relative;
+  overflow: hidden;
+}
+.mapa-moldura svg {
+  touch-action: manipulation;
+}
+.mapa-fundo,
+.mapa-rotulo {
+  transition: opacity 0.35s ease;
+}
+.mapa-fundo {
+  opacity: 0.35;
+}
+.mapa-rotulo.some {
+  opacity: 0;
+}
+.planta {
+  animation: planta-aparece 0.3s ease 0.42s both;
+}
+@keyframes planta-aparece {
+  from {
+    opacity: 0;
+  }
+}
+.mapa-controle {
+  position: absolute;
+  z-index: 1;
+}
+.mapa-sair {
+  top: 16px;
+  left: 16px;
+  height: 36px;
+  padding: 0 12px;
+  font-size: 14px;
+  background: var(--superficie);
+}
+.mapa-andares {
+  top: 16px;
+  right: 16px;
+  display: flex;
+  gap: 6px;
+}
+.mapa-andares .chip {
+  height: 36px;
+  padding: 0 12px;
+  background: var(--superficie);
+}
+.mapa-andares .chip[aria-pressed='true'] {
+  background: var(--azul-botao);
+}
+.mapa-exemplo {
+  margin: 8px 6px 2px;
+  color: var(--laranja-texto);
+}
+@media (max-width: 760px) {
+  .mapa-sair,
+  .mapa-andares .chip {
+    height: 32px;
+    font-size: 13px;
+  }
+  .mapa-sair {
+    top: 12px;
+    left: 12px;
+  }
+  .mapa-andares {
+    top: 12px;
+    right: 12px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .planta,
+  .mapa-fundo,
+  .mapa-rotulo {
+    animation: none;
+    transition: none;
+  }
+}

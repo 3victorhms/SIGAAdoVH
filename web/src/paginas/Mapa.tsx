@@ -1,35 +1,11 @@
-import type { KeyboardEvent } from 'react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
-import { lugarDaSala, nomeDoLugar, type LugarCampus, type RespostaInicio } from 'compartilhado';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { Link, Navigate, useParams, useSearchParams } from 'react-router';
+import { lugarDaSala, nomeDoLugar, type RespostaInicio } from 'compartilhado';
 import { useDados } from '../dados';
 import { aplicarAjustes, useAjustes } from '../ajustes';
+import { CAMPUS_TODO, LUGARES, ORDEM_DOS_LUGARES, enquadrar, slugDoPonto, type Comodo, type Lugar, type Ponto } from '../campus';
 import { Icone } from '../componentes/Icone';
 import { Migalhas, Voltar } from '../componentes/Partes';
-
-/** Pontos do desenho: os blocos e o ginásio (onde há aulas) e os outros lugares do campus. */
-type Ponto = LugarCampus | 'portaria' | 'cantina' | 'restaurante';
-
-interface Lugar {
-  ponto: Ponto;
-  nome: string;
-  /** Uma linha sobre o lugar. */
-  resumo: string;
-  /** O que se sabe que tem lá (além das salas de aula do aluno). */
-  tem: string[];
-  andares?: number;
-}
-
-/** Cada lugar tem sua tela (/mapa/bloco-b…). O que tem em cada um vem de quem conhece o campus. */
-const LUGARES: Record<string, Lugar> = {
-  'bloco-a': { ponto: 'A', nome: 'Bloco A', resumo: 'Ao longo da rua, à esquerda de quem entra', tem: ['Sala do Grêmio'], andares: 2 },
-  'bloco-b': { ponto: 'B', nome: 'Bloco B', resumo: 'O das salas de aula, em frente à portaria', tem: [], andares: 2 },
-  ginasio: { ponto: 'quadra', nome: 'Ginásio poliesportivo', resumo: 'Quadra coberta, atrás do Bloco B', tem: ['Aulas de Educação Física'] },
-  portaria: { ponto: 'portaria', nome: 'Portaria', resumo: 'Entrada do campus, pela Rua 19 de Novembro', tem: ['Achados e perdidos'] },
-  cantina: { ponto: 'cantina', nome: 'Cantina', resumo: 'Perto do estacionamento, à esquerda da rua interna', tem: [] },
-  restaurante: { ponto: 'restaurante', nome: 'Restaurante', resumo: 'Ainda em projeto (edital de 2024)', tem: [] }
-};
-const ORDEM = ['bloco-b', 'bloco-a', 'ginasio', 'portaria', 'cantina', 'restaurante'];
-const slugDoPonto = (p: Ponto) => ORDEM.find((s) => LUGARES[s]!.ponto === p)!;
 
 /** Salas das aulas da semana do aluno, com os nomes das aulas em cada uma. */
 function useSalasDaSemana(): Map<string, string[]> {
@@ -47,38 +23,56 @@ function useSalasDaSemana(): Map<string, string[]> {
 }
 
 /**
- * "Onde fica": mapa do campus com o bloco da sala em destaque e o caminho desde a portaria.
- * Prédios desenhados a partir da planta de implantação do campus (CEFET-MG, 2024). Tocar num
- * lugar abre a tela dele. A posição das salas dentro dos blocos e o andar ainda não estão no mapa.
+ * Mapa do campus. Tocar num prédio dá zoom nele, no próprio mapa, e mostra a planta de dentro
+ * (por andar) e o que tem lá; "Campus todo" (ou voltar) tira o zoom. O prédio em foco fica no
+ * endereço (?lugar=bloco-a). Com ?sala=, destaca o bloco da sala e o caminho desde a portaria.
+ * Prédios desenhados a partir da planta de implantação do campus (CEFET-MG, 2024); as plantas
+ * de dentro ainda são exemplos (ver campus.ts).
  */
 export function Mapa() {
   const [busca, setBusca] = useSearchParams();
-  const navegar = useNavigate();
   const salas = useSalasDaSemana();
   const sala = busca.get('sala');
-  const lugar = lugarDaSala(sala);
+  const lugarSala = lugarDaSala(sala);
+  const slugFoco = busca.get('lugar');
+  const foco = slugFoco ? (LUGARES[slugFoco] ?? null) : null;
   const aula = busca.get('aula') ?? (sala ? salas.get(sala)?.join(', ') : null);
 
+  // Novo item no histórico: o "voltar" do celular tira o zoom.
+  const focar = (p: Ponto) => setBusca({ lugar: slugDoPonto(p) });
+  const tirarZoom = () => setBusca(sala ? { sala } : {});
+
   return (
-    <main className="pagina" style={{ maxWidth: 720 }}>
+    <main className="pagina" style={{ maxWidth: 760 }}>
       <Migalhas
-        itens={[
-          ['Início', '/'],
-          ['Mapa do campus', null]
-        ]}
+        itens={
+          foco
+            ? [
+                ['Início', '/'],
+                ['Mapa do campus', '/mapa'],
+                [foco.nome, null]
+              ]
+            : [
+                ['Início', '/'],
+                ['Mapa do campus', null]
+              ]
+        }
       />
       <Voltar soCelular />
-      <h1 className="titulo">{sala ? 'Onde fica' : 'Mapa do campus'}</h1>
+      <div>
+        <h1 className="titulo">{foco ? foco.nome : sala ? 'Onde fica' : 'Mapa do campus'}</h1>
+        {foco && <p className="subtitulo">{foco.resumo}</p>}
+      </div>
 
-      {sala && (
+      {sala && !foco && (
         <section className="cartao destaque-sala" aria-live="polite">
-          <p className="rotulo">{lugar ? nomeDoLugar(lugar) : 'Sala'}</p>
+          <p className="rotulo">{lugarSala ? nomeDoLugar(lugarSala) : 'Sala'}</p>
           <p style={{ fontSize: 22, fontWeight: 700, marginTop: 4 }}>{sala}</p>
           {aula && <p style={{ color: 'var(--texto-suave)', marginTop: 2 }}>{aula}</p>}
         </section>
       )}
 
-      {salas.size > 1 && (
+      {!foco && salas.size > 1 && (
         <div className="fila-chips" role="group" aria-label="Suas salas nesta semana">
           {[...salas.keys()].map((s) => (
             <button key={s} type="button" className="chip" aria-pressed={s === sala} onClick={() => setBusca({ sala: s }, { replace: true })}>
@@ -88,55 +82,27 @@ export function Mapa() {
         </div>
       )}
 
-      <section className="cartao" style={{ padding: 10 }}>
-        <MapaCampus destaque={lugar} aoEscolher={(p) => navegar(`/mapa/${slugDoPonto(p)}`)} />
-        <p className="apagado pequeno" style={{ margin: '6px 6px 2px' }}>
-          Toque num prédio para ver o que tem nele.
-        </p>
-      </section>
+      <MapaComZoom destaque={foco?.ponto ?? lugarSala} foco={foco} aoEscolher={focar} aoTirarZoom={tirarZoom} />
 
-      {sala && (
+      {foco ? (
+        <SobreOLugar lugar={foco} salas={salas} />
+      ) : sala ? (
         <section className="cartao lista-mapa">
           <div className="item">
             <Icone nome="inicio" />
-            <span className="item-corpo">{comoChegar(lugar, sala)}</span>
+            <span className="item-corpo">{comoChegar(lugarSala, sala)}</span>
           </div>
-          {lugar && lugar !== 'quadra' && (
-            <div className="item">
-              <Icone nome="andar" />
-              <span className="item-corpo">
-                <strong>Andar:</strong> ainda não sabemos · o {nomeDoLugar(lugar)} tem 2 andares
-              </span>
-            </div>
+          {lugarSala && (
+            <button type="button" className="item clicavel" onClick={() => focar(lugarSala)}>
+              <Icone nome="busca" />
+              <span className="item-corpo item-titulo">Ver por dentro do {nomeDoLugar(lugarSala)}</span>
+              <Icone nome="direita" tamanho={18} />
+            </button>
           )}
         </section>
+      ) : (
+        <ListaDeLugares salas={salas} aoEscolher={focar} />
       )}
-
-      <section aria-labelledby="titulo-lugares">
-        <div className="secao-titulo">
-          <h2 id="titulo-lugares">Lugares do campus</h2>
-        </div>
-        <nav className="cartao compacto lista" aria-labelledby="titulo-lugares">
-          {ORDEM.map((slug) => {
-            const l = LUGARES[slug]!;
-            const minhas = [...salas.keys()].filter((s) => lugarDaSala(s) === l.ponto).length;
-            return (
-              <Link key={slug} to={`/mapa/${slug}`} className="item clicavel">
-                <Icone nome={l.ponto === 'portaria' ? 'inicio' : 'mapa'} />
-                <span className="item-corpo">
-                  <span className="item-titulo" style={{ display: 'block' }}>
-                    {l.nome}
-                  </span>
-                  <span className="item-sub">
-                    {[minhas ? `${minhas} ${minhas === 1 ? 'sala sua' : 'salas suas'}` : null, ...l.tem].filter(Boolean).join(' · ') || l.resumo}
-                  </span>
-                </span>
-                <Icone nome="direita" tamanho={18} />
-              </Link>
-            );
-          })}
-        </nav>
-      </section>
 
       <p className="apagado pequeno">
         Prédios desenhados a partir da planta de implantação do campus (CEFET-MG, 2024). O restaurante ainda é projeto. Viu algo errado?{' '}
@@ -146,52 +112,57 @@ export function Mapa() {
   );
 }
 
-/** Tela de um lugar do campus: onde fica, como chegar, o que tem e as suas aulas lá. */
+/** Endereço antigo (/mapa/bloco-a): abre o mapa já com o zoom no lugar. */
 export function LugarDoCampus() {
-  const { lugar: slug = '' } = useParams();
-  const navegar = useNavigate();
-  const salas = useSalasDaSemana();
-  const l = LUGARES[slug];
+  const { lugar = '' } = useParams();
+  return <Navigate to={`/mapa?${new URLSearchParams({ lugar })}`} replace />;
+}
 
-  if (!l) {
-    return (
-      <main className="pagina" style={{ maxWidth: 720 }}>
-        <Voltar para="/mapa" rotulo="Mapa do campus" />
-        <p className="vazio">Esse lugar não está no mapa.</p>
-      </main>
-    );
-  }
-  const minhas = [...salas.entries()].filter(([s]) => lugarDaSala(s) === l.ponto);
-
+function ListaDeLugares({ salas, aoEscolher }: { salas: Map<string, string[]>; aoEscolher: (p: Ponto) => void }) {
   return (
-    <main className="pagina" style={{ maxWidth: 720 }}>
-      <Migalhas
-        itens={[
-          ['Início', '/'],
-          ['Mapa do campus', '/mapa'],
-          [l.nome, null]
-        ]}
-      />
-      <Voltar soCelular />
-      <div>
-        <h1 className="titulo">{l.nome}</h1>
-        <p className="subtitulo">{l.resumo}</p>
+    <section aria-labelledby="titulo-lugares">
+      <div className="secao-titulo">
+        <h2 id="titulo-lugares">Lugares do campus</h2>
       </div>
+      <div className="cartao compacto lista">
+        {ORDEM_DOS_LUGARES.map((slug) => {
+          const l = LUGARES[slug]!;
+          const minhas = [...salas.keys()].filter((s) => lugarDaSala(s) === l.ponto).length;
+          return (
+            <button key={slug} type="button" className="item clicavel" onClick={() => aoEscolher(l.ponto)}>
+              <Icone nome={l.ponto === 'portaria' ? 'inicio' : 'mapa'} />
+              <span className="item-corpo">
+                <span className="item-titulo" style={{ display: 'block' }}>
+                  {l.nome}
+                </span>
+                <span className="item-sub">
+                  {[minhas ? `${minhas} ${minhas === 1 ? 'sala sua' : 'salas suas'}` : null, ...l.tem].filter(Boolean).join(' · ') || l.resumo}
+                </span>
+              </span>
+              <Icone nome="direita" tamanho={18} />
+            </button>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
 
-      <section className="cartao" style={{ padding: 10 }}>
-        <MapaCampus destaque={l.ponto} aoEscolher={(p) => p !== l.ponto && navegar(`/mapa/${slugDoPonto(p)}`, { replace: true })} />
-      </section>
-
+function SobreOLugar({ lugar, salas }: { lugar: Lugar; salas: Map<string, string[]> }) {
+  const minhas = [...salas.entries()].filter(([s]) => lugarDaSala(s) === lugar.ponto);
+  return (
+    <>
       <section className="cartao lista-mapa">
         <div className="item">
           <Icone nome="inicio" />
-          <span className="item-corpo">{comoChegar(l.ponto, null)}</span>
+          <span className="item-corpo">{comoChegar(lugar.ponto, null)}</span>
         </div>
-        {l.andares && (
+        {lugar.andares.length > 1 && (
           <div className="item">
             <Icone nome="andar" />
             <span className="item-corpo">
-              <strong>{l.andares} andares.</strong> Em que andar fica cada sala ainda não está no mapa.
+              <strong>{lugar.andares.length} andares.</strong>{' '}
+              {lugar.mapeado ? '' : 'A planta acima é um exemplo: em que andar fica cada sala ainda não foi mapeado.'}
             </span>
           </div>
         )}
@@ -202,7 +173,7 @@ export function LugarDoCampus() {
           <h2 id="titulo-tem">O que tem aqui</h2>
         </div>
         <div className="cartao compacto lista">
-          {l.tem.map((t) => (
+          {lugar.tem.map((t) => (
             <div key={t} className="item">
               <Icone nome="aviso" />
               <span className="item-corpo item-titulo">{t}</span>
@@ -223,14 +194,13 @@ export function LugarDoCampus() {
               <Icone nome="direita" tamanho={18} />
             </Link>
           ))}
-          {l.tem.length === 0 && minhas.length === 0 && <p className="vazio">Ainda não sabemos o que tem aqui.</p>}
+          {lugar.tem.length === 0 && minhas.length === 0 && <p className="vazio">Ainda não sabemos o que tem aqui.</p>}
         </div>
       </section>
-
       <p className="apagado pequeno">
         Sabe de mais alguma coisa que tem aqui (uma sala, um laboratório, a secretaria)? <Link to="/relatar">Conte para a gente</Link>.
       </p>
-    </main>
+    </>
   );
 }
 
@@ -246,6 +216,105 @@ function comoChegar(lugar: Ponto | null, sala: string | null): string {
   return 'Escolha uma aula em Hoje ou no Horário para ver onde fica a sala.';
 }
 
+// ------------------------------------------------------------------------------ desenho
+
+type Caixa = { x: number; y: number; w: number; h: number };
+
+/** Anima o enquadramento (viewBox) até o alvo: o "zoom" do mapa. Sem animação com "reduzir movimento". */
+function useCaixaAnimada(alvo: Caixa): Caixa {
+  const [caixa, setCaixa] = useState(alvo);
+  const atual = useRef(alvo);
+  useEffect(() => {
+    const de = atual.current;
+    if (de.x === alvo.x && de.y === alvo.y && de.w === alvo.w && de.h === alvo.h) return;
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      atual.current = alvo;
+      setCaixa(alvo);
+      return;
+    }
+    const inicio = performance.now();
+    const duracao = 560;
+    let id = 0;
+    const passo = (t: number) => {
+      const k = Math.min(1, (t - inicio) / duracao);
+      const e = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+      const c = { x: de.x + (alvo.x - de.x) * e, y: de.y + (alvo.y - de.y) * e, w: de.w + (alvo.w - de.w) * e, h: de.h + (alvo.h - de.h) * e };
+      atual.current = c;
+      setCaixa(c);
+      if (k < 1) id = requestAnimationFrame(passo);
+    };
+    id = requestAnimationFrame(passo);
+    return () => cancelAnimationFrame(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [alvo.x, alvo.y, alvo.w, alvo.h]);
+  return caixa;
+}
+
+function MapaComZoom({
+  destaque,
+  foco,
+  aoEscolher,
+  aoTirarZoom
+}: {
+  destaque: Ponto | null;
+  foco: Lugar | null;
+  aoEscolher: (p: Ponto) => void;
+  aoTirarZoom: () => void;
+}) {
+  const [andar, setAndar] = useState(0);
+  useEffect(() => setAndar(0), [foco]);
+  const alvo = foco ? enquadrar(foco.caixa) : CAMPUS_TODO;
+  const caixa = useCaixaAnimada(alvo);
+  const andares = foco?.andares ?? [];
+  // Largura do desenho na tela: o texto da planta fica com ~12 px, no celular ou no computador.
+  const moldura = useRef<HTMLDivElement>(null);
+  const [largura, setLargura] = useState(340);
+  useEffect(() => {
+    const el = moldura.current;
+    if (!el) return;
+    const obs = new ResizeObserver(([e]) => e && setLargura(e.contentRect.width));
+    obs.observe(el);
+    return () => obs.disconnect();
+  }, []);
+  const fonte = 12 / (largura / alvo.w);
+
+  return (
+    <section className="cartao mapa-moldura" style={{ padding: 10 }}>
+      <div ref={moldura}>
+        <MapaCampus
+          caixa={caixa}
+          destaque={destaque}
+          foco={foco}
+          andar={andares[Math.min(andar, andares.length - 1)] ?? null}
+          fonte={fonte}
+          aoEscolher={aoEscolher}
+        />
+      </div>
+      {foco ? (
+        <>
+          <button type="button" className="botao secundario mapa-controle mapa-sair" onClick={aoTirarZoom}>
+            <Icone nome="esquerda" tamanho={16} /> Campus todo
+          </button>
+          {andares.length > 1 && (
+            <div className="mapa-controle mapa-andares" role="group" aria-label="Andar">
+              {andares.map((a, i) => (
+                <button key={a.nome} type="button" className="chip" aria-pressed={i === andar} onClick={() => setAndar(i)}>
+                  {a.nome}
+                </button>
+              ))}
+            </div>
+          )}
+          {!foco.mapeado && foco.andares.length > 0 && <p className="pequeno mapa-exemplo">Planta de exemplo: a posição das salas ainda não foi mapeada.</p>}
+        </>
+      ) : (
+        <p className="apagado pequeno" style={{ margin: '6px 6px 2px' }}>
+          Toque num prédio para ver por dentro.
+        </p>
+      )}
+    </section>
+  );
+}
+
 /** Caminho tracejado da portaria até cada lugar, pela rua interna. */
 const CAMINHOS: Partial<Record<Ponto, string>> = {
   B: 'M204 233 V160 H230 V153',
@@ -256,21 +325,36 @@ const CAMINHOS: Partial<Record<Ponto, string>> = {
 };
 
 /**
- * Desenho simplificado da planta de implantação (prédios, ruas e portaria). Com `aoEscolher`,
- * cada prédio é tocável (e alcançável pelo teclado) e leva à tela dele.
+ * Desenho simplificado da planta de implantação (prédios, ruas e portaria). Com `foco`, os outros
+ * lugares e os nomes das ruas somem e aparece a planta de dentro do prédio (o andar escolhido).
  */
-export function MapaCampus({ destaque, aoEscolher }: { destaque: Ponto | null; aoEscolher?: (p: Ponto) => void }) {
+export function MapaCampus({
+  caixa = CAMPUS_TODO,
+  destaque,
+  foco = null,
+  andar = null,
+  fonte = 4,
+  aoEscolher
+}: {
+  caixa?: Caixa;
+  destaque: Ponto | null;
+  foco?: Lugar | null;
+  andar?: { nome: string; comodos: Comodo[] } | null;
+  /** Tamanho do texto da planta, em unidades do desenho. */
+  fonte?: number;
+  aoEscolher?: (p: Ponto) => void;
+}) {
   const cor = (p: Ponto) =>
-    destaque === p
+    destaque === p && !foco
       ? { fill: 'var(--azul-botao)', stroke: 'var(--azul-claro)', texto: '#fff' }
-      : { fill: 'var(--mapa-sem-registro)', stroke: 'var(--borda)', texto: 'var(--texto-apagado)' };
+      : { fill: 'var(--mapa-sem-registro)', stroke: foco?.ponto === p ? 'var(--azul-claro)' : 'var(--borda)', texto: 'var(--texto-apagado)' };
   const tocavel = (p: Ponto, nome: string) =>
-    aoEscolher
+    aoEscolher && foco?.ponto !== p
       ? {
-          role: 'link',
+          role: 'button',
           tabIndex: 0,
-          'aria-label': `${nome}: ver o que tem`,
-          className: 'mapa-tocavel',
+          'aria-label': `${nome}: ver por dentro`,
+          className: `mapa-tocavel${foco ? ' mapa-fundo' : ''}`,
           onClick: () => aoEscolher(p),
           onKeyDown: (e: KeyboardEvent) => {
             if (e.key === 'Enter' || e.key === ' ') {
@@ -279,33 +363,44 @@ export function MapaCampus({ destaque, aoEscolher }: { destaque: Ponto | null; a
             }
           }
         }
-      : {};
+      : { className: foco && foco.ponto !== p ? 'mapa-fundo' : undefined };
+  const fino = { vectorEffect: 'non-scaling-stroke' as const };
   const a = cor('A');
   const b = cor('B');
   const g = cor('quadra');
   const c = cor('cantina');
-  const caminho = destaque ? CAMINHOS[destaque] : null;
-  const descricao = destaque
-    ? `Mapa do campus com ${LUGARES[slugDoPonto(destaque)]!.nome} em destaque${caminho ? ' e o caminho a partir da portaria' : ''}`
-    : 'Mapa do campus';
+  const caminho = destaque && !foco ? CAMINHOS[destaque] : null;
+  const rotulos = foco ? 'mapa-rotulo some' : 'mapa-rotulo';
+  const descricao = foco
+    ? `Planta de exemplo do ${foco.nome}${andar ? `, ${andar.nome}` : ''}`
+    : destaque
+      ? `Mapa do campus com ${LUGARES[slugDoPonto(destaque)]!.nome} em destaque${caminho ? ' e o caminho a partir da portaria' : ''}`
+      : 'Mapa do campus';
   return (
-    <svg viewBox="0 0 358 276" role={aoEscolher ? 'group' : 'img'} aria-label={descricao} style={{ display: 'block', width: '100%', height: 'auto' }}>
-      <polygon points="10,239 182,10 294,10 294,109 351,109 351,239" fill="var(--superficie-2)" stroke="var(--borda)" strokeWidth="1.5" />
-      <rect x="86" y="167" width="109" height="37" rx="4" fill="none" stroke="var(--borda)" strokeDasharray="4 3" />
-      <text x="140" y="189" textAnchor="middle" fontSize="9" fill="var(--texto-mais-apagado)">
+    <svg
+      viewBox={`${caixa.x} ${caixa.y} ${caixa.w} ${caixa.h}`}
+      role={aoEscolher ? 'group' : 'img'}
+      aria-label={descricao}
+      style={{ display: 'block', width: '100%', height: 'auto', aspectRatio: '358 / 276' }}
+    >
+      <polygon points="10,239 182,10 294,10 294,109 351,109 351,239" fill="var(--superficie-2)" stroke="var(--borda)" strokeWidth="1.5" {...fino} />
+      <g className={foco ? 'mapa-fundo' : undefined}>
+        <rect x="86" y="167" width="109" height="37" rx="4" fill="none" stroke="var(--borda)" strokeDasharray="4 3" {...fino} />
+      </g>
+      <text x="140" y="189" textAnchor="middle" fontSize="9" fill="var(--texto-mais-apagado)" className={rotulos}>
         Estacionamento
       </text>
       <g {...tocavel('quadra', 'Ginásio')}>
-        <rect x="228" y="41" width="47" height="60" rx="3" fill={g.fill} stroke={g.stroke} strokeWidth="1.5" />
-        <text x="251" y="74" textAnchor="middle" fontSize="9" fontWeight="600" fill={g.texto}>
+        <rect x="228" y="41" width="47" height="60" rx="3" fill={g.fill} stroke={g.stroke} strokeWidth="1.5" {...fino} />
+        <text x="251" y="74" textAnchor="middle" fontSize="9" fontWeight="600" fill={g.texto} className={rotulos}>
           Ginásio
         </text>
       </g>
       <g {...tocavel('cantina', 'Cantina')}>
         {/* Área de toque maior que o desenho, que é pequeno. */}
-        <rect x="98" y="128" width="42" height="32" fill="transparent" />
-        <rect x="112" y="145" width="13" height="10" rx="2" fill={c.fill} stroke={c.stroke} />
-        <text x="118" y="139" textAnchor="middle" fontSize="9" fill={destaque === 'cantina' ? 'var(--azul-claro)' : 'var(--texto-apagado)'}>
+        {!foco && <rect x="98" y="128" width="42" height="32" fill="transparent" />}
+        <rect x="112" y="145" width="13" height="10" rx="1" fill={c.fill} stroke={c.stroke} {...fino} />
+        <text x="118" y="139" textAnchor="middle" fontSize="9" fill={destaque === 'cantina' ? 'var(--azul-claro)' : 'var(--texto-apagado)'} className={rotulos}>
           Cantina
         </text>
       </g>
@@ -315,50 +410,124 @@ export function MapaCampus({ destaque, aoEscolher }: { destaque: Ponto | null; a
           y="167"
           width="24"
           height="48"
-          rx="3"
+          rx="2"
           fill={destaque === 'restaurante' ? 'var(--azul-fundo)' : 'transparent'}
           stroke={destaque === 'restaurante' ? 'var(--azul-claro)' : 'var(--borda)'}
           strokeDasharray="3 3"
+          {...fino}
         />
-        <text x="322" y="230" textAnchor="middle" fontSize="8" fill="var(--texto-mais-apagado)">
+        <text x="322" y="230" textAnchor="middle" fontSize="8" fill="var(--texto-mais-apagado)" className={rotulos}>
           Restaurante
         </text>
       </g>
       <g {...tocavel('A', 'Bloco A')}>
-        <path d="M41 208 H185 V226 H41 Z M69 179 H84 V208 H69 Z" fill={a.fill} stroke={a.stroke} strokeWidth="1.5" />
-        <text x="113" y="220" textAnchor="middle" fontSize="11" fontWeight="700" fill={a.texto}>
+        <path d="M41 208 H185 V226 H41 Z M69 179 H84 V208 H69 Z" fill={a.fill} stroke={a.stroke} strokeWidth="1.5" {...fino} />
+        <text x="113" y="220" textAnchor="middle" fontSize="11" fontWeight="700" fill={a.texto} className={rotulos}>
           Bloco A
         </text>
       </g>
       <g {...tocavel('B', 'Bloco B')}>
-        <rect x="203" y="128" width="142" height="23" rx="2" fill={b.fill} stroke={b.stroke} strokeWidth="1.5" />
-        <text x="274" y="143" textAnchor="middle" fontSize="11" fontWeight="700" fill={b.texto}>
+        <rect x="203" y="128" width="142" height="23" rx="2" fill={b.fill} stroke={b.stroke} strokeWidth="1.5" {...fino} />
+        <text x="274" y="143" textAnchor="middle" fontSize="11" fontWeight="700" fill={b.texto} className={rotulos}>
           Bloco B
         </text>
       </g>
-      <rect x="192" y="204" width="24" height="9" rx="2" fill="var(--verde)" />
+      <rect x="192" y="204" width="24" height="9" rx="2" fill="var(--verde)" className={foco ? 'mapa-fundo' : undefined} />
       {caminho && (
         <path d={caminho} fill="none" stroke="var(--azul-link)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" strokeDasharray="1 6" />
       )}
       <g {...tocavel('portaria', 'Portaria')}>
-        <rect x="176" y="226" width="56" height="38" fill="transparent" />
-        {destaque === 'portaria' && <circle cx="204" cy="237" r="9" fill="none" stroke="var(--verde)" strokeWidth="2" />}
-        <circle cx="204" cy="237" r="4" fill="var(--verde)" />
-        <text x="204" y="257" textAnchor="middle" fontSize="10" fontWeight="700" fill="var(--verde)">
+        {!foco && <rect x="176" y="226" width="56" height="38" fill="transparent" />}
+        {destaque === 'portaria' && !foco && <circle cx="204" cy="237" r="9" fill="none" stroke="var(--verde)" strokeWidth="2" />}
+        {foco?.ponto !== 'portaria' && <circle cx="204" cy="237" r="4" fill="var(--verde)" />}
+        <text x="204" y="257" textAnchor="middle" fontSize="10" fontWeight="700" fill="var(--verde)" className={rotulos}>
           Portaria
         </text>
       </g>
-      <text x="100" y="270" textAnchor="middle" fontSize="9" fill="var(--texto-mais-apagado)">
+      <text x="100" y="270" textAnchor="middle" fontSize="9" fill="var(--texto-mais-apagado)" className={rotulos}>
         Rua 19 de Novembro
       </text>
-      <text x="300" y="270" textAnchor="middle" fontSize="9" fill="var(--texto-mais-apagado)">
+      <text x="300" y="270" textAnchor="middle" fontSize="9" fill="var(--texto-mais-apagado)" className={rotulos}>
         Rua 31 de Março
       </text>
-      <text x="80" y="110" textAnchor="middle" fontSize="9" fill="var(--texto-mais-apagado)" transform="rotate(-53 80 110)">
+      <text x="80" y="110" textAnchor="middle" fontSize="9" fill="var(--texto-mais-apagado)" transform="rotate(-53 80 110)" className={rotulos}>
         R. Joaquim da Silva
       </text>
+
+      {foco && <Planta key={`${foco.nome}-${andar?.nome}`} lugar={foco} comodos={andar?.comodos ?? []} fonte={fonte} />}
     </svg>
   );
+}
+
+const COR_DO_COMODO: Record<NonNullable<Comodo['tipo']>, string> = {
+  sala: 'var(--superficie)',
+  lab: 'var(--azul-fundo)',
+  banheiro: 'var(--superficie-2)',
+  escada: 'var(--mapa-sem-registro)',
+  apoio: 'var(--verde-fundo)',
+  quadra: 'var(--verde-fundo)',
+  corredor: 'var(--fundo)'
+};
+
+/** Planta de dentro do prédio em foco: os cômodos do andar, com nome. Entra depois do zoom. */
+function Planta({ lugar, comodos, fonte }: { lugar: Lugar; comodos: Comodo[]; fonte: number }) {
+  // Cômodo baixo: a letra diminui para caber na altura.
+  const tamanho = (c: Comodo) => Math.min(c.tipo === 'corredor' ? fonte * 0.85 : fonte, c.h * 0.42);
+  const f = fonte;
+  if (comodos.length === 0) {
+    const { x, y, w, h } = lugar.caixa;
+    return (
+      <g className="planta">
+        <text x={x + w / 2} y={y + h / 2} textAnchor="middle" dominantBaseline="central" fontSize={f * 1.2} fill="var(--texto-suave)">
+          Em projeto
+        </text>
+      </g>
+    );
+  }
+  return (
+    <g className="planta">
+      {comodos.map((c, i) => (
+        <g key={i}>
+          <rect x={c.x} y={c.y} width={c.w} height={c.h} fill={COR_DO_COMODO[c.tipo ?? 'sala']} stroke="var(--borda)" vectorEffect="non-scaling-stroke" />
+          {c.tipo === 'quadra' && (
+            <g stroke="var(--verde)" fill="none" opacity={0.6}>
+              <line x1={c.x} y1={c.y + c.h / 2} x2={c.x + c.w} y2={c.y + c.h / 2} vectorEffect="non-scaling-stroke" />
+              <circle cx={c.x + c.w / 2} cy={c.y + c.h / 2} r={Math.min(c.w, c.h) / 6} vectorEffect="non-scaling-stroke" />
+            </g>
+          )}
+          {(c.tipo !== 'corredor' || c.h > f * 1.4) && (
+            <text
+              x={c.x + c.w / 2}
+              y={c.y + c.h / 2}
+              textAnchor="middle"
+              dominantBaseline="central"
+              fontSize={tamanho(c)}
+              fontWeight={c.tipo === 'apoio' ? 700 : 500}
+              fill={c.tipo === 'corredor' ? 'var(--texto-mais-apagado)' : c.tipo === 'apoio' ? 'var(--verde)' : 'var(--texto-suave)'}
+            >
+              {quebrar(c.nome, c.w, tamanho(c)).map((linha, j, todas) => (
+                <tspan key={j} x={c.x + c.w / 2} dy={j === 0 ? `${-(todas.length - 1) * 0.6}em` : '1.2em'}>
+                  {linha}
+                </tspan>
+              ))}
+            </text>
+          )}
+        </g>
+      ))}
+    </g>
+  );
+}
+
+/** Quebra o nome em linhas que caibam na largura do cômodo (estimativa pelo tamanho da letra). */
+function quebrar(nome: string, largura: number, fonte: number): string[] {
+  const cabe = Math.max(1, Math.floor((largura * 0.9) / (fonte * 0.56)));
+  const linhas: string[] = [];
+  for (const palavra of nome.split(' ')) {
+    const ultima = linhas[linhas.length - 1];
+    if (ultima && `${ultima} ${palavra}`.length <= cabe) linhas[linhas.length - 1] = `${ultima} ${palavra}`;
+    else linhas.push(palavra);
+  }
+  return linhas;
 }
 
 /** Sala clicável que abre o mapa. */

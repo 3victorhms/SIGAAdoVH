@@ -329,6 +329,34 @@ describe('estrutura curricular listada direto, com o filtro de curso vazio', () 
   });
 });
 
+describe('lista de estruturas com cursos misturados', () => {
+  it('as versões mostradas são só as do curso escolhido', async () => {
+    const linha = (curso: string, codigo: string, ano: number, id: number) =>
+      `<tr><td>${curso}</td><td>${codigo}</td><td>${ano}</td><td>1</td><td>Sim</td><td><a href="#" title="Visualizar Estrutura" onclick="if(typeof jsfcljs == 'function'){jsfcljs(document.getElementById('form'),{'form:ver':'form:ver','id':'${id}'},'');}return false"><img src="/sigaa/img/view.gif"></a></td></tr>`;
+    const lista = pagina(
+      `<html><body><form id="form" name="form" action="/sigaa/ensino/tecnico_integrado/estrutura/lista.jsf"><input type="hidden" name="form" value="form">
+<select name="form:curso"><option value="0">-- SELECIONE --</option><option value="22" selected>TÉCNICO DE NÍVEL MÉDIO EM DESENVOLVIMENTO DE SISTEMAS - 7DSIS (INTEGRADO)</option><option value="11">TÉCNICO DE NÍVEL MÉDIO EM EDIFICAÇÕES</option></select>
+<table class="listagem"><tbody>
+${linha('TÉCNICO DE NÍVEL MÉDIO EM DESENVOLVIMENTO DE SISTEMAS - 7DSIS (INTEGRADO)', '11309', 2017, 1)}
+${linha('TÉCNICO DE NÍVEL MÉDIO EM EDIFICAÇÕES', 'EDF2025', 2025, 2)}
+${linha('TÉCNICO DE NÍVEL MÉDIO EM DESENVOLVIMENTO DE SISTEMAS - 7DSIS (INTEGRADO)', 'DS2027', 2027, 3)}
+</tbody></table></form></body></html>`,
+      'https://sig.cefetmg.br/sigaa/ensino/tecnico_integrado/estrutura/lista.jsf'
+    );
+    const menu = pagina(
+      `<html><body><form id="menu:form_menu_discente" name="menu:form_menu_discente" action="/sigaa/portais/discente/discente.jsf"><input type="hidden" name="jscook_action"></form>
+<div style="display:none"><ul><li><a href="#">Ensino</a><ul><li><a href="menu_form_menu_discente_j_id_jsp_1_98_menu:A]#{estruturaCurricular.listar}">Estruturas Curriculares</a></li></ul></li></ul></div></body></html>`
+    );
+    const resumo = pagina(`<table><caption>Resumo da Estrutura Curricular</caption><tr><th>Código:</th><td>11309</td></tr>
+      <tr><td colspan="2">1º Ano</td></tr><tr><td>7FG.143 - ARTES</td><td>80 h</td></tr></table>`);
+    let n = 0;
+    const nav: Navegador = { get: async () => menu, post: async () => (n++ === 0 ? lista : resumo) };
+    const r = await lerEstrutura(nav, 'Técnico de Nível Médio em Desenvolvimento de Sistemas', 2024);
+    expect(r.versoes.map((v) => v.codigo)).toEqual(['11309', 'DS2027']);
+    expect(r.codigoDoAluno).toBe('11309');
+  });
+});
+
 describe('estrutura curricular pela busca', () => {
   it('escolhe o curso do aluno e aperta Buscar', async () => {
     const busca = pagina(

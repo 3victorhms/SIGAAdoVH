@@ -160,11 +160,23 @@ export async function lerEstrutura(nav: Navegador, curso: string, anoEntrada: nu
       if (achado) return sozinha(achado);
     }
   }
-  const linhas = listarEstruturas(lista);
-  if (linhas.length === 0) {
+  const todas = listarEstruturas(lista);
+  if (todas.length === 0) {
     log('aviso', 'estrutura_nao_listada', formatoDoFormulario(lista));
     throw erros.naoEncontrado(avisoDaPagina(lista) ?? 'O SIGAA não mostrou nenhuma estrutura curricular.');
   }
+  // A lista do SIGAA pode misturar cursos (ex.: uma de Edificações no meio das de DS): fica só com as
+  // do curso pedido, ou do aluno, pelo nome do curso de cada linha.
+  const alvo = (pedido.curso && cursos.find((c) => c.valor === pedido.curso)?.nome) || curso;
+  const nomes = [...new Set(todas.map((l) => l.curso))];
+  const doCurso =
+    nomes.length > 1
+      ? melhorOpcao(
+          nomes.map((texto) => ({ texto })),
+          alvo
+        )?.texto
+      : null;
+  const linhas = doCurso ? todas.filter((l) => l.curso === doCurso) : todas;
   const cursoMostrado = pedido.curso ?? (select && cursos.some((c) => c.valor === selecionado) ? selecionado : cursoDoAluno);
   const ehDoAluno = !pedido.curso || pedido.curso === cursoDoAluno;
   const doAluno = ehDoAluno ? escolherEstrutura(linhas, curso, anoEntrada) : null;
