@@ -19,12 +19,13 @@ import {
   type PlanoDeCurso,
   type Tarefa,
   type Topico,
-  type Turma
+  type Turma,
+  type RespostaEstrutura
 } from 'compartilhado';
 import { ErroApi, erros, traduzirErro } from '../erros.js';
 import { log } from '../log.js';
 import { PORTAL, itensDoMenu } from './portal.js';
-import { emitirDeclaracao, lerBoletimOficial, lerCalendario, lerEstrutura, type Documento, type NavegadorComArquivo } from './telas.js';
+import { emitirDeclaracao, lerBoletimOficial, lerCalendario, lerEstrutura, type Documento, type NavegadorComArquivo, type PedidoEstrutura } from './telas.js';
 import type { ArquivoBaixado, ContaSigaa, FonteSigaa } from './tipos.js';
 
 /** Disciplinas da formação geral têm código "7FG.*"; as demais (7DSIS.*, 7EDF.*…) são técnicas. */
@@ -282,11 +283,11 @@ class ContaReal implements ContaSigaa {
     };
   }
 
-  async estrutura(): Promise<EstruturaCurricular> {
+  async estrutura(pedido: PedidoEstrutura = {}): Promise<RespostaEstrutura> {
     const aluno = await this.aluno();
     // A matrícula começa pelo ano de entrada (ex.: 2024…).
     const ano = Number(aluno.matricula.slice(0, 4));
-    return lerEstrutura(this.navegador(), aluno.curso, ano > 1990 && ano < 2100 ? ano : null);
+    return lerEstrutura(this.navegador(), aluno.curso, ano > 1990 && ano < 2100 ? ano : null, pedido);
   }
 
   async calendario(ano: string | null): Promise<CalendarioAcademico> {

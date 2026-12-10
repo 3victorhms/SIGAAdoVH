@@ -9,12 +9,14 @@ import {
   type Participantes,
   type PlanoDeCurso,
   type Tarefa,
-  type Turma
+  type Turma,
+  type RespostaEstrutura
 } from 'compartilhado';
 import { ErroApi, erros } from '../erros.js';
 import { writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { ArquivoBaixado, ContaSigaa, FonteSigaa } from './tipos.js';
+import type { PedidoEstrutura } from './telas.js';
 
 /**
  * Dados de exemplo (turma DSD3, 2026) para desenvolver e testar a interface sem entrar no SIGAA.
@@ -505,8 +507,35 @@ Técnico de Nível Médio em Desenvolvimento de Sistemas do CEFET-MG, campus Tim
     return this.ok({ tipo: 'html' as const, conteudo: Buffer.from(html, 'utf8') });
   }
 
-  estrutura() {
-    return this.ok(ESTRUTURA);
+  estrutura(pedido: PedidoEstrutura = {}) {
+    // Demonstração: dois cursos e três versões do de Desenvolvimento de Sistemas.
+    const cursos = [
+      { valor: '22', nome: 'Desenvolvimento de Sistemas (Integrado) - Timóteo' },
+      { valor: '11', nome: 'Edificações (Integrado) - Timóteo' }
+    ];
+    const curso = pedido.curso ?? '22';
+    if (!cursos.some((c) => c.valor === curso)) throw erros.naoEncontrado('Curso não encontrado no SIGAA.');
+    const versoes =
+      curso === '22'
+        ? [
+            { codigo: '11309', ano: 2024, ativa: true },
+            { codigo: '10870', ano: 2019, ativa: false },
+            { codigo: '11720', ano: 2027, ativa: true }
+          ]
+        : [{ codigo: '9001', ano: 2022, ativa: true }];
+    const codigo = pedido.codigo ?? versoes[0]!.codigo;
+    if (!versoes.some((v) => v.codigo === codigo)) throw erros.naoEncontrado('Essa versão da estrutura não está na lista do SIGAA.');
+    const estrutura: EstruturaCurricular =
+      codigo === '11309'
+        ? ESTRUTURA
+        : {
+            ...ESTRUTURA,
+            codigo,
+            curso: cursos.find((c) => c.valor === curso)!.nome,
+            anos: ESTRUTURA.anos.map((a) => ({ ...a, disciplinas: a.disciplinas.slice(0, Math.max(3, a.disciplinas.length - (codigo === '10870' ? 2 : 4))) }))
+          };
+    const resposta: RespostaEstrutura = { estrutura, versoes, cursos, curso, cursoDoAluno: '22', codigoDoAluno: '11309' };
+    return this.ok(resposta);
   }
 
   async notas(turmaId: string) {

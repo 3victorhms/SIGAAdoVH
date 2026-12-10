@@ -125,7 +125,7 @@ export function Hoje() {
             </div>
 
             {!inicio.dados ? (
-              <Esqueleto linhas={3} altura={44} />
+              <Esqueleto forma="itens" linhas={3} />
             ) : (
               <>
                 {concluidas > 0 && (

@@ -1,5 +1,5 @@
-import { useEffect, useState, type ReactNode } from 'react';
-import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
+import { ViewTransition, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { NavLink, Outlet, useLocation, useNavigate, useNavigationType } from 'react-router';
 import { iniciais } from 'compartilhado';
 import { useSessao } from '../sessao';
 import { BoasVindas, jaViuBoasVindas } from './BoasVindas';
@@ -29,6 +29,7 @@ export function Layout({ children }: { children?: ReactNode } = {}) {
   const local = useLocation();
 
   useEffect(() => setMenuAberto(false), [local.pathname]);
+  useDirecaoDaNavegacao(local.pathname);
   useEffect(() => {
     if (!menuAberto) return;
     const fechar = (e: KeyboardEvent) => e.key === 'Escape' && setMenuAberto(false);
@@ -90,7 +91,11 @@ export function Layout({ children }: { children?: ReactNode } = {}) {
         <span className="quando">Impresso em {new Date().toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}</span>
       </div>
 
-      {children ?? <Outlet />}
+      {/* Troca de tela: a antiga sai rápido e a nova entra deslizando pouco, no sentido da navegação
+          (CSS em estilos.css, "Transição entre telas"). As navegações do React Router já são transições. */}
+      <ViewTransition key={local.pathname} enter="tela-entra" exit="tela-sai" default="none">
+        <div className="tela">{children ?? <Outlet />}</div>
+      </ViewTransition>
       {boasVindas && ativo && <BoasVindas aoFechar={() => setBoasVindas(false)} />}
 
       <nav className="abas" aria-label="Principal">
@@ -191,4 +196,22 @@ function ItemDocumento() {
       </span>
     </a>
   );
+}
+
+/** Telas do mesmo nível (as abas) trocam só com esmaecer; entrar numa tela de dentro desliza da direita, voltar, da esquerda. */
+const nivel = (caminho: string) => (['/', '/hoje', '/horario', '/boletim'].includes(caminho) ? 0 : caminho.split('/').filter(Boolean).length);
+
+function useDirecaoDaNavegacao(caminho: string) {
+  const anterior = useRef(caminho);
+  const tipo = useNavigationType();
+  // Antes da pintura: o navegador lê a direção e tira a "foto" da tela nova logo depois desta atualização.
+  useLayoutEffect(() => {
+    if (anterior.current === caminho) return;
+    const de = nivel(anterior.current);
+    const para = nivel(caminho);
+    document.documentElement.dataset.direcao = para > de ? 'avancar' : para < de ? 'voltar' : 'lado';
+    // Tela nova começa do topo (voltar com o botão do navegador mantém onde estava).
+    if (tipo !== 'POP') window.scrollTo(0, 0);
+    anterior.current = caminho;
+  }, [caminho, tipo]);
 }

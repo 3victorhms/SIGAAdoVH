@@ -262,7 +262,12 @@ export function criarApp({ config, fonte, sessoes, quadro, uso = new ContagemUso
   });
 
   api.get('/estrutura', exigirSessao, async (req, res) => {
-    res.json(await req.sessao!.emCache('estrutura', VALIDADE.turmas, (c) => c.estrutura()));
+    const curso = typeof req.query.curso === 'string' ? req.query.curso : '';
+    const codigo = typeof req.query.codigo === 'string' ? req.query.codigo : '';
+    if (curso && !/^[\w.-]{1,20}$/.test(curso)) throw erros.invalido('Curso inválido.');
+    if (codigo && !/^[\w.-]{1,30}$/.test(codigo)) throw erros.invalido('Código inválido.');
+    const pedido = { curso: curso || null, codigo: codigo || null };
+    res.json(await req.sessao!.emCache(`estrutura:${curso}:${codigo}`, VALIDADE.turmas, (c) => c.estrutura(pedido)));
   });
 
   /** ?ano=2025 para o boletim de um ano anterior; sem ano, o ano atual. */

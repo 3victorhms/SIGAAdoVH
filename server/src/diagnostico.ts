@@ -144,7 +144,8 @@ async function diagnosticar(conta: ContaSigaa) {
   await etapa(
     'Estrutura curricular',
     () => conta.estrutura(),
-    (e) => `código ${e.codigo || '?'}; turno ${e.turno ?? '?'}; ${e.anos.map((a) => `${a.ano}º ano: ${a.disciplinas.length} disciplinas`).join(', ')}`
+    ({ estrutura: e, versoes, cursos }) =>
+      `código ${e.codigo || '?'}; turno ${e.turno ?? '?'}; ${e.anos.map((a) => `${a.ano}º ano: ${a.disciplinas.length} disciplinas`).join(', ')}; ${versoes.length} versões; ${cursos.length} cursos`
   );
   await etapa(
     'Declaração de vínculo',

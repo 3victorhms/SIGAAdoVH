@@ -110,7 +110,7 @@ export function Inicio() {
             {dados && <span className="apagado pequeno">{dados.turmas.length} turmas</span>}
           </div>
           {!dados ? (
-            <Esqueleto linhas={4} altura={60} />
+            <Esqueleto forma="cartoes" linhas={6} />
           ) : dados.turmas.length === 0 ? (
             <p className="vazio">Nenhuma turma neste período.</p>
           ) : (

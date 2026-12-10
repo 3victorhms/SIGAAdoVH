@@ -298,6 +298,35 @@ describe('estrutura curricular listada direto, com o filtro de curso vazio', () 
     expect(clique).not.toHaveProperty('form:filtroAtivas');
     expect(clique).not.toHaveProperty('form:buscar');
   });
+
+  it('outro curso: busca pelo valor e abre a versão pedida com o mesmo curso no filtro', async () => {
+    const lista = pagina(LISTA, 'https://sig.cefetmg.br/sigaa/ensino/tecnico_integrado/estrutura/lista.jsf');
+    const deEdificacoes = pagina(
+      LISTA.replace('DESENVOLVIMENTO DE SISTEMAS (INTEGRADO) - TIMÓTEO</td><td>DSI-2024', 'EDIFICAÇÕES (INTEGRADO) - TIMÓTEO</td><td>EDI-2022').replace(
+        '<td>2024</td>',
+        '<td>2022</td>'
+      ),
+      'https://sig.cefetmg.br/sigaa/ensino/tecnico_integrado/estrutura/lista.jsf'
+    );
+    const resumo = pagina(`<table><caption>Resumo da Estrutura Curricular</caption><tr><th>Código:</th><td>EDI-2022</td></tr>
+      <tr><td colspan="2">1º Ano</td></tr><tr><td>7EDI.001 - DESENHO</td><td>80 h</td></tr></table>`);
+    const menu = pagina(
+      `<html><body><form id="menu:form_menu_discente" name="menu:form_menu_discente" action="/sigaa/portais/discente/discente.jsf"><input type="hidden" name="jscook_action"></form>
+<div style="display:none"><ul><li><a href="#">Ensino</a><ul><li><a href="menu_form_menu_discente_j_id_jsp_1_98_menu:A]#{estruturaCurricular.listar}">Estruturas Curriculares</a></li></ul></li></ul></div></body></html>`
+    );
+    const enviados: Record<string, string>[] = [];
+    const respostas = [lista, deEdificacoes, resumo];
+    const nav: Navegador = { get: async () => menu, post: async (_u, v) => (enviados.push(v), respostas[enviados.length - 1]!) };
+    const r = await lerEstrutura(nav, 'Técnico em Desenvolvimento de Sistemas', 2024, { curso: '11', codigo: 'EDI-2022' });
+    expect(enviados[1]!['form:curso']).toBe('11');
+    expect(enviados[1]!['form:buscar']).toBe('Buscar');
+    expect(enviados[2]!['form:curso']).toBe('11');
+    expect(r.estrutura.codigo).toBe('EDI-2022');
+    expect(r.curso).toBe('11');
+    expect(r.cursoDoAluno).toBe('22');
+    expect(r.codigoDoAluno).toBeNull();
+    expect(r.cursos.map((c) => c.valor)).toEqual(['11', '22']);
+  });
 });
 
 describe('estrutura curricular pela busca', () => {

@@ -1,9 +1,9 @@
-import type { Documento } from './telas.js';
+import type { Documento, PedidoEstrutura } from './telas.js';
 import type {
   Aluno,
   Atividade,
   CalendarioAcademico,
-  EstruturaCurricular,
+  RespostaEstrutura,
   Frequencia,
   GrupoNotas,
   Noticia,
@@ -40,7 +40,8 @@ export interface ContaSigaa {
   participantes(turmaId: string): Promise<Participantes>;
   plano(turmaId: string): Promise<PlanoDeCurso>;
   /** Estrutura curricular do curso do aluno. */
-  estrutura(): Promise<EstruturaCurricular>;
+  /** A estrutura do aluno, ou outra versão/curso (valores vindos da própria resposta). */
+  estrutura(pedido?: PedidoEstrutura): Promise<RespostaEstrutura>;
   /** Calendário acadêmico do ano (ou do ano atual). */
   calendario(ano: string | null): Promise<CalendarioAcademico>;
   /** Declaração de vínculo emitida pelo SIGAA (documento oficial). */

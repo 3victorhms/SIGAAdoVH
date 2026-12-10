@@ -78,7 +78,7 @@ export function TurmaPagina() {
 
       <section className={`cartao cabecalho-turma${aba === 'geral' ? '' : ' compacto'}`}>
         {!turma ? (
-          <Esqueleto linhas={2} altura={24} />
+          <Esqueleto forma="cabecalho" />
         ) : (
           <>
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
@@ -561,7 +561,7 @@ function AbaDesempenho({ id }: { id: string }) {
         {notas.erro && !notas.dados ? (
           <ErroCarregar erro={notas.erro} tentarDeNovo={notas.recarregar} />
         ) : !daTurma ? (
-          <Esqueleto linhas={3} altura={28} />
+          <Esqueleto forma="itens" linhas={4} />
         ) : !daTurma.notas.ok ? (
           <p className="aviso">{daTurma.notas.erro}</p>
         ) : (
@@ -702,7 +702,7 @@ function AbaAtividades({ lista }: { lista: Tarefa[] }) {
 function AbaParticipantes({ id }: { id: string }) {
   const { dados, erro, recarregar } = useDados<Participantes>(`/turmas/${encodeURIComponent(id)}/participantes`);
   if (erro && !dados) return <ErroCarregar erro={erro} tentarDeNovo={recarregar} />;
-  if (!dados) return <Esqueleto linhas={6} altura={28} />;
+  if (!dados) return <Esqueleto forma="itens" linhas={6} />;
   return (
     <div className="colunas">
       <section className="lateral cartao" aria-labelledby="titulo-docentes" style={{ order: -1 }}>

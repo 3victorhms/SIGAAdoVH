@@ -161,6 +161,33 @@ export interface EstruturaCurricular {
   anos: { ano: number; disciplinas: DisciplinaCurricular[] }[];
 }
 
+/** Uma versão da estrutura de um curso (o SIGAA lista várias: antigas, a atual e as próximas). */
+export interface VersaoEstrutura {
+  codigo: string;
+  /** Ano em que entrou em vigor. */
+  ano: number | null;
+  ativa: boolean;
+}
+
+export interface CursoComEstrutura {
+  /** Valor da opção no SIGAA, para pedir as estruturas deste curso. */
+  valor: string;
+  nome: string;
+}
+
+export interface RespostaEstrutura {
+  estrutura: EstruturaCurricular;
+  /** Versões do curso mostrado; a mostrada tem o código de `estrutura.codigo`. */
+  versoes: VersaoEstrutura[];
+  /** Todos os cursos que o SIGAA deixa consultar (vazio se não houver a busca). */
+  cursos: CursoComEstrutura[];
+  /** Curso mostrado (valor de `cursos`), se o SIGAA informar. */
+  curso: string | null;
+  /** Curso e versão do aluno, para marcar "sua" e "cursando". */
+  cursoDoAluno: string | null;
+  codigoDoAluno: string | null;
+}
+
 export interface PeriodoCalendario {
   nome: string;
   /** AAAA-MM-DD */

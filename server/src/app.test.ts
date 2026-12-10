@@ -171,7 +171,13 @@ describe('dados', () => {
     expect(f.dias.some((d: { faltas: number | null }) => d.faltas === null)).toBe(true);
     const p = (await request(app).get('/api/turmas/304/participantes').set('Cookie', c)).body;
     expect(p.discentes.length).toBeGreaterThan(0);
-    expect((await request(app).get('/api/estrutura').set('Cookie', c)).body.anos.length).toBe(2);
+    const e = (await request(app).get('/api/estrutura').set('Cookie', c)).body;
+    expect(e.estrutura.anos.length).toBe(2);
+    expect(e.codigoDoAluno).toBe(e.estrutura.codigo);
+    const outra = (await request(app).get('/api/estrutura?curso=11').set('Cookie', c)).body;
+    expect(outra.curso).toBe('11');
+    expect(outra.estrutura.codigo).not.toBe(e.estrutura.codigo);
+    expect((await request(app).get('/api/estrutura?curso=%3Cx%3E').set('Cookie', c)).status).toBe(400);
   });
 
   it('uma seção com erro não derruba a tela', async () => {

@@ -140,7 +140,7 @@ export function Boletim() {
           <p className="apagado pequeno" style={{ marginBottom: 12 }}>
             Buscando as notas de cada disciplina no SIGAA. Pode levar alguns segundos.
           </p>
-          <Esqueleto linhas={6} altura={28} />
+          <Esqueleto forma="tabela" linhas={8} />
         </div>
       ) : linhas.length === 0 ? (
         <div className="cartao">

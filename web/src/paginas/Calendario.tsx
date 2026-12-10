@@ -51,7 +51,7 @@ export function Calendario() {
       {erro && !dados ? (
         <ErroCarregar erro={erro} tentarDeNovo={recarregar} />
       ) : !dados ? (
-        <Esqueleto linhas={5} altura={48} />
+        <Esqueleto forma="blocos" linhas={4} />
       ) : (
         <>
           {momento && (

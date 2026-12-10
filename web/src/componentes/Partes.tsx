@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, type CSSProperties, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
 import type { Area, Secao } from 'compartilhado';
 import { Icone } from './Icone';
@@ -41,12 +41,80 @@ export function Voltar({ para, rotulo = 'Voltar', soCelular = false }: { para?: 
   );
 }
 
-export function Esqueleto({ linhas = 3, altura = 18 }: { linhas?: number; altura?: number }) {
+/** Larguras variadas (sem acaso, para não mudar a cada render): parece texto de verdade. */
+const LARGURAS = [86, 64, 92, 72, 58, 80, 68, 90];
+
+export type FormaEsqueleto = 'texto' | 'itens' | 'cartoes' | 'tabela' | 'cabecalho' | 'blocos';
+
+/**
+ * Lugar do conteúdo enquanto carrega, no formato do que vai aparecer (lista, cartões, tabela…),
+ * para a troca não dar um salto. Só aparece se a espera passar de ~0,2 s e "respira" de cima
+ * para baixo em vez de piscar um brilho.
+ */
+export function Esqueleto({ linhas = 3, forma = 'texto' }: { linhas?: number; forma?: FormaEsqueleto }) {
+  const n = Array.from({ length: linhas }, (_, i) => i);
+  const bloco = (largura: number | string, altura: number, i: number, extra?: CSSProperties) => (
+    <span
+      className="esqueleto"
+      style={{ width: typeof largura === 'number' ? `${largura}%` : largura, height: altura, animationDelay: `${i * 110}ms`, ...extra }}
+    />
+  );
+  let corpo: ReactNode;
+  if (forma === 'itens') {
+    corpo = n.map((i) => (
+      <span key={i} className="esqueleto-item">
+        {bloco(36, 36, i, { flex: 'none', borderRadius: 12 })}
+        <span className="esqueleto-linhas">
+          {bloco(LARGURAS[i % 8]! - 10, 13, i)}
+          {bloco(LARGURAS[(i + 3) % 8]! - 30, 11, i)}
+        </span>
+      </span>
+    ));
+  } else if (forma === 'cartoes' || forma === 'blocos') {
+    corpo = (
+      <span className={forma === 'cartoes' ? 'grade-turmas' : 'grade-etapas'}>
+        {n.map((i) => (
+          <span key={i} className="esqueleto-cartao">
+            {forma === 'cartoes' && bloco(32, 18, i, { borderRadius: 6 })}
+            {bloco(LARGURAS[i % 8]!, 15, i)}
+            {forma === 'blocos' && bloco(44, 13, i)}
+            <span style={{ display: 'flex', justifyContent: 'space-between', marginTop: 'auto' }}>
+              {bloco(38, 11, i)}
+              {bloco(18, 11, i)}
+            </span>
+          </span>
+        ))}
+      </span>
+    );
+  } else if (forma === 'tabela') {
+    corpo = n.map((i) => (
+      <span key={i} className="esqueleto-linha-tabela">
+        {bloco(LARGURAS[i % 8]! * 0.5 + '%', 13, i)}
+        <span style={{ display: 'flex', gap: 14 }}>
+          {bloco(28, 13, i, { flex: 'none' } as CSSProperties)}
+          {bloco(28, 13, i, { flex: 'none' } as CSSProperties)}
+          {bloco(56, 18, i, { flex: 'none', borderRadius: 9 } as CSSProperties)}
+        </span>
+      </span>
+    ));
+  } else if (forma === 'cabecalho') {
+    corpo = (
+      <>
+        <span style={{ display: 'flex', gap: 6 }}>
+          {bloco('72px', 18, 0, { borderRadius: 6 })}
+          {bloco('110px', 18, 0, { borderRadius: 6 })}
+        </span>
+        {bloco(52, 26, 1, { marginTop: 4 })}
+        {bloco(38, 13, 2)}
+      </>
+    );
+  } else {
+    corpo = n.map((i) => <span key={i}>{bloco(i === linhas - 1 && linhas > 1 ? 46 : LARGURAS[i % 8]!, 12, i)}</span>);
+  }
   return (
-    <div aria-busy="true" aria-label="Carregando" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-      {Array.from({ length: linhas }, (_, i) => (
-        <div key={i} className="esqueleto" style={{ height: altura, width: `${90 - i * 12}%` }} />
-      ))}
+    <div className={`esqueletos esqueletos-${forma}`} aria-busy="true">
+      <span className="so-leitor">Carregando…</span>
+      {corpo}
     </div>
   );
 }
@@ -71,7 +139,7 @@ export function ErroCarregar({ erro, tentarDeNovo }: { erro: Error; tentarDeNovo
 
 /** Mostra uma seção que pode ter falhado sozinha, sem derrubar a tela. */
 export function MostrarSecao<T>({ secao, children }: { secao: Secao<T> | undefined; children: (dados: T) => ReactNode }) {
-  if (!secao) return <Esqueleto />;
+  if (!secao) return <Esqueleto forma="itens" linhas={2} />;
   if (!secao.ok) return <p className="aviso">{secao.erro}</p>;
   return <>{children(secao.dados)}</>;
 }

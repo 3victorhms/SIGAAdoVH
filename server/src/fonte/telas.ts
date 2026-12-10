@@ -2,7 +2,7 @@ import { tmpdir } from 'node:os';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { SigaaPageIFSC, type Page } from 'sigaa-api-cefet';
-import { formatarNome, type CalendarioAcademico, type EstruturaCurricular, type EtapaCalendario } from 'compartilhado';
+import { formatarNome, type CalendarioAcademico, type EstruturaCurricular, type EtapaCalendario, type RespostaEstrutura } from 'compartilhado';
 import { ErroApi, erros } from '../erros.js';
 import { log } from '../log.js';
 import { abrirDoMenu, avisoDaPagina, clicar, dataIso, formularioDoClique, prepararDoMenu, texto, valorDoSelect, type Navegador } from './portal.js';
@@ -110,21 +110,54 @@ function arrumarEtapa(nome: string): string {
 
 // ------------------------------------------------------------------ estrutura curricular
 
-export async function lerEstrutura(nav: Navegador, curso: string, anoEntrada: number | null): Promise<EstruturaCurricular> {
+export interface PedidoEstrutura {
+  /** Valor do curso no select do SIGAA. */
+  curso?: string | null;
+  /** Código da versão da estrutura. */
+  codigo?: string | null;
+}
+
+/**
+ * Estrutura curricular: a do aluno, ou outra versão/curso pedida. Abre a lista pelo menu, busca o
+ * curso (se for outro ou se a lista vier vazia), aperta "Visualizar" na versão e lê o resumo.
+ */
+export async function lerEstrutura(nav: Navegador, curso: string, anoEntrada: number | null, pedido: PedidoEstrutura = {}): Promise<RespostaEstrutura> {
   let lista = await abrirDoMenu(nav, /estruturas? curricular/i);
   if (!lista) throw erros.naoEncontrado('Não achei a estrutura curricular no menu do SIGAA.');
   const resumo = (p: Page) => (/Resumo da Estrutura/i.test(p.body) ? tentar(() => lerResumoEstrutura(p)) : null);
+  const sozinha = (e: EstruturaCurricular): RespostaEstrutura => ({
+    estrutura: e,
+    versoes: [{ codigo: e.codigo, ano: null, ativa: true }],
+    cursos: [],
+    curso: null,
+    cursoDoAluno: null,
+    codigoDoAluno: e.codigo
+  });
   const direto = resumo(lista);
-  if (direto) return direto;
+  if (direto) return sozinha(direto);
 
-  // Tela de busca: escolhe o curso do aluno e busca, como uma pessoa faria.
-  if (listarEstruturas(lista).length === 0) {
+  const select = selectDeCurso(lista);
+  const cursos = select ? opcoesDeCurso(lista, select).map((o) => ({ valor: o.valor, nome: formatarNome(o.texto) })) : [];
+  const cursoDoAluno =
+    melhorOpcao(
+      cursos.map((c) => ({ ...c, texto: c.nome })),
+      curso
+    )?.valor ?? null;
+  if (pedido.curso && !cursos.some((c) => c.valor === pedido.curso)) throw erros.naoEncontrado('Curso não encontrado no SIGAA.');
+
+  const selecionado = select ? valorDoSelect(lista, select) : null;
+  if (pedido.curso && pedido.curso !== selecionado) {
+    const buscada = await buscarEstruturaPorValor(nav, lista, pedido.curso);
+    if (!buscada) throw erros.naoEncontrado('O SIGAA não deixou buscar esse curso.');
+    lista = buscada;
+  } else if (listarEstruturas(lista).length === 0) {
+    // Tela de busca: escolhe o curso do aluno e busca, como uma pessoa faria.
     log('info', 'estrutura_busca', formatoDoFormulario(lista));
     const buscada = await buscarEstruturaDoCurso(nav, lista, curso);
     if (buscada) {
       lista = buscada;
       const achado = resumo(lista);
-      if (achado) return achado;
+      if (achado) return sozinha(achado);
     }
   }
   const linhas = listarEstruturas(lista);
@@ -132,14 +165,29 @@ export async function lerEstrutura(nav: Navegador, curso: string, anoEntrada: nu
     log('aviso', 'estrutura_nao_listada', formatoDoFormulario(lista));
     throw erros.naoEncontrado(avisoDaPagina(lista) ?? 'O SIGAA não mostrou nenhuma estrutura curricular.');
   }
-  const escolhida = escolherEstrutura(linhas, curso, anoEntrada);
-  if (!escolhida) throw erros.naoEncontrado('Não achei a estrutura curricular do seu curso.');
+  const cursoMostrado = pedido.curso ?? (select && cursos.some((c) => c.valor === selecionado) ? selecionado : cursoDoAluno);
+  const ehDoAluno = !pedido.curso || pedido.curso === cursoDoAluno;
+  const doAluno = ehDoAluno ? escolherEstrutura(linhas, curso, anoEntrada) : null;
+  const maisNova = [...linhas].sort((a, b) => Number(b.ativo) - Number(a.ativo) || (b.ano ?? 0) - (a.ano ?? 0))[0]!;
+  const escolhida = pedido.codigo ? linhas.find((l) => l.codigo === pedido.codigo) : (doAluno ?? (ehDoAluno ? null : maisNova));
+  if (!escolhida)
+    throw erros.naoEncontrado(pedido.codigo ? 'Essa versão da estrutura não está na lista do SIGAA.' : 'Não achei a estrutura curricular do seu curso.');
+
   // O link "Visualizar" manda junto o filtro de curso da busca: sem um curso válido nele, o SIGAA
-  // responde "form:curso: Campo obrigatório". Se o filtro está vazio, preenche com o curso do aluno.
-  const ajuste = cursoDoFiltro(lista, escolhida.onclick, [curso, escolhida.curso]);
+  // responde "form:curso: Campo obrigatório". Vai o curso pedido, ou o do aluno se o filtro está vazio.
+  const ajuste = pedido.curso && select ? { [select.attr('name')!]: pedido.curso } : cursoDoFiltro(lista, escolhida.onclick, [curso, escolhida.curso]);
   const pagina = await clicar(nav, lista, escolhida.onclick, ajuste);
   const lida = tentar(() => lerResumoEstrutura(pagina));
-  if (lida) return lida;
+  if (lida) {
+    return {
+      estrutura: { ...lida, codigo: lida.codigo || escolhida.codigo },
+      versoes: linhas.map((l) => ({ codigo: l.codigo, ano: l.ano, ativa: l.ativo })),
+      cursos,
+      curso: cursoMostrado,
+      cursoDoAluno,
+      codigoDoAluno: doAluno?.codigo ?? null
+    };
+  }
   log('aviso', 'estrutura_resumo_falhou', {
     linhas: linhas.length,
     filtroDeCurso: Object.keys(ajuste).length ? 'preenchido_pelo_app' : 'ja_escolhido_ou_ausente',
@@ -312,15 +360,26 @@ export function cursoDoFiltro(pagina: Page, onclick: string, nomes: string[]): R
  * parecida com o curso do aluno e aperta "Buscar".
  */
 export async function buscarEstruturaDoCurso(nav: Navegador, pagina: Page, curso: string): Promise<Page | null> {
+  const select = selectDeCurso(pagina);
+  if (!select) return null;
+  const opcao = melhorOpcao(opcoesDeCurso(pagina, select), curso);
+  return opcao ? buscarEstruturaPorValor(nav, pagina, opcao.valor) : null;
+}
+
+/** O select de curso da busca de estruturas (nome com "curso"). */
+function selectDeCurso(pagina: Page): El | null {
   const select = pagina
     .$('select[name]')
     .filter((_: number, el: El) => /curso/i.test(pagina.$(el).attr('name') ?? ''))
     .first();
-  const form = select.closest('form');
-  if (select.length === 0 || form.length === 0) return null;
-  const opcao = melhorOpcao(opcoesDeCurso(pagina, select), curso);
-  if (!opcao) return null;
+  return select.length ? select : null;
+}
 
+/** Escolhe o curso (pelo valor da opção) e aperta "Buscar". */
+export async function buscarEstruturaPorValor(nav: Navegador, pagina: Page, valor: string): Promise<Page | null> {
+  const select = selectDeCurso(pagina);
+  const form = select?.closest('form');
+  if (!select || !form?.length) return null;
   const valores: Record<string, string> = {};
   form.find('input[name], select[name], textarea[name]').each((_: number, el: El) => {
     const e = pagina.$(el);
@@ -329,7 +388,7 @@ export async function buscarEstruturaDoCurso(nav: Navegador, pagina: Page, curso
     if ((tipo === 'checkbox' || tipo === 'radio') && e.attr('checked') === undefined) return;
     valores[e.attr('name')!] = e.is('select') ? valorDoSelect(pagina, el) : String(e.val() ?? '');
   });
-  valores[select.attr('name')!] = opcao.valor;
+  valores[select.attr('name')!] = valor;
   // O filtro de curso costuma ter uma caixa para marcar ao lado.
   form.find('input[type="checkbox"][name]').each((_: number, el: El) => {
     const nome = pagina.$(el).attr('name') ?? '';

@@ -74,7 +74,7 @@ export function Horario() {
 
       {erro && !dados && <ErroCarregar erro={erro} tentarDeNovo={recarregar} />}
       {!dados ? (
-        <Esqueleto linhas={5} altura={60} />
+        <Esqueleto forma="itens" linhas={6} />
       ) : (
         <>
           {/* Laptop: grade */}
