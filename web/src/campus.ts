@@ -20,7 +20,7 @@ export const CAMPI: { id: string; cidade: string; pronto: boolean }[] = [
 ];
 export const CAMPUS_PADRAO = 'timoteo';
 
-export type Ponto = LugarCampus | 'portaria' | 'cantina' | 'restaurante' | 'gramado';
+export type Ponto = LugarCampus | 'portaria' | 'cantina' | 'restaurante' | 'gramado' | 'bloco-c';
 
 export interface Comodo {
   x: number;
@@ -72,6 +72,8 @@ export interface Lugar {
   enquadramentoProprio?: boolean;
   /** Quantos andares o prédio tem, mesmo sem a planta deles. */
   numeroDeAndares?: number;
+  /** Prédio ainda em construção: o zoom mostra "Em obras" no lugar da planta. */
+  emObras?: boolean;
   /** Planta ainda não mapeada: o zoom mostra "Planta em breve" neste ponto, no lugar de salas inventadas. */
   emBreve?: [number, number];
 }
@@ -135,6 +137,19 @@ export const LUGARES: Record<string, Lugar> = {
         ]
       }
     ]
+  },
+  // Bloco C: está sendo construído na "área para expansão" da planta de implantação, a oeste do ginásio. O
+  // tamanho do prédio não foi publicado; o desenho marca só a área da obra.
+  'bloco-c': {
+    ponto: 'bloco-c',
+    nome: 'Bloco C',
+    resumo: 'Em construção, ao lado do ginásio',
+    tem: ['Prédio novo, ainda em obras'],
+    caixa: { x: 162, y: 44, w: 52, h: 50 },
+    mapeado: false,
+    emObras: true,
+    nota: 'O Bloco C ainda está em obras. A área marcada é a da obra, não o tamanho do prédio.',
+    andares: []
   },
   // Portaria (foto do Victor): um prédio só; a porta dos pedestres fica dentro dele, junto à guarita, e
   // os carros e vans entram ao lado (a leste). O achados e perdidos fica no vão entre a pista de
@@ -278,7 +293,7 @@ export const LUGARES: Record<string, Lugar> = {
   }
 };
 
-export const ORDEM_DOS_LUGARES = ['bloco-b', 'bloco-a', 'ginasio', 'portaria', 'gramado', 'cantina', 'restaurante'];
+export const ORDEM_DOS_LUGARES = ['bloco-b', 'bloco-a', 'bloco-c', 'ginasio', 'portaria', 'gramado', 'cantina', 'restaurante'];
 
 export const slugDoPonto = (p: Ponto) => ORDEM_DOS_LUGARES.find((s) => LUGARES[s]!.ponto === p)!;
 

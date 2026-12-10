@@ -255,6 +255,8 @@ function comoChegar(lugar: Ponto | null, sala: string | null): string {
     return 'Entre pela portaria (Rua 19 de Novembro) e siga em frente pela rua interna, com o estacionamento à esquerda. O Bloco B fica logo à frente.';
   if (lugar === 'A') return 'Entre pela portaria (Rua 19 de Novembro) e vire à esquerda: o Bloco A fica ao longo da rua.';
   if (lugar === 'quadra') return 'Entre pela portaria e siga em frente até o fundo do terreno: o ginásio fica atrás do Bloco B.';
+  if (lugar === 'bloco-c')
+    return 'Entre pela portaria e siga em frente até o ginásio: o Bloco C está sendo construído do outro lado dele. Por dentro do ginásio, o vão entre as arquibancadas, onde ficam os bebedouros, dá passagem para lá.';
   if (lugar === 'portaria')
     return 'Fica na Rua 19 de Novembro. Pedestres entram pela porta dentro da própria portaria, junto à guarita; carros e vans entram pela pista ao lado.';
   if (lugar === 'cantina') return 'Entre pela portaria, siga pela rua interna e vire à esquerda antes do Bloco B, passando pelo estacionamento.';
@@ -462,6 +464,25 @@ export function MapaCampus({
           Gramado
         </text>
       </g>
+      <g {...tocavel('bloco-c', 'Bloco C')}>
+        <rect
+          x="162"
+          y="44"
+          width="52"
+          height="50"
+          rx="2"
+          fill={destaque === 'bloco-c' ? 'var(--azul-fundo)' : 'transparent'}
+          stroke={destaque === 'bloco-c' ? 'var(--azul-claro)' : 'var(--borda)'}
+          strokeDasharray="3 3"
+          {...fino}
+        />
+        <text x="188" y="67" textAnchor="middle" fontSize="9" fontWeight="600" fill="var(--texto-apagado)" className={rotulos}>
+          Bloco C
+        </text>
+        <text x="188" y="78" textAnchor="middle" fontSize="7.5" fill="var(--texto-mais-apagado)" className={rotulos}>
+          em obras
+        </text>
+      </g>
       <g {...tocavel('quadra', 'Ginásio')}>
         <rect x="228" y="41" width="47" height="60" rx="3" fill={g.fill} stroke={g.stroke} strokeWidth="1.5" {...fino} />
         <text x="251" y="74" textAnchor="middle" fontSize="9" fontWeight="600" fill={g.texto} className={rotulos}>
@@ -565,7 +586,7 @@ function Planta({ lugar, comodos, fonte }: { lugar: Lugar; comodos: Comodo[]; fo
     return (
       <g className="planta">
         <text x={px} y={py} textAnchor="middle" dominantBaseline="central" fontSize={f * 1.2} fontWeight={600} fill="var(--texto-suave)">
-          {lugar.emBreve ? 'Planta em breve' : 'Em projeto'}
+          {lugar.emObras ? 'Em obras' : lugar.emBreve ? 'Planta em breve' : 'Em projeto'}
         </text>
       </g>
     );
